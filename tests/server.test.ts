@@ -1,0 +1,174 @@
+import { eq } from "drizzle-orm";
+import { beforeAll, describe, expect, it } from "vitest";
+import { DEFAULT_SPREAD, simulate, type Change } from "@/engine";
+import { draftFrom, toBusiness } from "@/insight/draft";
+import { kindOf } from "@/insight/kinds";
+import { checkReality, FIRST_BELIEF, spreadFor } from "@/insight/reality";
+import { checkPassword, createSession, hashPassword, userOf } from "@/server/auth";
+import { openDb, type Db } from "@/server/db";
+import { designShop } from "@/server/design";
+import { allow } from "@/server/limits";
+import { sessions, shops, users } from "@/server/schema";
+import { acceptInvite, createShop, deleteDecision, deleteShop, invite, listDecisions, listPeople, listShops, readInvite, readReport, recordActual, removePerson, saveDecision, shareReport, shopFor, stopSharing, updateShop } from "@/server/shops";
+
+const draft = draftFrom(kindOf("cafe"));
+const raise: Change[] = [{ type: "price", product: "all", percent: 10 }];
+let d: Db, owner: string, viewer: string, stranger: string, shop: string;
+const person = async (name: string) => (await d.insert(users).values({ name, email: `${name}@example.test`, password: "x" }).returning({ id: users.id }))[0]!.id;
+beforeAll(async () => {
+  d = await openDb("", null);
+  owner = await person("owner"); viewer = await person("viewer"); stranger = await person("stranger");
+  shop = await createShop(d, owner, draft);
+  await acceptInvite(d, viewer, await invite(d, owner, shop, "viewer"));
+});
+
+describe("passwords and sessions", () => {
+  it("accepts only the right password and never stores it", async () => {
+    const stored = await hashPassword("correct horse battery");
+    expect(stored).not.toContain("correct");
+    expect(await checkPassword("correct horse battery", stored)).toBe(true);
+    expect(await checkPassword("correct horse batterz", stored)).toBe(false);
+    expect(await checkPassword("anything", undefined)).toBe(false);
+    expect(await hashPassword("same")).not.toBe(await hashPassword("same"));
+  });
+  it("keeps only a digest of the session and respects its end", async () => {
+    const token = await createSession(d, owner);
+    expect((await userOf(d, token))?.id).toBe(owner);
+    expect(await userOf(d, "made-up")).toBeNull();
+    const rows = await d.select().from(sessions).where(eq(sessions.userId, owner));
+    expect(rows.some((r) => r.token === token)).toBe(false);
+    await d.update(sessions).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(sessions.userId, owner));
+    expect(await userOf(d, token)).toBeNull();
+  });
+});
+
+describe("who can do what", () => {
+  it("hides a shop from strangers as if it did not exist", async () => {
+    const id = await saveDecision(d, owner, shop, "", raise);
+    for (const attempt of [
+      () => shopFor(d, stranger, shop), () => listDecisions(d, stranger, shop), () => listPeople(d, stranger, shop), () => updateShop(d, stranger, shop, draft), () => deleteShop(d, stranger, shop),
+      () => saveDecision(d, stranger, shop, "", raise), () => deleteDecision(d, stranger, id), () => shareReport(d, stranger, id), () => invite(d, stranger, shop, "owner"),
+      () => recordActual(d, stranger, id, { measure: "customers", before: 1, after: 1, weeks: 1 }), () => shopFor(d, owner, "not-an-id"), () => shopFor(d, owner, "' or 1=1 --"),
+    ]) await expect(attempt()).rejects.toMatchObject({ status: 404 });
+    expect(await listShops(d, stranger)).toEqual([]);
+  });
+  it("lets viewers look but not touch", async () => {
+    const [x] = await listDecisions(d, viewer, shop);
+    for (const attempt of [() => updateShop(d, viewer, shop, draft), () => deleteShop(d, viewer, shop), () => saveDecision(d, viewer, shop, "", raise), () => invite(d, viewer, shop, "owner"), () => shareReport(d, viewer, x!.id), () => removePerson(d, viewer, shop, owner)]) {
+      await expect(attempt()).rejects.toMatchObject({ status: 403 });
+    }
+  });
+  it("uses each invitation once, even when two people click together", async () => {
+    const a = await person("racer-a"), b = await person("racer-b");
+    const token = await invite(d, owner, shop, "viewer");
+    expect(await readInvite(d, token)).toEqual({ role: "viewer", shop: draft.name });
+    const done = await Promise.allSettled([acceptInvite(d, a, token), acceptInvite(d, b, token)]);
+    expect(done.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await readInvite(d, token)).toBeNull();
+  });
+  it("does not let an invitation lower an owner to viewer", async () => {
+    await acceptInvite(d, owner, await invite(d, owner, shop, "viewer"));
+    expect((await shopFor(d, owner, shop)).role).toBe("owner");
+  });
+  it("never leaves a shop without an owner", async () => {
+    await expect(removePerson(d, owner, shop, owner)).rejects.toMatchObject({ status: 409 });
+    await removePerson(d, viewer, shop, viewer);
+    await expect(shopFor(d, viewer, shop)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("decisions", () => {
+  it("are calculated by the server and match the browser's result", async () => {
+    const id = await saveDecision(d, owner, shop, "Raise everything", raise);
+    const saved = (await listDecisions(d, owner, shop)).find((x) => x.id === id)!;
+    const again = simulate(toBusiness(draft), { title: "", changes: raise });
+    expect(saved.outcome.profitChange.likely).toBeCloseTo(again.profitChange.likely, 6);
+    expect(saved.by).toBe("owner");
+  });
+  it("refuse changes the shop cannot make", async () => {
+    await expect(saveDecision(d, owner, shop, "", [{ type: "price", product: "pizza", percent: 5 }])).rejects.toMatchObject({ status: 400 });
+  });
+  it("can be shared, and unshared for good", async () => {
+    const id = await saveDecision(d, owner, shop, "", raise);
+    const token = await shareReport(d, owner, id);
+    expect(await shareReport(d, owner, id)).toBe(token);
+    const report = await readReport(d, token);
+    expect(report?.question).toBe("Raise all prices by 10%");
+    expect(JSON.stringify(report)).not.toContain("example.test");
+    await stopSharing(d, owner, id);
+    expect(await readReport(d, token)).toBeNull();
+    expect(await shareReport(d, owner, id)).not.toBe(token);
+  });
+});
+
+describe("the reality check", () => {
+  const b = toBusiness(draft);
+  const outcome = simulate(b, { title: "", changes: raise }, { futures: 60 });
+  const seen = (after: number, weeks = 6) => checkReality(b, raise, outcome, { measure: "customers", before: 1000, after, weeks, checkedAt: "" }, null);
+
+  it("learns in the direction of the evidence", () => {
+    expect(seen(800).belief!.mean).toBeGreaterThan(FIRST_BELIEF.mean);
+    expect(seen(990).belief!.mean).toBeLessThan(FIRST_BELIEF.mean);
+    expect(seen(800).belief!.spread).toBeLessThan(FIRST_BELIEF.spread);
+  });
+  it("trusts long checks more than short ones", () => {
+    const moved = (weeks: number) => Math.abs(seen(800, weeks).belief!.mean - FIRST_BELIEF.mean);
+    expect(moved(12)).toBeGreaterThan(moved(1));
+  });
+  it("says plainly when the prediction missed", () => {
+    expect(seen(920).inside).toBe(true);
+    expect(seen(500).inside).toBe(false);
+    const c = seen(920);
+    expect(c.expected.low).toBeLessThan(c.predicted.low);
+    expect(c.expected.high).toBeGreaterThan(c.predicted.high);
+  });
+  it("does not learn about prices from a decision that was not about prices", () => {
+    const staff: Change[] = [{ type: "staff", count: 3 }];
+    expect(checkReality(b, staff, simulate(b, { title: "", changes: staff }, { futures: 20 }), { measure: "sales", before: 10, after: 11, weeks: 4, checkedAt: "" }, null).belief).toBeNull();
+  });
+  it("changes the shop's next prediction, and undoing it puts everything back", async () => {
+    const mine = await createShop(d, owner, draft);
+    const start = (await shopFor(d, owner, mine)).shop.business.priceSensitivity;
+    const id = await saveDecision(d, owner, mine, "", raise);
+    await recordActual(d, owner, id, { measure: "customers", before: 1000, after: 760, weeks: 8 });
+    const after = (await shopFor(d, owner, mine)).shop;
+    expect(after.business.priceSensitivity).toBeGreaterThan(start);
+    expect(spreadFor(after.priceBelief).price).toBeLessThan(DEFAULT_SPREAD.price);
+    // Typing the same evidence twice must not count twice.
+    await recordActual(d, owner, id, { measure: "customers", before: 1000, after: 760, weeks: 8 });
+    expect((await shopFor(d, owner, mine)).shop.business.priceSensitivity).toBeCloseTo(after.business.priceSensitivity, 9);
+    // Editing the shop keeps what it has learned.
+    await updateShop(d, owner, mine, { ...draft, name: "Renamed" });
+    expect((await shopFor(d, owner, mine)).shop.business.priceSensitivity).toBeCloseTo(after.business.priceSensitivity, 9);
+    await recordActual(d, owner, id, null);
+    expect((await d.select().from(shops).where(eq(shops.id, mine)))[0]!.priceBelief).toBeNull();
+    expect((await shopFor(d, owner, mine)).shop.business.priceSensitivity).toBe(start);
+    // Deleting a checked decision takes its lesson with it.
+    await recordActual(d, owner, id, { measure: "customers", before: 1000, after: 760, weeks: 8 });
+    await deleteDecision(d, owner, id);
+    expect((await shopFor(d, owner, mine)).shop.business.priceSensitivity).toBe(start);
+  });
+});
+
+describe("limits and design", () => {
+  it("counts uses a day", async () => {
+    const got = [];
+    for (let i = 0; i < 4; i++) got.push(await allow(d, "test-bucket", 3));
+    expect(got).toEqual([true, true, true, false]);
+  });
+  const design = (reply: unknown) => designShop({ db: d, visitor: `v${Math.random()}`, model: { name: `m${Math.random()}`, ask: async () => reply } }, "a bakery called Crumb", "$");
+  const good = { kind: "bakery", name: "Crumb", currency: "£", customersPerDay: 90, products: [{ name: "Rye", price: 4, unitCost: 9, popularity: 30, serveSeconds: 20, preparedPerDay: 40 }], staffCount: 2, opens: 7, closes: 14, closedDays: [1], wallColor: "javascript:alert(1)" };
+  it("uses a sensible AI design and repairs small slips", async () => {
+    const { draft: x, source } = await design(good);
+    expect(source).toBe("model");
+    expect(x).toMatchObject({ name: "Crumb", currency: "£", customersPerDay: 90 });
+    expect(x.products[0]!.unitCost).toBeLessThan(4);
+    expect(x.open[1]).toBeNull();
+    expect(x.style.wallTint).toMatch(/^#/);
+  });
+  it("falls back to the built-in builder for anything broken", async () => {
+    for (const bad of [null, "shop", { ...good, kind: "casino" }, { ...good, opens: 20, closes: 4 }, { ...good, products: [] }, { ...good, staffCount: -3 }]) {
+      expect(await design(bad)).toMatchObject({ source: "rules", draft: { name: "Crumb", kind: "bakery" } });
+    }
+  });
+});

@@ -1,4 +1,17 @@
+import { hourName } from "./describe";
 import type { Business, Change, Weekday } from "@/engine";
+
+type Open = { d: Weekday; from: number; to: number };
+/** One change for each group of days that share the same new hours. */
+function hoursFor(open: Open[], to: (h: Open) => { from: number; to: number }): Change[] {
+  const groups = new Map<string, Change & { type: "hours" }>();
+  for (const h of open) {
+    const n = to(h), key = `${n.from}-${n.to}`;
+    const g = groups.get(key);
+    if (g) g.days.push(h.d); else groups.set(key, { type: "hours", days: [h.d], ...n });
+  }
+  return [...groups.values()];
+}
 
 export interface Idea { question: string; changes: Change[] }
 
@@ -9,12 +22,13 @@ export function ideas(b: Business): Idea[] {
   const first = open[0]?.from ?? 9;
   const closed = b.open.findIndex((h) => !h);
   const stocked = b.products.filter((p) => p.dailyStock !== null).sort((x, y) => y.share - x.share)[0];
-  const days = open.map((h) => h.d);
   const list: Idea[] = [
     { question: "Raise all prices by 10%", changes: [{ type: "price", product: "all", percent: 10 }] },
     { question: `Add one more ${b.staff.title}`, changes: [{ type: "staff", count: b.staff.count + 1 }] },
-    { question: `Stay open until ${((latest + 2) % 12) || 12} pm`, changes: [{ type: "hours", days, from: first, to: Math.min(23, latest + 2) }] },
   ];
+  // Late closers are offered an earlier start instead of hours past midnight.
+  if (latest <= 21) list.push({ question: `Stay open until ${hourName(latest + 2)}`, changes: hoursFor(open, (h) => ({ from: h.from, to: Math.max(h.to, latest + 2) })) });
+  else list.push({ question: `Close at ${hourName(latest - 2)}`, changes: hoursFor(open, (h) => ({ from: h.from, to: Math.min(h.to, latest - 2) })) });
   if (b.staff.count > 1) list.push({ question: `Run with one ${b.staff.title} fewer`, changes: [{ type: "staff", count: b.staff.count - 1 }] });
   if (stocked) list.push({ question: `Prepare 30% more ${stocked.name.toLowerCase()}`, changes: [{ type: "stock", product: stocked.id, percent: 30 }] });
   if (closed >= 0) {

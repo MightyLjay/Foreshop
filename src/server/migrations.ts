@@ -13,7 +13,7 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
       );
       create index sessions_user on sessions(user_id);
       create table shops (
-        id uuid primary key default gen_random_uuid(), name text not null, business jsonb not null, style jsonb not null,
+        id uuid primary key default gen_random_uuid(), name text not null, draft jsonb not null, business jsonb not null, style jsonb not null,
         price_belief jsonb, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
       );
       create table members (

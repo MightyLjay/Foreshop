@@ -8,3 +8,5 @@ Decisions and steps that need the owner of this project.
 4. **Figures without faces.** Keep the architect-model look, or use detailed characters?
 5. **License.** Which license should the code carry?
 6. **Hosting.** Going live needs a free hosting account and a free Postgres database.
+7. **Password reset.** It needs an email service with a verified sender. Worth adding before strangers rely on accounts.
+8. **Name and domain.** Check that "Foreshop" is free to use as a product name before buying a domain.

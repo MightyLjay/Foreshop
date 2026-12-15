@@ -5,13 +5,16 @@ import { Scene, shopX } from "@/scene/Scene";
 import type { View } from "@/scene/Stage";
 import { useLoaded } from "@/scene/Stage";
 import { clock } from "@/state/clock";
-import { dayBounds, useShop, type Focus, type Shop } from "@/state/shop";
+import type { Change } from "@/engine";
+import { verdictOf } from "@/insight";
+import { dayBounds, useShop, type Focus, type Known, type Shop } from "@/state/shop";
 import { Ask } from "./Ask";
 import { Day } from "./Day";
 import { useHeight, useMedia } from "./hooks";
 import { Person } from "./Person";
 import { Receipt } from "./Receipt";
 import { Tags } from "./Tags";
+import { When } from "./When";
 
 const WIDTH = 8.4;
 const VIEWS = {
@@ -21,13 +24,16 @@ const VIEWS = {
 };
 function viewFor(focus: Focus, hasChange: boolean, narrow: boolean): View {
   if (typeof focus === "object") return { target: focus.point, span: narrow ? 4.5 : 6.4, lift: 0.1, turn: focus.point[0] < 0 ? 0.16 : -0.16, seconds: 1.3 };
-  // A phone cannot show both shops at a useful size, so it shows the changed one and switches between them.
-  if (focus === "wide") return narrow ? { target: [0, 2.3, -2], span: 13, lift: 0.05, turn: 0 } : VIEWS.wide;
+  // A phone cannot show both shops at a useful size, so the pair is shown small and either can be brought closer.
+  if (focus === "wide") return narrow ? { target: [0, 2.2, -2], span: 18, lift: 0.05, turn: 0 } : VIEWS.wide;
   const x = shopX(WIDTH, focus);
   return { target: [x + (hasChange ? 0 : 0.2), 1.75, -2.6], span: narrow ? 8.8 : hasChange ? 10.2 : 12.5, lift: 0.07, turn: focus === "today" ? 0.1 : -0.1, seconds: 1.6 };
 }
 
-export function Experience({ shop: first, intro = false, nav, actions }: { shop: Shop; intro?: boolean; nav?: React.ReactNode; actions?: React.ReactNode }) {
+/** A saved decision shown to somebody else. */
+export interface Shared { question: string; changes: Change[]; known: Known; when: string }
+
+export function Experience({ shop: first, intro = false, report, nav, actions }: { shop: Shop; intro?: boolean; report?: Shared; nav?: React.ReactNode; actions?: React.ReactNode }) {
   const shop = useShop((s) => s.shop);
   const focus = useShop((s) => s.focus);
   const changed = useShop((s) => s.changed);
@@ -38,7 +44,7 @@ export function Experience({ shop: first, intro = false, nav, actions }: { shop:
   const touring = useShop((s) => s.touring);
   const tab = useShop((s) => s.tab);
   const { open, test, show, look, tour, setTab } = useShop.getState();
-  const [welcome, setWelcome] = useState(intro);
+  const [welcome, setWelcome] = useState(intro || report !== undefined);
   const narrow = useMedia("(max-width: 900px)");
   const still = useMedia("(prefers-reduced-motion: reduce)");
   const { ready, progress } = useLoaded();
@@ -75,12 +81,13 @@ export function Experience({ shop: first, intro = false, nav, actions }: { shop:
     clock.rate = 75;
     void test("Raise all prices by 10%", [{ type: "price", product: "all", percent: 10 }]);
   };
+  const walkIn = (r: Shared) => { setWelcome(false); clock.rate = 75; void test(r.question, r.changes, undefined, r.known); };
   const start = () => { setWelcome(false); look("wide"); clock.time = Math.max(clock.time, dayBounds({ shop, changed, story }).from + 1800); };
-  const receipt = shop && outcome && explanation ? <Receipt business={shop.business} outcome={outcome} explanation={explanation} actions={actions} /> : null;
+  const receipt = shop && outcome && explanation ? <Receipt business={shop.business} outcome={outcome} explanation={explanation} actions={actions} explore={!report} /> : null;
 
   return (
     <main className={`street ${hasResult ? "has-result" : ""}`}>
-      <Scene view={view} inset={inset} still={still} drive={!welcome} />
+      <Scene view={view} inset={inset} still={still} drive={!welcome} shutter={report?.question} />
       {!welcome && <Tags />}
       <header className="top">
         <Link href="/" className="logo">Foreshop</Link>
@@ -88,7 +95,19 @@ export function Experience({ shop: first, intro = false, nav, actions }: { shop:
         {narrow ? <details className="menu"><summary>Menu</summary><nav aria-label="Main">{nav}</nav></details> : <nav aria-label="Main">{nav}</nav>}
       </header>
 
-      {welcome && (
+      {welcome && report && (
+        <section className="intro">
+          <div>
+            <h1 className="wide-type">{report.question}</h1>
+            <p className={`verdict ${verdictOf(report.known.outcome)}`}>{report.known.explanation.headline}</p>
+          </div>
+          <div className="pitch">
+            <p>A decision tested at {first.name} on <When at={report.when} />. Walk in to see an ordinary day with and without it, with the same customers in both shops.</p>
+            <div className="row"><button className="btn solid" disabled={!shop} onClick={() => walkIn(report)}>Walk in</button></div>
+          </div>
+        </section>
+      )}
+      {welcome && !report && (
         <section className="intro">
           <h1 className="wide-type">See your decision play out before you make it</h1>
           <div className="pitch">
@@ -103,9 +122,9 @@ export function Experience({ shop: first, intro = false, nav, actions }: { shop:
       )}
 
       {!welcome && (
-        <div className="deck" ref={deck}>
+        <div className={`deck ${report ? "solo" : ""}`} ref={deck}>
           {narrow && hasResult && <div className="tabs"><span className="seg" role="group" aria-label="Show"><button aria-pressed={tab === "day"} onClick={() => setTab("day")}>The day</button><button aria-pressed={tab === "result"} onClick={() => setTab("result")}>The result</button></span></div>}
-          {narrow && hasResult && tab === "result" ? <div className="receipt-wrap">{receipt}</div> : <><Ask /><Day /></>}
+          {narrow && hasResult && tab === "result" ? <div className="receipt-wrap">{receipt}</div> : <>{!report && <Ask />}<Day /></>}
         </div>
       )}
       {!narrow && receipt && <div className="receipt-wrap">{receipt}</div>}

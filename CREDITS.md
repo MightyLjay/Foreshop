@@ -12,3 +12,8 @@
 ## 3D
 
 - Models, textures and lighting from [Poly Haven](https://polyhaven.com), CC0.
+
+## Software
+
+- Excel files are read with [read-excel-file](https://gitlab.com/catamphetamine/read-excel-file), MIT.
+- Typeface: [Archivo](https://fontsource.org/fonts/archivo), SIL Open Font License.

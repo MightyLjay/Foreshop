@@ -1,10 +1,11 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import type { Business, Outcome, SweepPoint } from "@/engine";
 import { about, money, verdictOf, type Explanation } from "@/insight";
 import { runSweep } from "@/state/sim";
 
-export function Receipt({ business, outcome, explanation, actions }: { business: Business; outcome: Outcome; explanation: Explanation; actions?: React.ReactNode }) {
+export function Receipt({ business, outcome, explanation, actions, explore = true }: { business: Business; outcome: Outcome; explanation: Explanation; actions?: React.ReactNode; explore?: boolean }) {
   const c = business.currency;
   const { before: a, after: b, profitChange: p } = outcome;
   const rows: [string, string, string][] = [
@@ -28,7 +29,7 @@ export function Receipt({ business, outcome, explanation, actions }: { business:
           <tr className="total"><th scope="row">Profit</th><td>{money(a.profit, c)}</td><td>{money(b.profit, c)}</td></tr>
         </tbody>
       </table>
-      {!flat && <section><h3>How sure is this?</h3><Spread outcome={outcome} currency={c} /></section>}
+      {!flat && <section><h3>How sure is this?</h3><Spread outcome={outcome} currency={c} /><p className="source"><Link href="/proof">See how its predictions compare with real shops</Link></p></section>}
       {explanation.reasons.length > 0 && (
         <section>
           <h3>Why</h3>
@@ -37,7 +38,7 @@ export function Receipt({ business, outcome, explanation, actions }: { business:
         </section>
       )}
       {explanation.cautions.length > 0 && <section className="caution" aria-label="What to be careful about">{explanation.cautions.map((x) => <p key={x}>{x}</p>)}</section>}
-      <Best business={business} />
+      {explore && <Best business={business} />}
       {actions && <section className="actions">{actions}</section>}
     </article>
   );

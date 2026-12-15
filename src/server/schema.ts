@@ -1,6 +1,7 @@
 import { date, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { Belief, Business, Change, Outcome } from "@/engine";
 import type { Explanation } from "@/insight";
+import type { Draft } from "@/insight/draft";
 import type { ShopStyle } from "@/scene/plan";
 import type { Actual } from "@/insight/reality";
 
@@ -15,7 +16,7 @@ export const sessions = pgTable("sessions", {
   token: text("token").primaryKey(), userId: uuid("user_id").notNull(), expiresAt: when("expires_at").notNull(), createdAt: when("created_at").notNull().defaultNow(),
 });
 export const shops = pgTable("shops", {
-  id: uuid("id").primaryKey().defaultRandom(), name: text("name").notNull(), business: jsonb("business").$type<Business>().notNull(), style: jsonb("style").$type<ShopStyle>().notNull(),
+  id: uuid("id").primaryKey().defaultRandom(), name: text("name").notNull(), draft: jsonb("draft").$type<Draft>().notNull(), business: jsonb("business").$type<Business>().notNull(), style: jsonb("style").$type<ShopStyle>().notNull(),
   priceBelief: jsonb("price_belief").$type<Belief>(), createdAt: when("created_at").notNull().defaultNow(), updatedAt: when("updated_at").notNull().defaultNow(),
 });
 export const members = pgTable("members", {

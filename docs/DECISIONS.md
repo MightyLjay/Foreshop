@@ -14,3 +14,9 @@ Why things are the way they are, newest last. Change one by adding a new entry t
 10. **Lamps do not cast shadows.** Shadowed lamps cost too much, so outside surfaces ignore lamp light instead, which stops it leaking through walls.
 11. **Only pixel density adapts to slow machines.** Models, light and people stay the same for everyone.
 12. **The price warning starts at 15%.** The two real price changes we could check were 10.6% and 14.8%, so anything larger is untested.
+13. **Sales files stay in the browser.** Only the totals needed to build the shop are saved, so a till export with customer details never reaches the server.
+14. **Guests come first.** Anyone can build a shop and test a decision before being asked for an account.
+15. **Strangers see "nothing here".** A shop someone may not open looks the same as one that does not exist.
+16. **Beliefs are recalculated from all checked decisions.** Correcting or deleting one therefore removes its effect completely, and no evidence counts twice.
+17. **Reports are frozen.** They store the result itself, so an improved engine never rewrites what was shared.
+18. **Every price test carries a warning.** Price reactions are the least proven part, so the page says that next to the result instead of only on the accuracy page.

@@ -9,8 +9,8 @@ The log of what was built, what was checked and what is still weak. Each finishe
 | 2. Realistic 3D café | Done | `phase-2` |
 | 3. Twin shops | Done | `phase-2` |
 | 4. Questions, explanations and characters | Done, live AI untested | `phase-4` |
-| 5. Any business from parts | | |
-| 6. Accounts, reality check and walk-in reports | | |
+| 5. Any business from parts | Done, live AI untested | `phase-6` |
+| 6. Accounts, reality check and walk-in reports | Done | `phase-6` |
 | 7. 3D enhancement | | |
 
 ## Phase 0: checks
@@ -71,3 +71,30 @@ They are built as one scene, so they share a tag.
 | 24 messy questions, written before the rules were tuned | **9** | 24 |
 
 The first-run column is the honest one. The rules were then improved using these same questions, so the second column does not say how they do on new ones.
+
+## Phases 5 and 6: any business, accounts, reality checks and reports
+
+They share a tag because saving a built shop needs accounts.
+
+**Built**
+- **Any business.** A sentence, a till export or one of 15 ready-made kinds becomes a shop. Every number and material can then be changed while the street updates beside it.
+- **Sales files.** CSV and Excel files are read in the browser and never uploaded. Columns are guessed, shown and can be corrected. Prices, popularity, busy days and busy hours come from the file. Costs, staff and rent are guesses, and the page says so.
+- **Accounts.** Owners and viewers, with single-use invitation links that last seven days. Guests can build and test without an account, and their shop stays in their browser until they save it.
+- **Reality check.** Owners enter what happened after a decision. It is compared with the prediction plus ordinary ups and downs, then updates how strongly that shop's customers react to prices.
+- **Walk-in reports.** A link opens the decision as a street anyone can walk into. The result is stored, so it never changes after sharing. Links can be switched off.
+- **Accuracy page.** Every test result, good and bad, at `/proof`.
+
+**Checked**
+- 86 new tests: all 15 kinds in three currencies, messy sales files, permissions between strangers, viewers and owners, used and expired invitations, and the learning step.
+- The whole journey was clicked through in a browser: describe a bakery, test a price, create an account, save, share, open the report as a stranger, enter real numbers, invite a second person and join as a viewer.
+- A 3,636-row Excel file was imported. It has a title above the headers and a total at the bottom.
+
+**Found and fixed while checking**
+- Price tests of 15% or less carried no warning, although one of the two real price changes was predicted in the wrong direction. Every price test now says so.
+- The reality check drew a dot outside the predicted band while calling it "within the expected range". Both bands are now drawn.
+- An imported kiosk started with a whole café's payroll and lost money every week. Staff and rent are now sized to the imported sales.
+
+**Still weak**
+- There is no password reset, because that needs an email service.
+- Costs and rent are rough guesses until an owner corrects them.
+- One bad real-life number can be entered by mistake. It can be corrected, but nothing flags it.

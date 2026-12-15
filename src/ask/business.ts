@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Business } from "@/engine";
+import { GOODS_KINDS } from "@/scene/goods-kinds";
 import type { ShopStyle } from "@/scene/plan";
 
 const amount = z.number().finite().min(0).max(1_000_000);
@@ -29,4 +30,5 @@ export const styleSchema = z.object({
   wallTint: z.string().regex(/^#[0-9a-f]{6}$/i),
   counter: z.enum(["oak_veneer_01", "natural_walnut_veneer", "marble_01"]),
   greenery: z.number().int().min(0).max(6),
+  goods: z.enum(GOODS_KINDS).optional(),
 }) satisfies z.ZodType<ShopStyle>;

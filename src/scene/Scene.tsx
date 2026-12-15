@@ -14,7 +14,20 @@ import { Street } from "./Street";
 
 const GAP = 0.35;
 export const shopX = (width: number, side: Side) => (side === "today" ? -1 : 1) * (width / 2 + GAP);
-const SHUTTER = ["What would", "you change?"];
+
+/** Splits a question into at most three lines of similar length, so it can be painted large. */
+export function paintLines(text: string): string[] {
+  const words = text.trim().split(/\s+/);
+  const rows = Math.min(3, words.length, Math.ceil(text.length / 16));
+  const goal = text.length / rows;
+  const lines: string[] = [];
+  for (const w of words) {
+    const last = lines.at(-1);
+    if (last === undefined || (last.length + w.length / 2 > goal && lines.length < rows)) lines.push(w);
+    else lines[lines.length - 1] = `${last} ${w}`;
+  }
+  return lines;
+}
 
 /** Keeps page labels attached to points in the street. */
 function Pins({ width, height }: { width: number; height: number }) {
@@ -43,7 +56,8 @@ function Pins({ width, height }: { width: number; height: number }) {
   return null;
 }
 
-export function Scene({ inset, view, still, drive }: { inset: Insets; view: View; still: boolean; drive: boolean }) {
+export function Scene({ inset, view, still, drive, shutter = "What would you change?" }: { inset: Insets; view: View; still: boolean; drive: boolean; shutter?: string }) {
+  const lines = useMemo(() => paintLines(shutter), [shutter]);
   const shop = useShop((s) => s.shop);
   const changed = useShop((s) => s.changed);
   const story = useShop((s) => s.story);
@@ -52,7 +66,7 @@ export function Scene({ inset, view, still, drive }: { inset: Insets; view: View
   const look = useShop((s) => s.look);
 
   const plan = (b: Business | null | undefined, style: ShopStyle | undefined) =>
-    b && style ? buildPlan(style, b.staff.count, b.seats, b.products.flatMap((p, i) => (p.dailyStock === null ? [] : [i]))) : null;
+    b && style ? buildPlan(style, b.staff.count, b.seats, b.products.flatMap((p, i) => (p.dailyStock === null ? [] : [{ index: i, name: p.name }]))) : null;
   const here = useMemo(() => plan(shop?.business, shop?.style), [shop]);
   const next = useMemo(() => plan(changed ?? shop?.business, shop?.style), [shop, changed]);
   const plans = here && next ? { today: here, change: next } : null;
@@ -79,7 +93,7 @@ export function Scene({ inset, view, still, drive }: { inset: Insets; view: View
         {changed
           ? <Shop side="change" business={changed} before={shop.business} plan={plans.change} day={story?.after ?? null} weekday={story?.weekday ?? 1} onPick={choose("change")} thoughts={thoughts.change} pickedId={pickedOn("change")} />
           : <Front plan={plans.change} side="change" name={shop.business.name} hours={null} />}
-        <Shutter plan={plans.change} open={changed !== null} lines={SHUTTER} still={still} />
+        <Shutter plan={plans.change} open={changed !== null} lines={lines} still={still} />
       </group>
       <Pins width={plans.today.width} height={plans.today.height} />
     </Stage>

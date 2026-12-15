@@ -1,7 +1,7 @@
 import { WEEKDAY_NAMES, type Business, type Change, type Weekday } from "@/engine";
 import { money } from "./money";
 
-const hourName = (h: number) => {
+export const hourName = (h: number) => {
   const m = Math.round((h % 1) * 60), x = Math.floor(h) % 24;
   return `${x % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${x < 12 ? "am" : "pm"}`;
 };

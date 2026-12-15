@@ -42,6 +42,8 @@ const turn = (m: THREE.Matrix4, x: number, y: number, z: number, rx: number, rz 
 const angle = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export function People({ day, plan, staffCount, open, uniform, onPick, thoughts, pickedId }: Props) {
+  // A shop that closes takes its thought bubbles with it.
+  useEffect(() => () => { if (thoughts) thoughts.current = []; }, [thoughts]);
   const actors = useMemo(() => castActors(day, plan), [day, plan]);
   const geometry = useMemo(() => figureParts(), []);
   const meshes = useRef<Partial<Record<PartName, THREE.InstancedMesh>>>({});
@@ -123,7 +125,7 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
       ring.current.visible = Boolean(target);
       if (target) ring.current.position.set(target.x, 0.015, target.z);
     }
-    if (thoughts?.current) { thoughts.current.length = 0; thoughts.current.push(...bubbles); }
+    if (thoughts) thoughts.current = bubbles;
     order.current = here.slice(0, MAX);
     draw(meshes.current, order.current, uniform, performance.now() / 1000);
   });

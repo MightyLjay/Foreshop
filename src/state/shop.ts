@@ -1,12 +1,14 @@
 import { create } from "zustand";
-import { applyChanges, type Business, type Change, type DayStory, type Outcome, type Side, type Visit, type Weekday } from "@/engine";
+import { applyChanges, type Belief, type Business, type Change, type DayStory, type Outcome, type Side, type Visit, type Weekday } from "@/engine";
 import { explain, type Explanation } from "@/insight";
 import type { ShopStyle } from "@/scene/plan";
 import { explainBetter } from "@/ask/client";
 import { clock } from "./clock";
 import { playDay, runTest } from "./sim";
 
-export interface Shop { id: string | null; name: string; business: Business; style: ShopStyle; role: "guest" | "owner" | "viewer" }
+export interface Shop { id: string | null; name: string; business: Business; style: ShopStyle; role: "guest" | "owner" | "viewer"; belief?: Belief | null }
+/** A result that was saved earlier, so a report always shows exactly what was shared. */
+export interface Known { outcome: Outcome; explanation: Explanation }
 export type Focus = "wide" | Side | { point: [number, number, number] };
 export type Picked =
   | { kind: "customer"; side: Side; visit: Visit; twin: Visit | undefined }
@@ -34,7 +36,9 @@ interface State {
   tour: (on: boolean) => void;
   setTab: (t: "day" | "result") => void;
   open: (shop: Shop) => Promise<void>;
-  test: (question: string, changes: Change[], weekday?: Weekday) => Promise<void>;
+  test: (question: string, changes: Change[], weekday?: Weekday, known?: Known) => Promise<void>;
+  /** Swaps the shop on screen while it is being built, without restarting the day. */
+  preview: (shop: Shop, story: DayStory) => void;
   clear: () => Promise<void>;
   setWeekday: (d: Weekday) => Promise<void>;
   show: (moment: number | null) => void;
@@ -57,15 +61,26 @@ export const useShop = create<State>((set, get) => ({
 
   open: async (shop) => {
     const mine = ++ticket;
-    set({ shop, question: "", changes: [], changed: null, outcome: null, explanation: null, story: null, picked: null, moment: null, touring: false, tab: "day", focus: "today", error: null, weekday: undefined });
+    set({ shop, question: "", changes: [], changed: null, outcome: null, explanation: null, story: null, picked: null, moment: null, touring: false, tab: "day", focus: "today", error: null, weekday: undefined, busy: false });
     const story = await playDay(shop.business, []);
     if (mine !== ticket) return;
     set({ story });
-    clock.time = dayBounds(get()).from;
+    const { from, to } = dayBounds(get());
+    // Arrive when there is something to see, not at the moment the lights go on.
+    clock.time = from + (to - from) * 0.28;
     clock.playing = true;
   },
 
-  test: async (question, changes, weekday) => {
+  preview: (shop, story) => {
+    const first = get().shop === null;
+    ticket++;
+    set({ shop, story, question: "", changes: [], changed: null, outcome: null, explanation: null, picked: null, moment: null, error: null, weekday: undefined, focus: "today", busy: false });
+    const { from, to } = dayBounds(get());
+    if (first || clock.time < from || clock.time > to - 1800) clock.time = from + (to - from) * 0.3;
+    clock.playing = true;
+  },
+
+  test: async (question, changes, weekday, known) => {
     const { shop } = get();
     if (!shop) return;
     const mine = ++ticket;
@@ -78,9 +93,10 @@ export const useShop = create<State>((set, get) => ({
       set({ question, changes, changed, story, weekday, outcome: null, explanation: null, focus: "wide", moment: null });
       clock.time = dayBounds(get()).from + 900;
       clock.playing = true;
-      const outcome = await runTest(shop.business, changes);
+      const outcome = known?.outcome ?? await runTest(shop.business, changes, shop.belief);
       if (mine !== ticket) return;
-      set({ outcome, explanation: explain(outcome, shop.business, changes), busy: false, tab: "result" });
+      set({ outcome, explanation: known?.explanation ?? explain(outcome, shop.business, changes), busy: false, tab: "result" });
+      if (known) return;
       const better = await explainBetter(shop.business, changes, outcome);
       if (mine === ticket && better) set({ explanation: better });
     } catch (e) {

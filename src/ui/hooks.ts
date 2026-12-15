@@ -32,3 +32,7 @@ export function useHeight(ref: React.RefObject<HTMLElement | null>, on: unknown)
   }, [ref, on]);
   return h;
 }
+
+const never = () => () => {};
+/** False on the server and during the first paint, so local dates never disagree with the server's. */
+export const useInBrowser = () => useSyncExternalStore(never, () => true, () => false);

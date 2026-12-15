@@ -7,6 +7,7 @@ import { clock } from "@/state/clock";
 import { stockLeft, type Actor } from "./crowd";
 import { box, drawTexture, fuse, type Piece, glassMaterial, outdoorPaint, paint, useSurface } from "./materials";
 import { Props, Repeat } from "./Models";
+import { pick } from "./goods-kinds";
 import { People, type Thought } from "./People";
 import type { CounterBox, ShopPlan } from "./plan";
 
@@ -42,7 +43,7 @@ export function Shop({ side, business, before, plan, day, weekday, onPick, thoug
       <mesh geometry={geo.skirtSide} material={paint(PAINT[side], 0.45, 0, true)} position={[W / 2 - 0.015, 0.06, -D / 2]} />
       <Front plan={plan} side={side} name={business.name} hours={hours} />
       {plan.counters.map((c, i) => <Counter key={i} c={c} surface={plan.style.counter} front={PAINT[side]} />)}
-      {plan.style.service === "counter" && <CoffeeMachine at={[0.35, 0.92, -D + 0.36]} />}
+      {plan.style.service === "counter" && ["bakery", "tea", "ices"].includes(plan.style.goods ?? "bakery") && <CoffeeMachine at={[plan.style.goods === "tea" || plan.style.goods === "ices" ? 2.4 : 0.05, 0.92, -D + 0.36]} />}
       <Props props={plan.props} />
       {plan.goods.map((g, i) => {
         const p = business.products[g.product];
@@ -77,7 +78,7 @@ export function Front({ plan, side, name, hours }: { plan: ShopPlan; side: Side;
         [box(windowW, 0.46, 0.12, 0.012), windowX, 0.23, 0.02],
         [box(windowW, 0.05, 0.24, 0.01), windowX, 0.485, 0.05],
         ...posts.map((i): Piece => [box(0.05, glassH, 0.07, 0.008), at + (i * windowW) / 3, 0.5 + glassH / 2, 0.03]),
-        [box(windowW, 0.05, 0.07, 0.008), windowX, 0.5 + glassH - 0.5, 0.03],
+        [box(windowW, 0.05, 0.07, 0.008), windowX, 0.5 + glassH - 0.12, 0.03],
         ...[left, right].map((x): Piece => [box(0.07, H - 0.62, 0.12, 0.008), x, (H - 0.62) / 2, 0.02]),
         [box(1.12, 0.06, 0.1, 0.008), doorX, 2.2, 0.02],
       ]),
@@ -198,7 +199,7 @@ function CoffeeMachine({ at }: { at: [number, number, number] }) {
 function Shelf({ goods, day, productId, dailyStock }: { goods: ShopPlan["goods"][number]; day: DayResult | null; productId: string; dailyStock: number }) {
   const total = goods.spots.length;
   const [shown, setShown] = useState(total);
-  const at = useMemo(() => goods.spots.slice(0, shown).map(([x, y, z, turn]) => ({ at: [x, y, z] as [number, number, number], turn: turn ?? 0, scale: goods.scale })), [goods, shown]);
+  const at = useMemo(() => goods.spots.slice(0, shown).map(([x, y, z, turn]) => ({ at: [x, y, z] as [number, number, number], turn: turn ?? 0, scale: goods.scale, ...(goods.colors ? { color: pick(goods.colors, Math.round(x * 4 + z * 3)) } : {}) })), [goods, shown]);
   const wait = useRef(0);
   useFrame((_, dt) => {
     wait.current += dt;
@@ -208,6 +209,14 @@ function Shelf({ goods, day, productId, dailyStock }: { goods: ShopPlan["goods"]
     if (left !== shown) setShown(left);
   });
   return <Repeat model={goods.model} at={at} capacity={total} />;
+}
+
+/** Shortens a name that would not fit, and lets the canvas squeeze it only slightly. */
+function fit(c: CanvasRenderingContext2D, text: string, room: number): string {
+  if (c.measureText(text).width <= room) return text;
+  let cut = text;
+  while (cut.length > 3 && c.measureText(`${cut}…`).width > room) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
 }
 
 /** Price board. Changed prices are drawn as a fresh chalk correction. */
@@ -223,14 +232,17 @@ function Board({ plan, business, before, color }: { plan: ShopPlan; business: Bu
     const rows = Math.ceil(items.length / 2);
     const rowH = (height - 60) / rows;
     const size = Math.min(58, rowH * 0.62);
+    // Prices in the hundreds read better without cents.
+    const whole = items.every((p) => p.price >= 20);
     c.textBaseline = "middle";
     items.forEach((p, i) => {
       const col = Math.floor(i / rows), x = 56 + col * (width / 2 - 8), y = 30 + rowH * ((i % rows) + 0.5), end = x + width / 2 - 100;
       const old = before.products.find((q) => q.id === p.id);
       const changed = !old || old.price !== p.price;
-      c.font = font(560, size); c.textAlign = "left"; c.fillStyle = "#f3efe4"; c.fillText(p.name, x, y, width / 2 - 260);
-      c.textAlign = "right"; c.font = font(700, size); c.fillStyle = changed ? "#ffd166" : "#f3efe4";
-      c.fillText(`${business.currency}${p.price.toFixed(2)}`, end, y);
+      const price = `${business.currency}${whole ? Math.round(p.price).toLocaleString("en-US") : p.price.toFixed(2)}`;
+      c.textAlign = "right"; c.font = font(700, size); c.fillStyle = changed ? "#ffd166" : "#f3efe4"; c.fillText(price, end, y);
+      const room = end - x - c.measureText(price).width - 24;
+      c.font = font(560, size); c.textAlign = "left"; c.fillStyle = "#f3efe4"; c.fillText(fit(c, p.name, room * 1.12), x, y, room);
     });
   }), [business, before, board, ready]);
   return (

@@ -1,4 +1,5 @@
-import type { Business, Change, DayStory, Outcome, SweepPoint, Weekday } from "@/engine";
+import type { Draft } from "@/insight/draft";
+import type { Belief, Business, Change, DayStory, Outcome, SweepPoint, Weekday, WeekNumbers } from "@/engine";
 import type { Answer, Job } from "./sim.worker";
 
 /** Runs simulations off the main thread, so the 3D street never stutters while it thinks. */
@@ -28,8 +29,14 @@ export async function playDay(business: Business, changes: Change[], weekday?: W
   if (a.kind !== "day") throw new Error("Unexpected answer");
   return a.story;
 }
-export async function runTest(business: Business, changes: Change[]): Promise<Outcome> {
-  const a = await send({ id: next++, kind: "test", business, changes });
+/** Turns an owner's description into a running shop, with an average week to check it against. */
+export async function buildShop(draft: Draft): Promise<{ business: Business; story: DayStory; week: WeekNumbers }> {
+  const a = await send({ id: next++, kind: "build", draft });
+  if (a.kind !== "build") throw new Error("Unexpected answer");
+  return a;
+}
+export async function runTest(business: Business, changes: Change[], belief?: Belief | null): Promise<Outcome> {
+  const a = await send({ id: next++, kind: "test", business, changes, belief });
   if (a.kind !== "test") throw new Error("Unexpected answer");
   return a.outcome;
 }

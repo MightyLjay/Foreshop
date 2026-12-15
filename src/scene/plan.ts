@@ -1,3 +1,5 @@
+import { COLORS, displayModel, pick, type GoodsKind } from "./goods-kinds";
+
 /**
  * A shop plan says where everything stands. It is plain data, so a plan can be built by code,
  * chosen by a person or suggested by a language model, and always be checked before drawing.
@@ -8,9 +10,11 @@ export type Service = "counter" | "aisles" | "chairs";
 
 export interface Spot { at: Vec2; face: number; sit?: boolean; via?: Vec2[]; seatHeight?: number }
 export interface Station { customer: Spot; staff: Spot }
-export interface Prop { model: string; at: [number, number, number]; turn?: number; scale?: number }
+export interface Prop { model: string; at: [number, number, number]; turn?: number; scale?: number; color?: string }
 export interface CounterBox { x: number; z: number; w: number; d: number; h: number; glass?: boolean }
-export interface Goods { product: number; model: string; scale: number; spots: [number, number, number, number?][] }
+export interface Goods { product: number; model: string; scale: number; spots: [number, number, number, number?][]; colors?: readonly string[] }
+/** A product that is prepared in advance, so it stands on display and can run out. */
+export interface Stocked { index: number; name: string }
 
 export interface ShopStyle {
   service: Service;
@@ -19,6 +23,8 @@ export interface ShopStyle {
   wallTint: string;
   counter: "oak_veneer_01" | "natural_walnut_veneer" | "marble_01";
   greenery: number;
+  /** Left out, it is baked goods behind a counter and food on shelves. */
+  goods?: GoodsKind;
 }
 
 export interface ShopPlan {
@@ -48,16 +54,17 @@ const BACK = Math.PI; // facing the back wall
 const LEFT = -Math.PI / 2;
 const RIGHT = Math.PI / 2;
 
-export function buildPlan(style: ShopStyle, staff: number, seats: number, stockedProducts: number[] = []): ShopPlan {
+export function buildPlan(style: ShopStyle, staff: number, seats: number, stocked: Stocked[] = []): ShopPlan {
   const n = Math.max(1, Math.min(MAX_VISIBLE_STAFF, staff));
-  if (style.service === "aisles") return aisles(style, n, stockedProducts);
+  if (style.service === "aisles") return aisles(style, n, stocked);
   if (style.service === "chairs") return chairs(style, n);
-  return counter(style, n, seats, stockedProducts);
+  return counter(style, n, seats, stocked);
 }
 
 const plants = (count: number, spots: Prop[]) => spots.slice(0, Math.max(0, Math.min(spots.length, count)));
 
-function counter(style: ShopStyle, n: number, seatCount: number, stocked: number[]): ShopPlan {
+function counter(style: ShopStyle, n: number, seatCount: number, stocked: Stocked[]): ShopPlan {
+  const kind = style.goods ?? "bakery";
   const width = 8.4, depth = 7.4;
   const cz = -5.15; // middle of the counter
   const left = -1.9;
@@ -80,23 +87,44 @@ function counter(style: ShopStyle, n: number, seatCount: number, stocked: number
     );
   }
 
-  const pastry = (x: number, y: number) => {
+  // Up to four products share the glass case, each with its own section.
+  const rows = (x: number, across: number, deep: number, gapX: number, gapZ: number, levels: number[]) => {
     const out: [number, number, number, number?][] = [];
-    for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) out.push([x - 0.33 + c * 0.22, y, cz + 0.12 - r * 0.17, (c * 7 + r * 3) % 5 * 0.12 - 0.2]);
+    for (const y of levels) for (let r = 0; r < deep; r++) for (let c = 0; c < across; c++) out.push([x + (c - (across - 1) / 2) * gapX, y, cz + 0.12 - r * gapZ, ((c * 7 + r * 3) % 5) * 0.12 - 0.2]);
     return out;
   };
-  const shelves: [string, number, [number, number, number, number?][]][] = [
-    ["hamburger_buns", 1, [[1.35, 1.0, cz + 0.12], [1.35, 1.0, cz - 0.08], [1.35, 1.22, cz + 0.12], [1.35, 1.22, cz - 0.08]]],
-    ["croissant", 1, pastry(2.05, 1.0)],
-    ["carrot_cake", 0.95, [[2.72, 1.0, cz + 0.03], [2.98, 1.0, cz + 0.03]]],
-    ["strawberry_chocolate_cake", 0.95, [[2.72, 1.22, cz + 0.03], [2.98, 1.22, cz + 0.03], [3.3, 1.0, cz + 0.03]]],
-  ];
+  const LOW = 0.95, HIGH = 1.2;
+  const show: Record<string, (x: number) => [number, number, number, number?][]> = {
+    croissant: (x) => rows(x, 3, 2, 0.21, 0.17, [LOW, HIGH]), hamburger_buns: (x) => rows(x, 1, 2, 0.4, 0.17, [LOW, HIGH]),
+    carrot_cake: (x) => rows(x, 2, 1, 0.27, 0, [LOW, HIGH]), strawberry_chocolate_cake: (x) => rows(x, 2, 1, 0.27, 0, [LOW, HIGH]), wine_bottles_01: (x) => [[x - 0.3, LOW, cz + 0.1]],
+  };
+  const cased = kind === "ices" ? [] : stocked.slice(0, 4);
+  const goods: Goods[] = cased.map((s, i) => {
+    const model = displayModel(s.name, ["croissant", "carrot_cake", "hamburger_buns", "strawberry_chocolate_cake"][i] ?? "croissant");
+    return { product: s.index, model, scale: 1, spots: (show[model] ?? show.croissant!)(1.33 + i * 0.68) };
+  });
+  const glass = cased.length > 0 || kind === "ices";
+  const behind = -depth + 0.32;
+  const extras: Prop[] = [];
+  if (kind === "ices") for (let r = 0; r < 2; r++) for (let c = 0; c < 10; c++) extras.push({ model: "@tub", at: [1.18 + c * 0.265, LOW, cz + 0.13 - r * 0.25], color: pick(COLORS.ices, c + r * 3) });
+  if (kind === "tea" || kind === "ices") for (let i = 0; i < 9; i++) extras.push({ model: "@jar", at: [-0.9 + i * 0.21, 0.92, behind], color: pick(COLORS.jars, i) });
+  if (kind === "meals") extras.push({ model: "@hood", at: [-0.95, 0, behind] }, { model: "@hood", at: [1.0, 0, behind] });
+  if (kind === "bottles") {
+    extras.push({ model: "@taps", at: [1.5, 1.06, cz] }, { model: "@taps", at: [2.6, 1.06, cz] });
+    for (const y of [1.45, 1.9, 2.35]) {
+      extras.push({ model: "@shelf", at: [-0.95, y, -depth + 0.14] });
+      for (let i = 0; i < 3; i++) extras.push({ model: "wine_bottles_01", at: [-2.0 + i * 0.72, y + 0.018, -depth + 0.15] });
+    }
+  }
+  if (kind === "bakery") extras.push({ model: "tea_set_01", at: [1.9, 0.92, behind], scale: 0.85 }, { model: "vintage_electric_kettle", at: [2.75, 0.92, behind], turn: 0.5 }, { model: "wicker_basket_01", at: [3.35, 0.92, behind] });
+  if (!glass && kind !== "bottles") for (let i = 0; i < 3; i++) extras.push({ model: "wicker_basket_01", at: [1.5 + i * 0.7, 1.06, cz] });
 
   return {
     width, depth, height: 3.35, doorX: -3.0, style,
     counters: [
-      { x: (left + 0.95) / 2, z: cz, w: 0.95 - left, d: 0.68, h: 1.06 },
-      { x: (0.95 + right) / 2, z: cz, w: right - 0.95, d: 0.68, h: 0.94, glass: true },
+      ...(glass
+        ? [{ x: (left + 0.95) / 2, z: cz, w: 0.95 - left, d: 0.68, h: 1.06 }, { x: (0.95 + right) / 2, z: cz, w: right - 0.95, d: 0.68, h: 0.94, glass: true }]
+        : [{ x: (left + right) / 2, z: cz, w: right - left, d: 0.68, h: 1.06 }]),
       { x: 0.95, z: -depth + 0.34, w: 5.7, d: 0.6, h: 0.92 },
     ],
     stations,
@@ -105,9 +133,7 @@ function counter(style: ShopStyle, n: number, seatCount: number, stocked: number
     props: [
       ...props,
       { model: "CashRegister_01", at: [-0.62, 1.06, cz], turn: BACK, scale: 0.62 },
-      { model: "tea_set_01", at: [1.9, 0.92, -depth + 0.32], scale: 0.85 },
-      { model: "vintage_electric_kettle", at: [2.75, 0.92, -depth + 0.32], turn: 0.5 },
-      { model: "wicker_basket_01", at: [3.35, 0.92, -depth + 0.34] },
+      ...extras,
       { model: "wall_clock", at: [-3.1, 2.45, -depth + 0.03] },
       { model: "hanging_picture_frame_01", at: [width / 2 - 0.03, 1.75, -2.1], turn: LEFT },
       { model: "hanging_picture_frame_01", at: [width / 2 - 0.03, 1.75, -3.1], turn: LEFT },
@@ -116,25 +142,28 @@ function counter(style: ShopStyle, n: number, seatCount: number, stocked: number
         { model: "potted_plant_04", at: [-1.65, 1.06, cz - 0.05] }, { model: "potted_plant_02", at: [-3.7, 0, -5.2], scale: 0.8 },
       ]),
     ],
-    goods: shelves.slice(0, stocked.length).map(([model, scale, spots], i) => ({ product: stocked[i] ?? 0, model, scale, spots })),
+    goods,
     lamps: [[-0.9, cz], [0.6, cz], [2.1, cz], [3.5, cz], [1.2, -2.2], [3.0, -2.2]],
-    board: { x: 2.1, y: 1.98, z: -depth + 0.06, w: 3.1, h: 1.1 },
+    board: { x: 1.85, y: 1.88, z: -depth + 0.06, w: 3.0, h: 1.0 },
   };
 }
 
-function aisles(style: ShopStyle, n: number, stocked: number[]): ShopPlan {
+function aisles(style: ShopStyle, n: number, stocked: Stocked[]): ShopPlan {
+  const kind = style.goods ?? "food";
   const width = 8.4, depth = 8.2;
+  const gap = Math.min(1.05, 4.6 / n);
   const stations: Station[] = Array.from({ length: n }, (_, i) => ({
-    customer: { at: [-1.7, -1.75 - i * 1.05], face: LEFT },
-    staff: { at: [-3.45, -1.75 - i * 1.05], face: RIGHT },
+    customer: { at: [-1.7, -1.75 - i * gap], face: LEFT },
+    staff: { at: [-3.45, -1.75 - i * gap], face: RIGHT },
   }));
-  const long = 0.75 + n * 1.05;
+  const long = 0.75 + n * gap;
   const props: Prop[] = [
     { model: "CashRegister_01", at: [-2.6, 0.95, -1.75], turn: LEFT, scale: 0.6 },
-    ...(n > 2 ? [{ model: "CashRegister_01", at: [-2.6, 0.95, -3.85] as [number, number, number], turn: LEFT, scale: 0.6 }] : []),
+    ...(n > 2 ? [{ model: "CashRegister_01", at: [-2.6, 0.95, -1.75 - 2 * gap] as [number, number, number], turn: LEFT, scale: 0.6 }] : []),
   ];
   // Wall and gondola shelving, filled with tins, bottles and cleaning goods.
   const shelf = (x: number, z: number, turn: number) => {
+    if (kind !== "food") { props.push(...display(kind, x, z, turn)); return; }
     props.push({ model: "steel_frame_shelves_01", at: [x, 0, z], turn, scale: 0.1 });
     const cos = Math.cos(turn), sin = Math.sin(turn);
     const goods = ["long_life_food", "wine_bottles_01", "multi_cleaner_bottle"];
@@ -157,10 +186,13 @@ function aisles(style: ShopStyle, n: number, stocked: number[]): ShopPlan {
     const big = model === "bananas";
     const spots: [number, number, number, number?][] = [];
     for (let r = 0; r < (big ? 2 : 4); r++) for (let c = 0; c < (big ? 1 : 7); c++) spots.push([x - 0.33 + (big ? 0.33 : c * 0.11), 0.98 - Math.floor(i / 3) * -0.1 + (r % 2) * 0.012, z - 0.18 + r * (big ? 0.22 : 0.11), (c * 5 + r * 3) % 6]);
-    return { product: stocked[1] ?? stocked[0] ?? 2, model, scale: 1, spots };
+    return { product: stocked[1]?.index ?? stocked[0]?.index ?? 2, model, scale: 1, spots };
   };
   const bread: [number, number, number, number?][] = [];
   for (let i = 0; i < 8; i++) bread.push([-2.75 + (i % 2) * 0.42 - 0.2, 0.98 + Math.floor(i / 4) * 0.07, -long - 0.95 - (i % 4) * 0.15]);
+  const table: Goods[] = kind === "food"
+    ? [...fruit.map((_, i) => crate(i)), { product: stocked[0]?.index ?? 0, model: "hamburger_buns", scale: 1, spots: bread }]
+    : tableOf(kind, stocked, long);
 
   return {
     width, depth, height: 3.5, doorX: -3.0, style,
@@ -178,10 +210,64 @@ function aisles(style: ShopStyle, n: number, stocked: number[]): ShopPlan {
       { at: [2.9, -6.0], face: RIGHT }, { at: [2.9, -4.4], face: RIGHT }, { at: [0.0, -4.9], face: RIGHT }, { at: [2.1, -5.2], face: LEFT }, { at: [-2.0, -long - 1.2], face: LEFT },
     ],
     props: [...props, ...plants(style.greenery, [{ model: "potted_plant_01", at: [3.75, 0, -0.65], scale: 0.9 }, { model: "potted_plant_02", at: [-3.7, 0, -7.6], scale: 0.9 }])],
-    goods: [...fruit.map((_, i) => crate(i)), { product: stocked[0] ?? 0, model: "hamburger_buns", scale: 1, spots: bread }],
+    goods: table,
     lamps: [[-2.6, -1.7], [1.5, -1.8], [2.0, -4.6], [-0.4, -4.6], [0.6, -7.0], [2.9, -7.0]],
-    board: { x: -2.75, y: 2.1, z: -depth + 0.06, w: 2.5, h: 1.1 },
+    board: { x: -2.75, y: 1.86, z: -depth + 0.06, w: 2.5, h: 1.0 },
   };
+}
+
+/** One section of shelving or rail, filled with what the shop sells. */
+function display(kind: GoodsKind, x: number, z: number, turn: number): Prop[] {
+  const cos = Math.cos(turn), sin = Math.sin(turn), seed = Math.round(Math.abs(x * 13 + z * 7));
+  const put = (model: string, along: number, y: number, out: number, color?: string, extraTurn = 0, scale = 1): Prop =>
+    ({ model, at: [x + along * cos + out * sin, y, z - along * sin + out * cos], turn: turn + extraTurn, scale, ...(color ? { color } : {}) });
+  const levels = [0.075, 0.435, 0.795, 1.155, 1.515];
+  if (kind === "clothes") {
+    return [put("@rail", 0, 0, 0.05), ...Array.from({ length: 11 }, (_, i) => put("@garment", -0.46 + i * 0.092, 1.44, 0.05, pick(COLORS.clothes, seed + Math.floor(i / 2)), 1.25 + (i % 3) * 0.06))];
+  }
+  if (kind === "boxes") {
+    const out: Prop[] = [put("steel_frame_shelves_01", 0, 0, 0, undefined, 0, 0.1)];
+    [0.42, 0.84, 1.26, 1.7].forEach((y, l) => {
+      if ((l + seed) % 2) for (let i = 0; i < 3; i++) out.push(put("@box", -0.33 + i * 0.33, y, 0, pick(COLORS.tins, seed + l + i)));
+      else for (let i = 0; i < 5; i++) for (const d of [-0.08, 0.09]) out.push(put("@tin", -0.36 + i * 0.18, y, d, pick(COLORS.tins, seed + l + Math.floor(i / 2))));
+    });
+    return out;
+  }
+  const out: Prop[] = [put("@case", 0, 0, 0)];
+  levels.forEach((y, l) => {
+    if (kind === "books") {
+      for (let i = 0; i < 26; i++) if ((i * 5 + l * 3 + seed) % 17) out.push(put("@book", -0.5 + i * 0.0395, y, 0.02, pick(COLORS.books, seed + l + Math.floor(i / 3) + (i % 2)), 0, 0.92 + ((i * 3 + l) % 5) * 0.04));
+    } else if (kind === "plants") {
+      for (let i = 0; i < 4; i++) out.push(put((i + l) % 3 ? "potted_plant_04" : "ceramic_vase_01", -0.39 + i * 0.26, y, 0, undefined, i, (i + l) % 3 ? 0.95 : 0.75));
+    } else {
+      for (let i = 0; i < 4; i++) {
+        const what = ["@gift", "ceramic_vase_01", "@jar", "@bookflat"][(i + l + seed) % 4]!;
+        out.push(put(what, -0.39 + i * 0.26, y, 0.02, pick(COLORS.gifts, i + l + seed), 0.1 * (i % 3), what === "ceramic_vase_01" ? 0.7 : what === "@gift" ? 0.95 : 1.1));
+      }
+    }
+  });
+  return out;
+}
+
+/** The table inside the window and the one beside the till. */
+function tableOf(kind: GoodsKind, stocked: Stocked[], long: number): Goods[] {
+  type At = [number, number, number, number?];
+  const front: At[] = [], side: At[] = [];
+  const grid = (into: At[], x: number, y: number, z: number, cols: number, rows: number, gx: number, gz: number, high: number, gy: number) => {
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) for (let h = 0; h < Math.max(1, high - ((r + c * 2) % 3)); h++) into.push([x + c * gx, y + h * gy, z - r * gz, ((c + r * 2 + h) % 4) * 0.07 - 0.1]);
+  };
+  const sideZ = -long - 0.98;
+  const made: Record<string, { model: string; colors?: readonly string[]; front: () => void; side: () => void }> = {
+    books: { model: "@bookflat", colors: COLORS.books, front: () => grid(front, 0.3, 0.92, -1.45, 10, 3, 0.26, 0.36, 6, 0.035), side: () => grid(side, -3.1, 0.92, sideZ, 4, 2, 0.24, 0.34, 5, 0.035) },
+    clothes: { model: "@cloth", colors: COLORS.clothes, front: () => grid(front, 0.4, 0.92, -1.5, 7, 3, 0.37, 0.34, 7, 0.037), side: () => grid(side, -3.05, 0.92, sideZ, 3, 2, 0.34, 0.34, 6, 0.037) },
+    plants: { model: "@bouquet", colors: COLORS.flowers, front: () => grid(front, 0.35, 0.92, -1.45, 8, 3, 0.33, 0.36, 1, 0), side: () => grid(side, -3.05, 0.92, sideZ, 3, 2, 0.32, 0.34, 1, 0) },
+    boxes: { model: "@tin", colors: COLORS.tins, front: () => grid(front, 0.35, 0.92, -1.45, 13, 4, 0.19, 0.26, 3, 0.17), side: () => grid(side, -3.1, 0.92, sideZ, 5, 3, 0.18, 0.2, 2, 0.17) },
+    gifts: { model: "@gift", colors: COLORS.gifts, front: () => grid(front, 0.4, 0.92, -1.48, 8, 3, 0.32, 0.36, 2, 0.145), side: () => grid(side, -3.05, 0.92, sideZ, 3, 2, 0.32, 0.34, 2, 0.145) },
+  };
+  const m = made[kind] ?? made.gifts!;
+  m.front(); m.side();
+  const colors = m.colors ? { colors: m.colors } : {};
+  return [{ product: stocked[0]?.index ?? 0, model: m.model, scale: 1, spots: front, ...colors }, { product: stocked[1]?.index ?? stocked[0]?.index ?? 0, model: m.model, scale: 1, spots: side, ...colors }];
 }
 
 function chairs(style: ShopStyle, n: number): ShopPlan {
@@ -227,7 +313,7 @@ function chairs(style: ShopStyle, n: number): ShopPlan {
     ],
     goods: [],
     lamps: row ? [[2.6, -1.7], [2.6, -3.2], [2.6, -4.7], [-2.3, -5.4], [-1.6, -2.6]] : [[-2, -5.2], [0, -5.2], [2, -5.2], [-1.6, -2.6], [1.6, -2.6]],
-    board: { x: -2.3, y: 2.05, z: -depth + 0.06, w: 2.6, h: 1.1 },
+    board: { x: -2.3, y: 1.86, z: -depth + 0.06, w: 2.6, h: 1.0 },
   };
 }
 

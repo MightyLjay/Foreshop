@@ -17,7 +17,7 @@ export interface Context { db: Db; model: Model | null; visitor: string }
 export type Source = "model" | "rules";
 
 /** Remembers answers and keeps within limits. Returns null whenever the model should not or could not answer. */
-async function askModel(ctx: Context, kind: string, system: string, user: string, schema: object, options: { temperature?: number; remember?: boolean } = {}): Promise<unknown> {
+export async function askModel(ctx: Context, kind: string, system: string, user: string, schema: object, options: { temperature?: number; remember?: boolean } = {}): Promise<unknown> {
   if (!ctx.model) return null;
   const key = digest(`${kind}|${ctx.model.name}|${system}|${user}`);
   if (options.remember !== false) {
