@@ -1,11 +1,12 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { twinOf, type Business, type Side } from "@/engine";
-import { useShop } from "@/state/shop";
+import { clock } from "@/state/clock";
+import { goTo, useShop, type Focus } from "@/state/shop";
 import type { Actor } from "./crowd";
-import { BUBBLES, overlay, thoughts } from "./overlay";
+import { BUBBLES, chosen, overlay, thoughts, type Standing } from "./overlay";
 import { buildPlan, type ShopStyle } from "./plan";
 import { Front, Shop } from "./Shop";
 import { Shutter } from "./Shutter";
@@ -56,6 +57,36 @@ function Pins({ width, height }: { width: number; height: number }) {
   return null;
 }
 
+const FOUND = { today: (at: Standing | null) => { chosen.today = at; }, change: (at: Standing | null) => { chosen.change = at; } };
+
+/** Takes the camera to a customer who was introduced at once, and again each time they stop somewhere else. */
+function Follow({ width }: { width: number }) {
+  const s = useRef<{ who: object | null; focus: Focus; at: { x: number; z: number } | null; last: { x: number; z: number }; still: number; missing: number }>({ who: null, focus: "wide", at: null, last: { x: 0, z: 0 }, still: 0, missing: 0 });
+  useFrame((_, dt) => {
+    const { picked, focus, look } = useShop.getState();
+    const f = s.current;
+    if (picked?.kind !== "customer" || !picked.follow) { f.who = null; return; }
+    if (f.who !== picked) Object.assign(f, { who: picked, focus, at: null, still: 0, missing: 0 });
+    // Choosing another view by hand ends the following.
+    if (focus !== f.focus) return;
+    const now = chosen[picked.side];
+    if (now?.id !== picked.visit.customer.id) {
+      // With every seat taken they had already gone, so go back to when they came in.
+      const was = f.missing;
+      f.missing += dt;
+      if (!f.at && clock.held && was < 0.4 && f.missing >= 0.4) goTo(picked.visit);
+      return;
+    }
+    f.still = Math.hypot(now.x - f.last.x, now.z - f.last.z) < dt * 0.25 ? f.still + dt : 0;
+    f.last = { x: now.x, z: now.z };
+    if (f.at && (f.still < 0.35 || Math.hypot(now.x - f.at.x, now.z - f.at.z) < 0.7)) return;
+    f.at = f.last;
+    f.focus = { point: [shopX(width, picked.side) + now.x, 1.15, now.z] };
+    look(f.focus);
+  });
+  return null;
+}
+
 export function Scene({ inset, view, still, drive, shutter = "What would you change?" }: { inset: Insets; view: View; still: boolean; drive: boolean; shutter?: string }) {
   const lines = useMemo(() => paintLines(shutter), [shutter]);
   const shop = useShop((s) => s.shop);
@@ -87,14 +118,15 @@ export function Scene({ inset, view, still, drive, shutter = "What would you cha
     <Stage view={view} span={span} inset={inset} still={still} drive={drive}>
       <Street height={plans.today.height} span={span} shops={[x, -x]} />
       <group position={[x, 0, 0]}>
-        <Shop side="today" business={shop.business} before={shop.business} plan={plans.today} day={story?.before ?? null} weekday={story?.weekday ?? 1} onPick={choose("today")} thoughts={thoughts.today} pickedId={pickedOn("today")} />
+        <Shop side="today" business={shop.business} before={shop.business} plan={plans.today} day={story?.before ?? null} weekday={story?.weekday ?? 1} onPick={choose("today")} thoughts={thoughts.today} pickedId={pickedOn("today")} found={FOUND.today} />
       </group>
       <group position={[-x, 0, 0]}>
         {changed
-          ? <Shop side="change" business={changed} before={shop.business} plan={plans.change} day={story?.after ?? null} weekday={story?.weekday ?? 1} onPick={choose("change")} thoughts={thoughts.change} pickedId={pickedOn("change")} />
+          ? <Shop side="change" business={changed} before={shop.business} plan={plans.change} day={story?.after ?? null} weekday={story?.weekday ?? 1} onPick={choose("change")} thoughts={thoughts.change} pickedId={pickedOn("change")} found={FOUND.change} />
           : <Front plan={plans.change} side="change" name={shop.business.name} hours={null} />}
         <Shutter plan={plans.change} open={changed !== null} lines={lines} still={still} />
       </group>
+      <Follow width={plans.today.width} />
       <Pins width={plans.today.width} height={plans.today.height} />
     </Stage>
   );

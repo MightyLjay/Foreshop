@@ -1,5 +1,6 @@
 "use client";
 import { useId, useState } from "react";
+import { readNumber } from "@/insight/number";
 
 /** A number box that lets people clear it and type freely, and only reports real numbers. */
 export function Num({ value, onChange, label, min = 0, max = 1e9, step, prefix, hide = false, blank, whole = false }: {
@@ -8,18 +9,20 @@ export function Num({ value, onChange, label, min = 0, max = 1e9, step, prefix, 
   const id = useId();
   const [text, setText] = useState<string | null>(null);
   const shown = text ?? (value === null ? "" : String(value));
-  const bad = shown === "" ? blank === undefined : Number.isNaN(+shown) || +shown < min || +shown > max;
+  const typed = readNumber(shown);
+  const bad = shown === "" ? blank === undefined : typed === null || typed < min || typed > max;
   return (
     <span className="fieldset">
       <label htmlFor={id} className={hide ? "sr" : ""}>{label}</label>
       <span className="boxed">{prefix && <i aria-hidden="true">{prefix}</i>}
         <input id={id} className="num" inputMode="decimal" value={shown} placeholder={blank} aria-invalid={bad} step={step}
           onChange={(e) => {
-            const t = e.target.value.replace(",", ".").replace(/[^\d.]/g, "");
+            const t = e.target.value.replace(/[^\d.,]/g, "");
             setText(t);
             if (t === "") { if (blank !== undefined) onChange(null); return; }
-            const n = whole ? Math.round(+t) : +t;
-            if (!Number.isNaN(n) && n >= min && n <= max) onChange(n);
+            // "1,250.50" and "1.250,50" are the same amount, and "4,5" is four and a half.
+            const n = readNumber(t);
+            if (n !== null && n >= min && n <= max) onChange(whole ? Math.round(n) : n);
           }}
           onBlur={() => setText(null)} /></span>
     </span>

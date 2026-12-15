@@ -47,16 +47,20 @@ export function fitDemand(daily: Map<string, number>, recentDays = 56): DemandFi
   if (!last) return { perDay: WEEKDAYS.map(() => 0), drift: 0.25, daysUsed: 0 };
   const overall = mean([...daily.values()]);
 
+  const first = Date.parse(`${dates[0]}T00:00:00Z`);
+  const weeks = new Set(dates.map((x) => Math.floor((Date.parse(`${x}T00:00:00Z`) - first) / (7 * 864e5)))).size;
+
   // Weekday factors are pulled toward 1 when there are few examples of that day.
   const factor = WEEKDAYS.map((d) => {
     const xs = dates.filter((x) => weekdayOf(x) === d).map((x) => daily.get(x) ?? 0);
-    if (xs.length === 0) return 0;
+    // One stray Sunday in months of sales, such as a private event, does not make the shop open on Sundays.
+    if (xs.length < weeks / 4 || xs.length === 0) return 0;
     return (xs.length * (mean(xs) / overall) + 4) / (xs.length + 4);
   });
 
   const start = addDays(last, -(recentDays - 1));
   const adjusted = dates
-    .filter((d) => d >= start)
+    .filter((d) => d >= start && (factor[weekdayOf(d)] ?? 0) > 0)
     .map((d) => (daily.get(d) ?? 0) / Math.max(0.1, factor[weekdayOf(d)] ?? 1));
   const level = mean(adjusted);
 
@@ -105,7 +109,7 @@ export function fitBusiness(sales: Sale[], o: FitOptions): { business: Business;
       };
     });
 
-  const { shape, open } = fitHours(sales, daily);
+  const { shape, open } = fitHours(sales, demand.perDay);
   const covered = (h: OpenHours | null) =>
     h ? shape.reduce((s, v, i) => s + (i + 0.5 > h.from && i + 0.5 < h.to ? v : 0), 0) : 0;
   const typicalDay = mean(demand.perDay.filter((x) => x > 0));
@@ -136,7 +140,7 @@ function typicalPrice(rows: Sale[]): number {
   return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 1;
 }
 
-function fitHours(sales: Sale[], daily: Map<string, number>) {
+function fitHours(sales: Sale[], perDay: number[]) {
   const counts = new Array<number>(24).fill(0);
   for (const s of sales) counts[s.hour] = (counts[s.hour] ?? 0) + 1;
   const total = counts.reduce((a, b) => a + b, 0) || 1;
@@ -152,10 +156,9 @@ function fitHours(sales: Sale[], daily: Map<string, number>) {
     return edge * 0.5 ** (h < first ? first - h : h - last);
   });
   const sum = shape.reduce((a, b) => a + b, 0);
-  const seen = new Set([...daily.keys()].map(weekdayOf));
   return {
     shape: shape.map((v) => v / sum),
-    open: WEEKDAYS.map((d) => (seen.has(d) ? { from: first, to: last + 1 } : null)),
+    open: WEEKDAYS.map((d) => ((perDay[d] ?? 0) > 0 ? { from: first, to: last + 1 } : null)),
   };
 }
 
@@ -169,8 +172,11 @@ export interface Belief { mean: number; spread: number }
 export function learnPriceSensitivity(belief: Belief, priceRatio: number, salesRatio: number, noise: number): Belief {
   const move = priceRatio - 1;
   if (Math.abs(move) < 0.005) return belief;
-  const seen = -Math.log(salesRatio) / move;
-  const seenSpread = noise / Math.abs(move);
+  return weigh(belief, -Math.log(salesRatio) / move, noise / Math.abs(move));
+}
+
+/** Combines a belief with one new observation. The more certain of the two counts for more. */
+export function weigh(belief: Belief, seen: number, seenSpread: number): Belief {
   const w = belief.spread ** 2 / (belief.spread ** 2 + seenSpread ** 2);
   return {
     mean: Math.min(3, Math.max(0.05, belief.mean + w * (seen - belief.mean))),

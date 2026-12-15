@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyChanges, longestQueue, SAMPLES, simulate, soldOutAt, tally, twinOf, typicalDay, type Change } from "@/engine";
+import { meetingKey, nextToMeet, STAY } from "@/insight/meet";
 
 const cafe = SAMPLES.cafe!;
 const day = (changes: Change[], weekday?: 1 | 5 | 6) => typicalDay(cafe, changes, weekday);
@@ -73,5 +74,40 @@ describe("running totals", () => {
     const sold = s.after.visits.flatMap((v) => v.items).filter((i) => i === "croissant").length;
     const at = soldOutAt(s.after, "croissant", stock);
     expect(at !== null).toBe(sold >= stock);
+  });
+});
+
+describe("introducing a customer", () => {
+  const story = day([{ type: "price", product: "all", percent: 15 }], 5);
+  const noon = 12 * 3600;
+
+  it("starts with someone who is in the shop at that moment", () => {
+    const m = nextToMeet(story, ["change"], noon, new Set())!;
+    expect(m.side).toBe("change");
+    expect(m.visit.arrive).toBeLessThanOrEqual(noon);
+    expect(m.visit.leave).toBeGreaterThan(noon);
+    expect(m.twin?.customer.id ?? m.visit.customer.id).toBe(m.visit.customer.id);
+  });
+
+  it("never introduces someone on their way out", () => {
+    const met = new Set<string>();
+    for (let t = 9 * 3600; t < 16 * 3600; t += 600) {
+      const m = nextToMeet(story, ["today", "change"], t, met)!;
+      expect(m.visit.leave - Math.max(t, m.visit.arrive)).toBeGreaterThan(m.visit.arrive <= t ? STAY : 0);
+    }
+  });
+
+  it("introduces everybody once before repeating anyone", () => {
+    const met = new Set<string>();
+    const total = story.before.visits.length;
+    for (let i = 0; i < total; i++) met.add(meetingKey(nextToMeet(story, ["today"], noon, met)!));
+    expect(met.size).toBe(total);
+    expect(nextToMeet(story, ["today"], noon, met)).not.toBeNull();
+  });
+
+  it("waits for the next arrival when the shop is empty, and has nobody on an empty day", () => {
+    const first = Math.min(...story.before.visits.map((v) => v.arrive));
+    expect(nextToMeet(story, ["today"], first - 600, new Set())!.visit.arrive).toBe(first);
+    expect(nextToMeet({ ...story, before: { ...story.before, visits: [] } }, ["today"], noon, new Set())).toBeNull();
   });
 });

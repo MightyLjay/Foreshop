@@ -31,8 +31,28 @@ export interface Outcome {
 
 export interface SimulateOptions { futures?: number; weeks?: number; seed?: number; spread?: Spread }
 
+/** Runs a test without stopping. For the browser's background worker and for scripts. */
 export function simulate(business: Business, scenario: Scenario, options: SimulateOptions = {}): Outcome {
-  const { futures = 160, weeks = 2, seed = 20261216, spread = DEFAULT_SPREAD } = options;
+  const steps = futuresOf(business, scenario, options);
+  for (;;) { const s = steps.next(); if (s.done) return s.value; }
+}
+
+/** The same test, but it lets other work through every few milliseconds, so one long test never holds up a server. */
+export async function simulateInTurns(business: Business, scenario: Scenario, options: SimulateOptions = {}): Promise<Outcome> {
+  const steps = futuresOf(business, scenario, options);
+  let since = performance.now();
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+    if (performance.now() - since > 20) { await new Promise((r) => setTimeout(r, 0)); since = performance.now(); }
+  }
+}
+
+/** A busy shop's week is already steady, so one is enough. A quiet shop needs two to smooth out luck. */
+const weeksFor = (b: Business) => (b.demand.reduce((s, d, i) => s + (b.open[i] ? d : 0), 0) > 5000 ? 1 : 2);
+
+function* futuresOf(business: Business, scenario: Scenario, options: SimulateOptions): Generator<undefined, Outcome> {
+  const { futures = 160, weeks = weeksFor(business), seed = 20261216, spread = DEFAULT_SPREAD } = options;
   const changed = applyChanges(business, scenario.changes);
   const before = emptyWeek();
   const after = emptyWeek();
@@ -58,6 +78,7 @@ export function simulate(business: Business, scenario: Scenario, options: Simula
     served.push(y.served - x.served);
     merge(before, x, futures);
     merge(after, y, futures);
+    yield;
   }
   finishWait(before);
   finishWait(after);
@@ -72,7 +93,7 @@ export function simulate(business: Business, scenario: Scenario, options: Simula
 }
 
 /** Expected served customers for each weekday, averaged over several simulated weeks. */
-export function expectedServed(business: Business, weeks = 24, seed = 5): number[] {
+export function expectedServed(business: Business, weeks = Math.ceil(Math.min(24, Math.max(4, 24 * 300 / Math.max(1, ...business.demand)))), seed = 5): number[] {
   return WEEKDAYS.map((day) => {
     let total = 0;
     for (let w = 0; w < weeks; w++) {
@@ -82,21 +103,34 @@ export function expectedServed(business: Business, weeks = 24, seed = 5): number
   });
 }
 
+/** No day draws a bigger crowd than this. It keeps a test to a few seconds, and no small shop comes near it. */
+export const MAX_CROWD = 3000;
+/** Hidden queue losses may raise demand this much at most. */
+const MAX_RAISE = 1.5;
+
 /**
  * Sales records only show people who were served. This raises demand until the simulated
- * shop serves as many people as the real one did, so queue losses are included.
+ * shop serves as many people as the real one did, so queue losses are included. When the staff are
+ * already busy all day, more demand changes nothing, so it stops there instead of inventing a crowd
+ * that a later "hire someone" test would turn into imaginary profit.
  */
 export function calibrate(business: Business, servedPerDay: number[], rounds = 4): Business {
-  let b = { ...business, demand: [...business.demand] };
+  const start = business.demand.map((d) => Math.min(MAX_CROWD, d));
+  let b = { ...business, demand: [...start] };
+  let before: { demand: number[]; got: number[] } | null = null;
+  const full = new Set<number>();
   for (let i = 0; i < rounds; i++) {
     const got = expectedServed(b);
+    const last = before;
+    before = { demand: b.demand, got };
     b = {
       ...b,
       demand: b.demand.map((d, day) => {
-        const target = servedPerDay[day] ?? 0;
-        const now = got[day] ?? 0;
-        if (!b.open[day] || target <= 0 || now <= 0) return d;
-        return d * Math.min(1.6, Math.max(0.6, target / now));
+        const target = servedPerDay[day] ?? 0, now = got[day] ?? 0;
+        if (!b.open[day] || target <= 0 || now <= 0 || full.has(day)) return d;
+        const tried = last ? d / (last.demand[day] || d) - 1 : 0, gained = last ? now / (last.got[day] || now) - 1 : 0;
+        if (target > now && tried > 0.03 && gained < tried * 0.35) { full.add(day); return last!.demand[day]!; }
+        return Math.min(MAX_CROWD, (start[day] ?? d) * MAX_RAISE, d * Math.min(1.6, Math.max(0.6, target / now)));
       }),
     };
   }
@@ -112,9 +146,14 @@ export function quantile(sorted: number[], q: number): number {
   return a + (b - a) * (at - lo);
 }
 
+/**
+ * The middle 80% of outcomes, with the average as the likely value. The table of both shops shows
+ * averages too, so the headline is always exactly the difference between its two columns.
+ */
 export function range(values: number[]): Range {
   const s = [...values].sort((a, b) => a - b);
-  return { low: quantile(s, 0.1), likely: quantile(s, 0.5), high: quantile(s, 0.9) };
+  const likely = s.reduce((sum, v) => sum + v, 0) / Math.max(1, s.length);
+  return { low: Math.min(likely, quantile(s, 0.1)), likely, high: Math.max(likely, quantile(s, 0.9)) };
 }
 
 function emptyWeek(): WeekNumbers {

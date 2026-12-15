@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyChanges, drawCustomers, learnPriceSensitivity, runDay, SAMPLES, simulate, WEEKDAYS,
+  applyChanges, calibrate, drawCustomers, expectedServed, learnPriceSensitivity, runDay, SAMPLES, simulate, simulateInTurns, WEEKDAYS,
   type Business, type Change, type Scenario, type Weekday,
 } from "@/engine";
 
@@ -120,6 +120,19 @@ describe("stays sensible with extreme input", () => {
   it.each(extremes.map((c, i) => [i, c] as const))("case %i gives finite numbers", (_, changes) => {
     const r = simulate(cafe, test([...changes]), { futures: 6, weeks: 1 });
     for (const v of [...Object.values(r.profitChange), r.after.revenue, r.after.waitMinutes, r.chanceBetter]) expect(Number.isFinite(v)).toBe(true);
+  });
+});
+
+describe("a shop that cannot keep up", () => {
+  it("does not invent an endless crowd to reach an impossible number", () => {
+    const one: Business = { ...cafe, staff: { ...cafe.staff, count: 1 }, demand: cafe.demand.map(() => 150) };
+    const b = calibrate(one, WEEKDAYS.map((d) => (cafe.open[d] ? 2000 : 0)));
+    for (const n of b.demand) expect(n).toBeLessThanOrEqual(150 * 1.5 + 1);
+    expect(Math.max(...expectedServed(b))).toBeLessThan(2000);
+  });
+  it("answers the same whether it runs in one go or in turns", async () => {
+    const s = test([{ type: "staff", count: 3 }]);
+    expect(await simulateInTurns(cafe, s, fast)).toEqual(simulate(cafe, s, fast));
   });
 });
 

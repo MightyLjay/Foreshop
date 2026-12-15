@@ -5,10 +5,11 @@ import * as THREE from "three";
 import type { Business, DayResult, Weekday } from "@/engine";
 import { clock } from "@/state/clock";
 import { stockLeft, type Actor } from "./crowd";
-import { box, drawTexture, fuse, type Piece, glassMaterial, outdoorPaint, paint, useSurface } from "./materials";
+import { box, drawTexture, fuse, type Piece, glassMaterial, outdoorPaint, paint, useRelease, useSurface } from "./materials";
 import { Props, Repeat } from "./Models";
 import { pick } from "./goods-kinds";
 import { People, type Thought } from "./People";
+import type { Standing } from "./overlay";
 import type { CounterBox, ShopPlan } from "./plan";
 import { PavementBoard, Prints, SignLamps } from "./Dressing";
 import { dusk } from "./lighting";
@@ -19,19 +20,21 @@ export type Side = keyof typeof PAINT;
 interface Props3D {
   side: Side; business: Business; before: Business; plan: ShopPlan; day: DayResult | null; weekday: Weekday;
   onPick?: (who: Actor | number, at: [number, number]) => void; thoughts?: { current: Thought[] }; pickedId?: number | null;
+  /** Told every frame where the chosen person stands, or null when they are not here. */
+  found?: (at: Standing | null) => void;
 }
 
 const font = (weight: number, size: number) => `${weight} ${size}px "Archivo Variable", Archivo, sans-serif`;
 
-export function Shop({ side, business, before, plan, day, weekday, onPick, thoughts, pickedId }: Props3D) {
+export function Shop({ side, business, before, plan, day, weekday, onPick, thoughts, pickedId, found }: Props3D) {
   const { width: W, depth: D, height: H } = plan;
   const floor = useSurface(plan.style.floor, { indoor: true, roughness: 1.7 });
   const wall = useSurface("beige_wall_001", { tint: plan.style.wallTint, indoor: true, painted: true });
   const back = useSurface(plan.style.backWall, { tint: plan.style.backWall === "beige_wall_001" ? plan.style.wallTint : "#ffffff", indoor: true, painted: plan.style.backWall === "beige_wall_001" });
   const hours = business.open[weekday] ?? null;
-  const geo = useMemo(() => ({
+  const geo = useRelease(useMemo(() => ({
     floor: box(W, 0.1, D), back: box(W, H, 0.1), side: box(0.1, H, D), ceiling: box(W, 0.1, D), skirting: box(W, 0.12, 0.03), skirtSide: box(0.03, 0.12, D),
-  }), [W, D, H]);
+  }), [W, D, H]));
 
   return (
     <group>
@@ -55,7 +58,7 @@ export function Shop({ side, business, before, plan, day, weekday, onPick, thoug
       })}
       <Board plan={plan} business={business} before={before} color={PAINT[side]} />
       <Lamps plan={plan} hours={hours} />
-      {day && <People day={day} plan={plan} staffCount={business.staff.count} open={hours} uniform={PAINT[side]} onPick={onPick} thoughts={thoughts} pickedId={pickedId} />}
+      {day && <People day={day} plan={plan} staffCount={business.staff.count} open={hours} uniform={PAINT[side]} onPick={onPick} thoughts={thoughts} pickedId={pickedId} found={found} />}
     </group>
   );
 }
@@ -69,9 +72,9 @@ export function Front({ plan, side, name, hours }: { plan: ShopPlan; side: Side;
   const windowX = right + windowW / 2;
   const glassH = H - 1.12;
   const sign = useSign(name, PAINT[side]);
-  const letters = useMemo(() => new THREE.MeshStandardMaterial({ map: sign, transparent: true, roughness: 0.35, metalness: 0.1, emissive: "#ffe2b4", emissiveMap: sign, emissiveIntensity: 0 }), [sign]);
+  const letters = useRelease(useMemo(() => new THREE.MeshStandardMaterial({ map: sign, transparent: true, roughness: 0.35, metalness: 0.1, emissive: "#ffe2b4", emissiveMap: sign, emissiveIntensity: 0 }), [sign]));
   useFrame(() => { letters.emissiveIntensity = dusk(clock.time / 3600) * 0.55; });
-  const g = useMemo(() => {
+  const g = useRelease(useMemo(() => {
     const posts = [0, 1, 2, 3];
     const at = windowX - windowW / 2;
     return {
@@ -90,7 +93,7 @@ export function Front({ plan, side, name, hours }: { plan: ShopPlan; side: Side;
       ]),
       step: box(1.2, 0.04, 0.5), doorSide: box(0.1, 2.1, 0.045, 0.008), doorEnd: box(0.92, 0.12, 0.045, 0.008), doorFoot: box(0.92, 0.3, 0.045, 0.008),
     };
-  }, [W, H, windowW, windowX, glassH, left, right, doorX]);
+  }, [W, H, windowW, windowX, glassH, left, right, doorX]));
   return (
     <group>
       <mesh geometry={g.front} material={coat} castShadow receiveShadow />
@@ -107,14 +110,14 @@ export function Front({ plan, side, name, hours }: { plan: ShopPlan; side: Side;
 function Door({ x, g, coat, hours }: { x: number; g: Record<"doorSide" | "doorEnd" | "doorFoot", THREE.BufferGeometry>; coat: THREE.Material; hours: { from: number; to: number } | null }) {
   const hinge = useRef<THREE.Group>(null);
   const [isOpen, setOpen] = useState(false);
-  const label = useMemo(() => drawTexture(256, 160, (c) => {
+  const label = useRelease(useMemo(() => drawTexture(256, 160, (c) => {
     c.fillStyle = isOpen ? "#fbfaf6" : "#26282c";
     c.fillRect(0, 0, 256, 160);
     c.fillStyle = isOpen ? "#1b1e1d" : "#fbfaf6";
     c.font = font(700, 64);
     c.textAlign = "center"; c.textBaseline = "middle";
     c.fillText(isOpen ? "Open" : "Closed", 128, 84);
-  }), [isOpen]);
+  }), [isOpen]));
   useFrame((_, dt) => {
     const now = hours !== null && clock.time >= hours.from * 3600 && clock.time < hours.to * 3600;
     if (now !== isOpen) setOpen(now);
@@ -136,7 +139,7 @@ function Door({ x, g, coat, hours }: { x: number; g: Record<"doorSide" | "doorEn
 function useSign(name: string, color: string) {
   const [ready, setReady] = useState(false);
   useEffect(() => { document.fonts.load(font(800, 120), name).then(() => setReady(true), () => setReady(true)); }, [name]);
-  return useMemo(() => drawTexture(2048, 136, (c) => {
+  return useRelease(useMemo(() => drawTexture(2048, 136, (c) => {
     void ready; void color;
     c.clearRect(0, 0, 2048, 136);
     let size = 112;
@@ -145,13 +148,13 @@ function useSign(name: string, color: string) {
     do { c.font = font(760, size); size -= 4; } while (c.measureText(name).width > 1900 && size > 40);
     c.fillStyle = "rgba(0,0,0,.35)"; c.fillText(name, 1027, 75);
     c.fillStyle = "#f4ead2"; c.fillText(name, 1024, 71);
-  }), [name, color, ready]);
+  }), [name, color, ready]));
 }
 
 function Counter({ c, surface, front }: { c: CounterBox; surface: string; front: string }) {
   const top = useSurface("marble_01", { tint: "#f4f2ee", roughness: 0.5, indoor: true });
   const wood = useSurface(surface, { tint: "#f2d9b8", indoor: true });
-  const g = useMemo(() => {
+  const g = useRelease(useMemo(() => {
     const body = c.glass ? c.h * 0.96 : c.h - 0.04;
     const count = Math.floor(c.w / 0.062);
     const slats = c.d < 0.75 && c.w > 1.5 ? fuse(Array.from({ length: count }, (_, i): Piece => {
@@ -161,7 +164,7 @@ function Counter({ c, surface, front }: { c: CounterBox; surface: string; front:
       return [slat, -c.w / 2 + (i + 0.5) * (c.w / count), body / 2 + 0.035, c.d / 2 + 0.014];
     })) : null;
     return { slats, body: box(c.w, body, c.d, 0.01), top: box(c.w + 0.06, 0.04, c.d + 0.08, 0.012), kick: box(c.w - 0.06, 0.1, c.d - 0.06), shelf: box(c.w - 0.04, 0.015, c.d - 0.12), frame: box(0.025, 0.46, 0.025) };
-  }, [c]);
+  }, [c]));
   const bodyH = c.glass ? c.h * 0.96 : c.h - 0.04;
   return (
     <group position={[c.x, 0, c.z]}>
@@ -184,7 +187,7 @@ function Counter({ c, surface, front }: { c: CounterBox; surface: string; front:
 /** Espresso machine built from simple metal parts. */
 function CoffeeMachine({ at }: { at: [number, number, number] }) {
   const steel = paint("#8e9496", 0.42, 0.9, true), dark = paint("#1c1d1f", 0.4, 0, true), brass = paint("#b99a5b", 0.25, 1, true);
-  const g = useMemo(() => ({ base: box(0.98, 0.1, 0.5, 0.02), body: box(0.94, 0.26, 0.34, 0.04), top: box(1.0, 0.05, 0.5, 0.015), leg: box(0.06, 0.2, 0.34, 0.01), tray: box(0.86, 0.02, 0.26) }), []);
+  const g = useRelease(useMemo(() => ({ base: box(0.98, 0.1, 0.5, 0.02), body: box(0.94, 0.26, 0.34, 0.04), top: box(1.0, 0.05, 0.5, 0.015), leg: box(0.06, 0.2, 0.34, 0.01), tray: box(0.86, 0.02, 0.26) }), []));
   return (
     <group position={at}>
       <mesh geometry={g.base} material={steel} position={[0, 0.06, 0]} castShadow />
@@ -233,7 +236,7 @@ function Board({ plan, business, before, color }: { plan: ShopPlan; business: Bu
   const { board } = plan;
   const [ready, setReady] = useState(false);
   useEffect(() => { document.fonts.load(font(600, 40)).then(() => setReady(true), () => setReady(true)); }, []);
-  const map = useMemo(() => drawTexture(1400, Math.round((1400 * board.h) / board.w), (c) => {
+  const map = useRelease(useMemo(() => drawTexture(1400, Math.round((1400 * board.h) / board.w), (c) => {
     void ready;
     const { width, height } = c.canvas;
     c.fillStyle = "#1d2321"; c.fillRect(0, 0, width, height);
@@ -253,7 +256,7 @@ function Board({ plan, business, before, color }: { plan: ShopPlan; business: Bu
       const room = end - x - c.measureText(price).width - 24;
       c.font = font(560, size); c.textAlign = "left"; c.fillStyle = "#f3efe4"; c.fillText(fit(c, p.name, room * 1.12), x, y, room);
     });
-  }), [business, before, board, ready]);
+  }), [business, before, board, ready]));
   return (
     <group position={[board.x, board.y, board.z]}>
       <mesh castShadow><boxGeometry args={[board.w + 0.1, board.h + 0.1, 0.04]} /><primitive object={paint(color, 0.4, 0, true)} attach="material" /></mesh>
@@ -266,7 +269,7 @@ const LAMP = 0.7;
 
 function Lamps({ plan, hours }: { plan: ShopPlan; hours: { from: number; to: number } | null }) {
   const group = useRef<THREE.Group>(null);
-  const bulb = useMemo(() => new THREE.MeshStandardMaterial({ color: "#fff3dc", emissive: "#ffcf8f", emissiveIntensity: 2.2 }), []);
+  const bulb = useRelease(useMemo(() => new THREE.MeshStandardMaterial({ color: "#fff3dc", emissive: "#ffcf8f", emissiveIntensity: 2.2 }), []));
   useFrame((_, dt) => {
     const on = hours !== null && clock.time > hours.from * 3600 - 1800 && clock.time < hours.to * 3600 + 1200;
     const hour = clock.time / 3600;

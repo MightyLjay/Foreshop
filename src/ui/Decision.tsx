@@ -85,6 +85,8 @@ function Reality({ d, busy, onSave, onCancel }: { d: DecisionView; busy: boolean
   const [after, setAfter] = useState<number | null>(d.actual?.after ?? null);
   const [weeks, setWeeks] = useState<number | null>(d.actual?.weeks ?? 4);
   const unit = measure === "customers" ? "customers" : "sales";
+  // A jump this big is more often a slip of the keyboard than a real result.
+  const odd = before && after && (after / before > 1.8 || after / before < 0.2) ? Math.round((after / before - 1) * 100) : null;
   return (
     <form className="reality" onSubmit={(e) => { e.preventDefault(); if (before && after && weeks) onSave({ measure, before, after, weeks }); }}>
       <div className="pairs">
@@ -93,7 +95,8 @@ function Reality({ d, busy, onSave, onCancel }: { d: DecisionView; busy: boolean
         <Num label={`Usual ${unit} a week before`} prefix={measure === "sales" ? d.currency : undefined} value={before} min={1} blank="" onChange={setBefore} />
         <Num label={`Average ${unit} a week since`} prefix={measure === "sales" ? d.currency : undefined} value={after} min={1} blank="" onChange={setAfter} />
       </div>
-      <p className="note">Leave out holiday weeks and weeks when something else changed.</p>
+      {odd !== null ? <p className="note bad" role="status">That is a change of {odd > 0 ? "+" : "−"}{Math.abs(odd)}%. Check that both numbers are for one week and have the right number of zeros.</p>
+        : <p className="note">Leave out holiday weeks and weeks when something else changed.</p>}
       <div className="actions"><button className="btn solid small" disabled={busy || !before || !after || !weeks}>{busy ? "Comparing" : "Compare with the prediction"}</button><button type="button" className="btn plain small" onClick={onCancel}>Cancel</button></div>
     </form>
   );

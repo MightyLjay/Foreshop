@@ -6,15 +6,16 @@ import type { DayResult } from "@/engine";
 import { hash } from "@/engine/random";
 import { clock } from "@/state/clock";
 import { castActors, goalAt, route, THOUGHTS, waiting, type Actor, type Goal } from "./crowd";
-import { figureParts, J, lookFor, type Look, type PartName } from "./figure";
+import { figureParts, HEIGHT, J, lookFor, type Look, type PartName } from "./figure";
 import { asIndoor } from "./lighting";
+import type { Standing } from "./overlay";
 import type { ShopPlan, Vec2 } from "./plan";
 
 export interface Thought { id: number; text: string; x: number; y: number; z: number }
 interface Props {
   day: DayResult; plan: ShopPlan; staffCount: number; open: { from: number; to: number } | null; uniform: string;
   /** Staff have no actor, only their place behind the counter. */
-  onPick?: (who: Actor | number, at: [x: number, z: number]) => void; thoughts?: { current: Thought[] }; pickedId?: number | null;
+  onPick?: (who: Actor | number, at: [x: number, z: number]) => void; thoughts?: { current: Thought[] }; pickedId?: number | null; found?: (at: Standing | null) => void;
 }
 
 const MAX = 120;
@@ -49,7 +50,7 @@ const turn = (m: THREE.Matrix4, x: number, y: number, z: number, rx: number, rz 
 };
 const angle = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-export function People({ day, plan, staffCount, open, uniform, onPick, thoughts, pickedId }: Props) {
+export function People({ day, plan, staffCount, open, uniform, onPick, thoughts, pickedId, found }: Props) {
   // A shop that closes takes its thought bubbles with it.
   useEffect(() => () => { if (thoughts) thoughts.current = []; }, [thoughts]);
   const actors = useMemo(() => castActors(day, plan), [day, plan]);
@@ -58,7 +59,8 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
   const bodies = useRef(new Map<number, Body>());
   const order = useRef<(Body | null)[]>([]);
   const lastTime = useRef(-1);
-  const ring = useRef<THREE.Mesh>(null);
+  const lastCut = useRef(clock.cuts);
+  const ring = useRef<THREE.Group>(null);
 
   useEffect(() => { bodies.current.clear(); lastTime.current = -1; }, [actors]);
 
@@ -67,8 +69,9 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
     const t = clock.time;
     const rate = Math.max(1, clock.rate);
     // A jump in time means people should already be in place, not run there.
-    const jumped = lastTime.current < 0 || Math.abs(t - lastTime.current) > Math.max(240, rate * 0.5);
+    const jumped = lastTime.current < 0 || lastCut.current !== clock.cuts || Math.abs(t - lastTime.current) > Math.max(240, rate * 0.5);
     lastTime.current = t;
+    lastCut.current = clock.cuts;
 
     const line = waiting(actors, t);
     const here: Body[] = [];
@@ -130,8 +133,13 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
     const target = pickedId == null ? null : bodies.current.get(pickedId);
     if (ring.current) {
       ring.current.visible = Boolean(target);
-      if (target) ring.current.position.set(target.x, 0.015, target.z);
+      if (target) {
+        ring.current.position.set(target.x, 0.015, target.z);
+        // The pin stays over their head, also when they sit down.
+        ring.current.children[1]?.position.setY(target.look.scale * (HEIGHT + 0.3) - target.sit * (J.hip - 0.05 - target.seatHeight));
+      }
     }
+    found?.(target && pickedId != null ? { id: pickedId, x: target.x, z: target.z } : null);
     if (thoughts) thoughts.current = bubbles;
     order.current = here.slice(0, MAX);
     draw(meshes.current, order.current, uniform, performance.now() / 1000, plan.style.service !== "chairs");
@@ -145,7 +153,10 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
 
   return (
     <group onClick={pick} onPointerOver={() => onPick && (document.body.style.cursor = "pointer")} onPointerOut={() => (document.body.style.cursor = "")}>
-      <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} visible={false}><ringGeometry args={[0.33, 0.41, 40]} /><meshBasicMaterial color="#f0a722" toneMapped={false} /></mesh>
+      <group ref={ring} visible={false}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.33, 0.41, 40]} /><meshBasicMaterial color="#f0a722" toneMapped={false} /></mesh>
+        <mesh rotation={[Math.PI, 0, 0]}><coneGeometry args={[0.09, 0.17, 20]} /><meshBasicMaterial color="#f0a722" toneMapped={false} /></mesh>
+      </group>
       {PARTS.map((name) => (
         <instancedMesh
           key={name} args={[geometry[name], undefined, MAX * (PER_PERSON.has(name) ? 2 : 1)]} castShadow={name !== "eyes"} receiveShadow frustumCulled={false} userData={{ who: [] }}

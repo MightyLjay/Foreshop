@@ -1,14 +1,17 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { DEFAULT_SPREAD, simulate, type Change } from "@/engine";
 import { draftFrom, toBusiness } from "@/insight/draft";
 import { kindOf } from "@/insight/kinds";
-import { checkReality, FIRST_BELIEF, spreadFor } from "@/insight/reality";
+import { beliefText, checkReality, FIRST_BELIEF, spreadFor } from "@/insight/reality";
 import { checkPassword, createSession, hashPassword, userOf } from "@/server/auth";
 import { openDb, type Db } from "@/server/db";
 import { designShop } from "@/server/design";
-import { allow } from "@/server/limits";
+import { Refused, route } from "@/server/http";
+import { allow, visitorKey } from "@/server/limits";
 import { sessions, shops, users } from "@/server/schema";
+import { safePath } from "@/ui/path";
 import { acceptInvite, createShop, deleteDecision, deleteShop, invite, listDecisions, listPeople, listShops, readInvite, readReport, recordActual, removePerson, saveDecision, shareReport, shopFor, stopSharing, updateShop } from "@/server/shops";
 
 const draft = draftFrom(kindOf("cafe"));
@@ -111,6 +114,24 @@ describe("the reality check", () => {
     expect(seen(990).belief!.mean).toBeLessThan(FIRST_BELIEF.mean);
     expect(seen(800).belief!.spread).toBeLessThan(FIRST_BELIEF.spread);
   });
+  it("leaves the belief where it was when the prediction came true", () => {
+    const busy = toBusiness({ ...draftFrom(kindOf("bakery")), staff: { ...draftFrom(kindOf("bakery")).staff, count: 1 } });
+    for (const shop of [b, busy]) for (const percent of [12, -12]) {
+      const c: Change[] = [{ type: "price", product: "all", percent }], o = simulate(shop, { title: "", changes: c }, { futures: 60 });
+      for (const [measure, before, change] of [["customers", o.before.served, o.servedChange.likely], ["sales", o.before.revenue, o.revenueChange.likely]] as const) {
+        const got = checkReality(shop, c, o, { measure, before, after: before + change, weeks: 8, checkedAt: "" }, null);
+        if (got.belief) expect(got.belief.mean, `${shop.kind} ${percent} ${measure}`).toBeCloseTo(FIRST_BELIEF.mean, 6);
+        expect(got.inside).toBe(true);
+      }
+    }
+  });
+  it("never sums up the opposite of what a check just said", () => {
+    for (let after = 700; after <= 1100; after += 10) {
+      const c = seen(after);
+      expect(/support/.test(beliefText(c.belief!)), `${after}`).toBe(/about as expected/.test(c.text));
+    }
+    expect(beliefText({ mean: 1.2, spread: 0.2 })).toBe("From your results, a 10% price rise loses about 12% of customers here. Foreshop first assumed 8%.");
+  });
   it("trusts long checks more than short ones", () => {
     const moved = (weeks: number) => Math.abs(seen(800, weeks).belief!.mean - FIRST_BELIEF.mean);
     expect(moved(12)).toBeGreaterThan(moved(1));
@@ -150,6 +171,42 @@ describe("the reality check", () => {
   });
 });
 
+describe("holding the door", () => {
+  it("does not let a removed owner back in with an invitation they kept", async () => {
+    const [second, friend] = [await person("second"), await person("friend")];
+    const mine = await createShop(d, owner, draft);
+    await acceptInvite(d, second, await invite(d, owner, mine, "owner"));
+    const kept = await invite(d, second, mine, "owner");
+    // Capitals in the id must not slip past the checks either.
+    await removePerson(d, owner, mine, second.toUpperCase());
+    await expect(shopFor(d, second, mine)).rejects.toMatchObject({ status: 404 });
+    await expect(acceptInvite(d, friend, kept)).rejects.toBeInstanceOf(Refused);
+    await expect(removePerson(d, owner, mine, owner.toUpperCase())).rejects.toMatchObject({ status: 409 });
+  });
+  it("reads only small requests from its own pages", async () => {
+    const post = route(z.object({ a: z.string() }), async (x) => x);
+    const send = (body: BodyInit, headers: Record<string, string> = {}) => post(new Request("http://shop.test/api", { method: "POST", body, headers: { host: "shop.test", ...headers }, duplex: "half" } as RequestInit), { params: Promise.resolve({}) });
+    expect((await send('{"a":"b"}')).status).toBe(200);
+    expect((await send("{")).status).toBe(400);
+    expect((await send('{"a":"b"}', { origin: "http://elsewhere.test" })).status).toBe(403);
+    // Sent in pieces without saying how long it is.
+    let sent = 0;
+    const endless = new ReadableStream({ pull(c) { sent++; c.enqueue(new TextEncoder().encode("x".repeat(50_000))); } });
+    expect((await send(endless)).status).toBe(413);
+    expect(sent).toBeLessThan(20);
+  });
+  it("counts visitors by the address our host saw, not one they made up", () => {
+    const from = (forwarded: string) => visitorKey(new Request("http://shop.test", { headers: { "x-forwarded-for": forwarded } }));
+    expect(from("1.1.1.1, 9.9.9.9")).toBe(from("2.2.2.2, 9.9.9.9"));
+    expect(from("1.1.1.1, 9.9.9.9")).not.toBe(from("1.1.1.1, 8.8.8.8"));
+    expect(from("9.9.9.9")).not.toContain("9.9.9.9");
+  });
+  it("only ever sends people to its own pages", () => {
+    expect(safePath("/shop/1?a=b")).toBe("/shop/1?a=b");
+    for (const bad of [null, "", "//evil.test", "/\\evil.test", "/\t/evil.test", "/\n/evil.test", "https://evil.test", "javascript:alert(1)"]) expect(safePath(bad)).toBe("/shops");
+  });
+});
+
 describe("limits and design", () => {
   it("counts uses a day", async () => {
     const got = [];
@@ -165,6 +222,9 @@ describe("limits and design", () => {
     expect(x.products[0]!.unitCost).toBeLessThan(4);
     expect(x.open[1]).toBeNull();
     expect(x.style.wallTint).toMatch(/^#/);
+  });
+  it("keeps an enormous guess within what a small shop can be", async () => {
+    expect((await design({ ...good, customersPerDay: 50_000 })).draft.customersPerDay).toBe(1000);
   });
   it("falls back to the built-in builder for anything broken", async () => {
     for (const bad of [null, "shop", { ...good, kind: "casino" }, { ...good, opens: 20, closes: 4 }, { ...good, products: [] }, { ...good, staffCount: -3 }]) {

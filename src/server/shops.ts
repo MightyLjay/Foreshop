@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
-import { simulate, type Change } from "@/engine";
+import { simulateInTurns, TYPICAL_PRICE_SENSITIVITY, type Change } from "@/engine";
 import { describeAll, explain } from "@/insight";
 import { toBusiness, type Draft } from "@/insight/draft";
 import { checkReality, spreadFor, type Actual } from "@/insight/reality";
@@ -7,6 +7,7 @@ import { checkChanges } from "@/ask/schema";
 import { secret } from "./auth";
 import type { Db } from "./db";
 import { Refused } from "./http";
+import { allow } from "./limits";
 import { decisions, invites, members, reports, shops, users, type Role } from "./schema";
 
 const MAX_SHOPS = 20, MAX_DECISIONS = 200;
@@ -22,7 +23,9 @@ export async function shopFor(d: Db, userId: string, shopId: string, need: Role 
   if (need === "owner" && row.role !== "owner") throw new Refused(403, "Only an owner of this shop can do that");
   return row;
 }
-const withBelief = (business: ReturnType<typeof toBusiness>, belief: { mean: number } | null) => (belief ? { ...business, priceSensitivity: belief.mean } : business);
+const withBelief = (business: ReturnType<typeof toBusiness>, belief: { mean: number } | null) => ({ ...business, priceSensitivity: belief?.mean ?? TYPICAL_PRICE_SENSITIVITY });
+/** Saving a shop or a test runs the simulator, so each person gets a generous daily share. */
+const fair = async (d: Db, userId: string) => { if (!(await allow(d, `work:${userId}`, 300))) throw new Refused(429, "You have saved a lot today. Try again tomorrow."); };
 
 export async function listShops(d: Db, userId: string) {
   return d.select({ id: shops.id, name: shops.name, role: members.role, updatedAt: shops.updatedAt, kind: sql<string>`${shops.business}->>'kind'`, decisions: sql<number>`(select count(*)::int from decisions where decisions.shop_id = shops.id)` })
@@ -30,6 +33,7 @@ export async function listShops(d: Db, userId: string) {
 }
 export async function createShop(d: Db, userId: string, draft: Draft): Promise<string> {
   const mine = await d.select({ id: members.shopId }).from(members).where(and(eq(members.userId, userId), eq(members.role, "owner")));
+  await fair(d, userId);
   if (mine.length >= MAX_SHOPS) throw new Refused(409, `You can keep up to ${MAX_SHOPS} shops. Delete one to add another.`);
   return d.transaction(async (t) => {
     const [row] = await t.insert(shops).values({ name: draft.name, draft, business: toBusiness(draft), style: draft.style }).returning({ id: shops.id });
@@ -39,6 +43,7 @@ export async function createShop(d: Db, userId: string, draft: Draft): Promise<s
 }
 export async function updateShop(d: Db, userId: string, shopId: string, draft: Draft) {
   const { shop } = await shopFor(d, userId, shopId, "owner");
+  await fair(d, userId);
   await d.update(shops).set({ name: draft.name, draft, business: withBelief(toBusiness(draft), shop.priceBelief), style: draft.style, updatedAt: new Date() }).where(eq(shops.id, shopId));
 }
 export async function deleteShop(d: Db, userId: string, shopId: string) {
@@ -50,11 +55,12 @@ export async function deleteShop(d: Db, userId: string, shopId: string) {
 
 export async function saveDecision(d: Db, userId: string, shopId: string, question: string, changes: Change[]): Promise<string> {
   const { shop } = await shopFor(d, userId, shopId, "owner");
+  await fair(d, userId);
   const checked = checkChanges(shop.business, changes);
   if ("problem" in checked) throw new Refused(400, checked.problem);
   const [n] = await d.select({ n: sql<number>`count(*)::int` }).from(decisions).where(eq(decisions.shopId, shopId));
   if ((n?.n ?? 0) >= MAX_DECISIONS) throw new Refused(409, `A shop can keep up to ${MAX_DECISIONS} decisions. Delete an old one first.`);
-  const outcome = simulate(shop.business, { title: "", changes: checked.changes }, { spread: spreadFor(shop.priceBelief) });
+  const outcome = await simulateInTurns(shop.business, { title: "", changes: checked.changes }, { spread: spreadFor(shop.priceBelief) });
   const [row] = await d.insert(decisions).values({
     shopId, question: question.trim() || describeAll(shop.business, checked.changes), changes: checked.changes, business: shop.business, outcome, explanation: explain(outcome, shop.business, checked.changes), createdBy: userId,
   }).returning({ id: decisions.id });
@@ -78,7 +84,7 @@ export async function listDecisions(d: Db, userId: string, shopId: string) {
  */
 async function relearn(t: Pick<Db, "select" | "update">, shopId: string, id?: string) {
   // The lock makes two owners saving at the same moment take turns.
-  const [shop] = await t.select({ draft: shops.draft }).from(shops).where(eq(shops.id, shopId)).for("update");
+  const [shop] = await t.select({ business: shops.business }).from(shops).where(eq(shops.id, shopId)).for("update");
   const all = await t.select().from(decisions).where(eq(decisions.shopId, shopId)).orderBy(asc(decisions.createdAt));
   let belief: ReturnType<typeof checkReality>["belief"] = null;
   let mine: ReturnType<typeof checkReality> | null = null;
@@ -87,7 +93,7 @@ async function relearn(t: Pick<Db, "select" | "update">, shopId: string, id?: st
     if (x.id === id) mine = check;
     belief = check.belief ?? belief;
   }
-  await t.update(shops).set({ priceBelief: belief, business: withBelief(toBusiness(shop!.draft), belief) }).where(eq(shops.id, shopId));
+  await t.update(shops).set({ priceBelief: belief, business: withBelief(shop!.business, belief) }).where(eq(shops.id, shopId));
   return mine;
 }
 export async function deleteDecision(d: Db, userId: string, id: string) {
@@ -154,12 +160,16 @@ export async function acceptInvite(d: Db, userId: string, token: string): Promis
     return used.shopId;
   });
 }
-export async function removePerson(d: Db, userId: string, shopId: string, personId: string) {
+export async function removePerson(d: Db, userId: string, shopId: string, person: string) {
+  // The database ignores capitals in an id, so the checks below must too.
+  const personId = person.toLowerCase();
   // Anyone may leave. Only an owner may remove somebody else.
   await shopFor(d, userId, shopId, personId === userId ? "viewer" : "owner");
   await d.transaction(async (t) => {
     const owners = await t.select({ id: members.userId }).from(members).where(and(eq(members.shopId, shopId), eq(members.role, "owner"))).for("update");
     if (owners.length === 1 && owners[0]!.id === personId) throw new Refused(409, "A shop needs at least one owner. Add another owner first, or delete the shop.");
     await t.delete(members).where(and(eq(members.shopId, shopId), eq(members.userId, isId(personId) ? personId : "00000000-0000-0000-0000-000000000000")));
+    // Open invitations go too. Otherwise a removed person could use one they had kept and walk back in.
+    await t.delete(invites).where(and(eq(invites.shopId, shopId), isNull(invites.usedAt)));
   });
 }

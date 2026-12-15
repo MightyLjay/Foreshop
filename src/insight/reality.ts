@@ -1,4 +1,4 @@
-import { BURSTINESS, DEFAULT_SPREAD, learnPriceSensitivity, TYPICAL_PRICE_SENSITIVITY, type Belief, type Business, type Change, type Outcome, type Spread } from "@/engine";
+import { BURSTINESS, DEFAULT_SPREAD, TYPICAL_PRICE_SENSITIVITY, weigh, type Belief, type Business, type Change, type Outcome, type Spread } from "@/engine";
 
 /** What really happened after a decision was made. */
 export interface Actual {
@@ -35,6 +35,16 @@ export function naturalNoise(b: Business, weeks: number): number {
   return Math.hypot(BURSTINESS * Math.sqrt(2 / days), 0.06);
 }
 
+/** A belief that moved less than this still counts as the same. */
+const NOTICEABLE = 0.04;
+/** What all checked decisions together say about this shop's customers, in one sentence. */
+export function beliefText(belief: Belief): string {
+  const loses = (b: Belief) => `${Number((b.mean * 10).toFixed(1))}%`;
+  return Math.abs(belief.mean / FIRST_BELIEF.mean - 1) < NOTICEABLE
+    ? `Your results support its starting assumption that a 10% price rise loses about ${loses(FIRST_BELIEF)} of customers.`
+    : `From your results, a 10% price rise loses about ${loses(belief)} of customers here. Foreshop first assumed ${loses(FIRST_BELIEF)}.`;
+}
+
 export interface Check {
   /** Change in percent. */
   predicted: { low: number; likely: number; high: number };
@@ -69,14 +79,19 @@ export function checkReality(b: Business, changes: Change[], o: Outcome, a: Actu
   const onlyPrices = changes.length > 0 && changes.every((c) => c.type === "price" || c.type === "priceTo");
   let learned: Belief | null = null;
   if (onlyPrices && Math.abs(ratio - 1) >= 0.02) {
-    const customers = (a.after / a.before) / (a.measure === "sales" ? ratio : 1);
-    learned = learnPriceSensitivity(belief ?? FIRST_BELIEF, ratio, customers, noise);
+    // Compare with what the simulator predicted, not with a formula. Queues and sold-out shelves also
+    // shape the result, so a perfect prediction must leave the belief where it was.
+    const customers = 1 + o.servedChange.likely / Math.max(1e-9, o.before.served);
+    const takings = 1 + o.revenueChange.likely / Math.max(1e-9, o.before.revenue);
+    const really = (a.after / a.before) * (a.measure === "sales" ? customers / takings : 1);
+    const perUnit = Math.log(customers) / b.priceSensitivity;
+    if (Math.abs(perUnit) >= 0.01 && perUnit > 0 === ratio < 1) learned = weigh(belief ?? FIRST_BELIEF, Math.log(really) / perUnit, noise / Math.abs(perUnit));
   }
   const was = (belief ?? FIRST_BELIEF).mean;
   const moved = learned ? learned.mean / was - 1 : 0;
   const text = !onlyPrices ? "Foreshop learns from price decisions. This one is kept as part of your track record."
-    : !learned ? "The price change was too small to learn from."
-    : Math.abs(moved) < 0.04 ? "Your customers reacted about as expected, so future price tests will be a little more certain."
+    : !learned ? "The price change was too small, or the shop too busy either way, to learn from."
+    : Math.abs(moved) < NOTICEABLE ? "Your customers reacted about as expected, so future price tests will be a little more certain."
     : moved > 0 ? "Your customers care more about price than Foreshop assumed. Future tests now expect a stronger reaction."
     : "Your customers care less about price than Foreshop assumed. Future tests now expect a milder reaction.";
   return { predicted, expected, actual, inside, noise: slack, belief: learned, text };

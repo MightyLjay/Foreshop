@@ -6,7 +6,7 @@ import { rng } from "@/engine/random";
 import type { Business, Weekday } from "@/engine";
 import { clock } from "@/state/clock";
 import { asIndoor, dusk } from "./lighting";
-import { box, drawTexture, fuse, outdoorPaint, paint, type Piece } from "./materials";
+import { box, drawTexture, fuse, outdoorPaint, paint, useRelease, type Piece } from "./materials";
 import type { ShopPlan } from "./plan";
 
 const CHALK = "#f3efe4", FRESH = "#ffd166";
@@ -70,7 +70,7 @@ const printMaterial = () => (prints ??= asIndoor(new THREE.MeshStandardMaterial(
 
 /** Prints hung on the side walls. `at` gives the distance from the front of the shop. */
 export function Prints({ plan, at }: { plan: ShopPlan; at: { side: -1 | 1; z: number; y?: number; print: number; size?: number }[] }) {
-  const g = useMemo(() => {
+  const g = useRelease(useMemo(() => {
     const frames: THREE.BufferGeometry[] = [], sheets: THREE.BufferGeometry[] = [];
     for (const p of at) {
       const w = 0.58 * (p.size ?? 1), h = 0.8 * (p.size ?? 1);
@@ -82,7 +82,7 @@ export function Prints({ plan, at }: { plan: ShopPlan; at: { side: -1 | 1; z: nu
       sheets.push(place(sheet.translate(0, 0, 0.004)));
     }
     return { frames: fuse(frames.map((x): Piece => [x, 0, 0, 0])), sheets: fuse(sheets.map((x): Piece => [x, 0, 0, 0])) };
-  }, [plan, at]);
+  }, [plan, at]));
   return <><mesh geometry={g.frames} material={paint("#5d4530", 0.55, 0, true)} castShadow /><mesh geometry={g.sheets} material={printMaterial()} receiveShadow /></>;
 }
 
@@ -91,7 +91,7 @@ export function Prints({ plan, at }: { plan: ShopPlan; at: { side: -1 | 1; z: nu
 /** Three brass swan-neck lamps that light the sign when the sun goes down. */
 export function SignLamps({ plan }: { plan: ShopPlan }) {
   const xs = useMemo(() => [-plan.width * 0.3, 0, plan.width * 0.3], [plan]);
-  const g = useMemo(() => {
+  const g = useRelease(useMemo(() => {
     const neck = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [0, 0.2, 0.1], [0, 0.26, 0.32], [0, 0.17, 0.47]].map(([x, y, z]) => new THREE.Vector3(x, y, z))), 16, 0.013, 7);
     const shade = new THREE.LatheGeometry([[0.018, 0.05], [0.032, 0.035], [0.05, 0], [0.1, -0.055], [0.104, -0.065]].map(([r, y]) => new THREE.Vector2(r, y)), 20).rotateX(0.42);
     const bulb = new THREE.SphereGeometry(0.036, 10, 8);
@@ -100,12 +100,12 @@ export function SignLamps({ plan }: { plan: ShopPlan }) {
       brass: fuse(xs.flatMap((x): Piece[] => [[neck, x, 0, 0], [shade, x, 0.14, 0.49], [box(0.07, 0.07, 0.02, 0.006), x, 0, 0]])),
       bulbs: fuse(xs.map((x): Piece => [bulb, x, 0.105, 0.475])), pools: fuse(xs.map((x): Piece => [pool, x, 0, 0])),
     };
-  }, [xs]);
-  const m = useMemo(() => ({
+  }, [xs]));
+  const m = useRelease(useMemo(() => ({
     brass: new THREE.MeshStandardMaterial({ color: "#a98543", roughness: 0.32, metalness: 1, side: THREE.DoubleSide }),
     bulb: new THREE.MeshStandardMaterial({ color: "#f6ead2", emissive: "#ffd49a", emissiveIntensity: 0 }),
     pool: new THREE.MeshBasicMaterial({ map: glow(), color: "#ffcf94", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
-  }), []);
+  }), []));
   useFrame(() => { const d = dusk(clock.time / 3600); m.bulb.emissiveIntensity = d * 3.4; m.pool.opacity = d * 0.5; });
   const H = plan.height;
   return (
@@ -149,7 +149,7 @@ export function boardText(now: Business, before: Business, day: Weekday): { smal
 
 export function PavementBoard({ business, before, weekday, at, turn }: { business: Business; before: Business; weekday: Weekday; at: [number, number, number]; turn: number }) {
   const ready = useFont();
-  const map = useMemo(() => drawTexture(400, 600, (c) => {
+  const map = useRelease(useMemo(() => drawTexture(400, 600, (c) => {
     void ready;
     const t = boardText(business, before, weekday);
     const write = (text: string, y: number, size: number, weight: number, color: string) => {
@@ -167,13 +167,12 @@ export function PavementBoard({ business, before, weekday, at, turn }: { busines
       const w = c.measureText(t.was).width; c.strokeStyle = FRESH; c.lineWidth = 6; c.beginPath(); c.moveTo(200 - w / 2 - 8, 392); c.lineTo(200 + w / 2 + 8, 376); c.stroke();
     }
     write(t.foot, 500, 40, 600, t.freshFoot ? FRESH : CHALK);
-  }), [business, before, weekday, ready]);
-  useEffect(() => () => map.dispose(), [map]);
-  const g = useMemo(() => {
+  }), [business, before, weekday, ready]));
+  const g = useRelease(useMemo(() => {
     const W = 0.56, H = 0.92;
     const side = fuse([[box(0.045, H, 0.03, 0.005), -W / 2, H / 2, 0], [box(0.045, H, 0.03, 0.005), W / 2, H / 2, 0], [box(W, 0.045, 0.03, 0.005), 0, H - 0.02, 0], [box(W, 0.045, 0.03, 0.005), 0, 0.13, 0]]);
     return { frame: fuse([[side.clone().rotateX(-0.2), 0, 0, 0.19], [side.clone().rotateX(0.2), 0, 0, -0.19]]), face: new THREE.PlaneGeometry(W - 0.03, H - 0.16) };
-  }, []);
+  }, []));
   return (
     <group position={at} rotation={[0, turn, 0]}>
       <mesh geometry={g.frame} material={paint("#7a5638", 0.6)} castShadow />
@@ -190,7 +189,7 @@ export function PavementBoard({ business, before, weekday, at, turn }: { busines
 
 /** Young street tree: a forked trunk and a crown of individual leaves. */
 export function Tree({ at, seed = 1, size = 1 }: { at: [number, number, number]; seed?: number; size?: number }) {
-  const g = useMemo(() => {
+  const g = useRelease(useMemo(() => {
     const next = rng(seed * 977 + 5);
     const limbs: THREE.BufferGeometry[] = [];
     const tips: THREE.Vector3[] = [];
@@ -225,8 +224,8 @@ export function Tree({ at, seed = 1, size = 1 }: { at: [number, number, number];
     const leaves = new THREE.BufferGeometry();
     leaves.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); leaves.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3)); leaves.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
     return { trunk: fuse(limbs.map((l): Piece => [l, 0, 0, 0])), leaves, grate: fuse([[box(0.9, 0.012, 0.9), 0, 0.004, 0]]) };
-  }, [seed]);
-  const green = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }), []);
+  }, [seed]));
+  const green = useRelease(useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }), []));
   return (
     <group position={at} scale={size}>
       <mesh geometry={g.trunk} material={paint("#5b4a3c", 0.95)} castShadow receiveShadow />
@@ -238,7 +237,7 @@ export function Tree({ at, seed = 1, size = 1 }: { at: [number, number, number];
 
 /** City bicycle leaning on the wall. */
 export function Bicycle({ at, turn = 0, color = "#8a3b2c" }: { at: [number, number, number]; turn?: number; color?: string }) {
-  const g = useMemo(() => {
+  const g = useRelease(useMemo(() => {
     const V = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z);
     const rod = (a: THREE.Vector3, b: THREE.Vector3, r: number): Piece => [new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, r, 7), 0, 0, 0];
     const bend = (points: THREE.Vector3[], r: number): Piece => [new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 18, r, 7), 0, 0, 0];
@@ -256,7 +255,7 @@ export function Bicycle({ at, turn = 0, color = "#8a3b2c" }: { at: [number, numb
       black: fuse([...wheel(back), ...wheel(front), [new THREE.SphereGeometry(0.1, 12, 8).scale(1.35, 0.35, 0.75), -0.27, 0.95, 0], rod(V(0.16, 0.98, 0.26), V(0.07, 0.97, 0.26), 0.017), rod(V(0.16, 0.98, -0.26), V(0.07, 0.97, -0.26), 0.017), [box(0.09, 0.016, 0.06), 0, 0.15, 0.085], [box(0.09, 0.016, 0.06), -0.16, 0.45, -0.085]]),
       basket: fuse([[box(0.3, 0.02, 0.24), 0.6, 0.82, 0], [box(0.3, 0.17, 0.012), 0.6, 0.91, 0.12], [box(0.3, 0.17, 0.012), 0.6, 0.91, -0.12], [box(0.012, 0.17, 0.24), 0.45, 0.91, 0], [box(0.012, 0.17, 0.24), 0.75, 0.91, 0]]),
     };
-  }, []);
+  }, []));
   return (
     <group position={at} rotation={[-0.09, turn, 0]}>
       <mesh geometry={g.frame} material={outdoorPaint(color, 0.35, 0.2)} castShadow /><mesh geometry={g.metal} material={outdoorPaint("#b9bdbd", 0.3, 0.9)} castShadow />

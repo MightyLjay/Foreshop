@@ -56,7 +56,7 @@ export default function Proof() {
 
       <h2>Real price changes: one right, one wrong</h2>
       <p>The coffee seller changed its prices twice. Foreshop predicted both using only the sales from before each change.</p>
-      <div className="scroll">
+      <div className="scroll" tabIndex={0} role="region" aria-label="Real price changes">
         <table className="prices">
           <thead><tr><th scope="col">What happened</th><th scope="col">Price</th><th scope="col">Predicted sales</th><th scope="col">Real sales</th><th scope="col">Direction</th></tr></thead>
           <tbody>{prices.map((p) => <tr key={p.date}><th scope="row">{p.label}</th><td>{pct(p.priceChange)}</td><td>{pct(p.predicted)} <span className="note">({pct(p.low)} to {pct(p.high)})</span></td><td>{pct(p.actual)}</td><td className={p.rightDirection ? "gain" : "loss"}>{p.rightDirection ? "Right" : "Wrong"}</td></tr>)}</tbody>
@@ -77,7 +77,8 @@ export default function Proof() {
 
       <h2>Where AI is used</h2>
       <p>Tested code calculates every number. AI turns a typed question or description into settings, rewrites the explanation and speaks for the customers. An explanation containing a number the code did not produce is thrown away, and everything still works when AI is unavailable.</p>
-      <p>Without AI, built-in rules read questions. On the first try they understood {first.main.right} of {first.main.total} ordinary questions but only {first.messy.right} of {first.messy.total} messy ones. They now handle all {first.main.total + first.messy.total}, though they were improved on those same questions, so the first scores are the fairer guide.</p>
+      <p>Without AI, built-in rules read questions. On the first try they understood {first.main.right} of {first.main.total} ordinary questions but only {first.messy.right} of {first.messy.total} messy ones. A later review added {first.tricky.total} questions they had misread, such as a discount for students only, and {first.fresh.total} new ones, of which they understood {first.fresh.right} on the first try.</p>
+      <p>They now answer or decline all {first.main.total + first.messy.total + first.tricky.total + first.fresh.total} correctly. They were improved on those same questions, so the first scores are the fairer guide. When a question asks for something the simulator cannot test, Foreshop says so instead of testing something close to it.</p>
       <p>AI requests contain what you type, word for word, along with the shop&apos;s prices, hours and results. Foreshop does not add the shop&apos;s name or your account details. On the free service used here, Google may use them to improve its products.</p>
 
       <h2>Data and method</h2>

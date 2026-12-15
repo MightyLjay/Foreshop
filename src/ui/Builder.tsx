@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { WEEKDAY_NAMES, type OpenHours, type Weekday, type WeekNumbers } from "@/engine";
 import { money } from "@/insight";
-import { changeCurrency, changeKind, CURRENCIES, draftFrom, draftFromText, draftSchema, signName, type Draft } from "@/insight/draft";
+import { changeCurrency, changeKind, CURRENCIES, draftFrom, draftFromText, draftSchema, MAX_CUSTOMERS, signName, type Draft } from "@/insight/draft";
 import { KINDS, kindOf } from "@/insight/kinds";
 import { applySales, kindFromProducts } from "@/insight/sales";
 import { Scene, shopX } from "@/scene/Scene";
@@ -56,6 +56,7 @@ export function Builder({ editing, signedIn, ai }: { editing?: { id: string | nu
   const checked = useMemo(() => (draft ? draftSchema.safeParse(draft) : null), [draft]);
   const problem = checked && !checked.success ? (checked.error.issues[0]?.message ?? "Something is missing") : null;
   const ticket = useRef(0);
+  const asked = useRef(0);
   useEffect(() => {
     const d = draft ? (checked?.success ? checked.data : null) : { ...draftFrom(kindOf("cafe")), name: "Your Shop" };
     if (!d) return;
@@ -77,10 +78,13 @@ export function Builder({ editing, signedIn, ai }: { editing?: { id: string | nu
     e.preventDefault();
     if (busy || text.trim().length < 3) return;
     setBusy("building"); setError(null);
-    const currency = homeCurrency();
+    const currency = homeCurrency(), mine = ++asked.current;
     const made = await call<{ draft: Draft }>("/api/ai/design", "POST", { text, currency }).then((r) => r.draft, () => draftFromText(text, currency));
+    // The owner may have picked a ready-made shop while this was loading. Their latest choice wins.
+    if (mine !== asked.current) return;
     setBusy(null); setDraft(made);
   };
+  const choose = (d: Draft | null) => { asked.current++; setBusy(null); setDraft(d); if (!d) setWeek(null); };
   const finish = async () => {
     if (!checked?.success || busy) return;
     setBusy("saving"); setError(null);
@@ -92,6 +96,11 @@ export function Builder({ editing, signedIn, ai }: { editing?: { id: string | nu
     } catch (e) { setBusy(null); setError(e instanceof Error ? e.message : "The shop could not be saved. Try again."); }
   };
 
+  // The customers entered are the owner's own count. If the staff entered could not have served them, one of the two is off.
+  const days = draft?.open.filter(Boolean).length ?? 0;
+  const perDay = week && days ? week.served / days : null;
+  const tooFew = draft && perDay !== null && perDay < draft.customersPerDay * 0.85 ? Math.round(perDay) : null;
+
   const view = useMemo<View>(() => ({ target: [shopX(8.4, "today"), 1.95, -2.4], span: narrow ? 9.4 : 10.6, lift: 0.06, turn: 0.08 }), [narrow]);
   const inset = useMemo(() => (narrow ? { left: 0, right: 0, top: 46, bottom: typeof window === "undefined" ? 400 : Math.round(window.innerHeight * 0.6) } : { left: 500, right: 0, top: 40, bottom: 20 }), [narrow]);
 
@@ -99,7 +108,7 @@ export function Builder({ editing, signedIn, ai }: { editing?: { id: string | nu
     <main className="street building">
       <Scene view={view} inset={inset} still={still} drive />
       <section className="builder" aria-label="Build a shop">
-        <header><Link href="/" className="logo">Foreshop</Link>{draft && !editing && <button className="link" onClick={() => { setDraft(null); setWeek(null); }}>Start again</button>}</header>
+        <header><Link href="/" className="logo">Foreshop</Link>{draft && !editing && <button className="link" onClick={() => choose(null)}>Start again</button>}</header>
         {importing ? (
           <div className="body">
             <h1 className="wide-type">Use your real sales</h1>
@@ -123,7 +132,7 @@ export function Builder({ editing, signedIn, ai }: { editing?: { id: string | nu
             <p className="note">A file from your till gives the most accurate shop.</p>
             <button className="btn plain" onClick={() => setImporting(true)}>Read a sales file</button>
             <h2>Or start from one of these</h2>
-            <div className="ideas">{KINDS.map((k) => <button key={k.id} onClick={() => setDraft(draftFrom(k, homeCurrency()))}>{k.label}</button>)}</div>
+            <div className="ideas">{KINDS.map((k) => <button key={k.id} onClick={() => choose(draftFrom(k, homeCurrency()))}>{k.label}</button>)}</div>
           </div>
         ) : (
           <>
@@ -132,7 +141,7 @@ export function Builder({ editing, signedIn, ai }: { editing?: { id: string | nu
             </div>
             <footer>
               {problem ? <p className="note bad" role="alert">{problem}</p>
-                : week ? <p aria-live="polite">An average week: <b>{Math.round(week.served).toLocaleString("en-US")}</b> customers, <b>{money(week.revenue, draft.currency)}</b> in sales and <b className={week.profit < 0 ? "loss" : ""}>{money(week.profit, draft.currency)}</b> profit. Adjust anything that does not match your shop.</p>
+                : week ? <p aria-live="polite">An average week: <b>{Math.round(week.served).toLocaleString("en-US")}</b> customers, <b>{money(week.revenue, draft.currency)}</b> in sales and <b className={week.profit < 0 ? "loss" : ""}>{money(week.profit, draft.currency)}</b> profit. {tooFew === null ? "Adjust anything that does not match your shop." : <b>With {draft.staff.count} on shift, only about {tooFew.toLocaleString("en-US")} of your {Math.round(draft.customersPerDay).toLocaleString("en-US")} customers a day can be served. Check the staff, opening hours and serving times.</b>}</p>
                 : <p className="note">Working out an average week</p>}
               {error && <p className="note bad" role="alert">{error}</p>}
               <button className="btn solid" disabled={Boolean(problem) || busy !== null} onClick={finish}>{busy === "saving" ? "Opening" : editing ? "Save changes" : "Open this shop"}</button>
@@ -211,7 +220,7 @@ function Editor({ draft: d, set, replace, onImport }: { draft: Draft; set: (c: P
 
       <Section title="Customers" sum={`${Math.round(d.customersPerDay).toLocaleString("en-US")} a day, busiest on ${WEEKDAY_NAMES[d.busiestDay]}`}>
         <div className="pairs">
-          <Num label="On an average day" value={d.customersPerDay} min={1} max={3000} onChange={(n) => n && set({ customersPerDay: n })} />
+          <Num label="On an average day" value={d.customersPerDay} min={1} max={MAX_CUSTOMERS} onChange={(n) => n && set({ customersPerDay: n })} />
           <Num label="Items each one buys" value={d.itemsPerVisit} min={1} max={20} onChange={(n) => n && set({ itemsPerVisit: n })} />
           {!d.measured && <Choice label="Busiest day" value={d.busiestDay} options={WEEK.map((w) => [w, WEEKDAY_NAMES[w]] as const)} onChange={(busiestDay) => set({ busiestDay })} />}
           {!d.measured?.hourShape && <Choice label="Busiest time" value={d.rhythm} options={[["morning", "Morning"], ["midday", "Middle of the day"], ["evening", "Lunch and evening"], ["even", "Steady all day"]]} onChange={(rhythm) => set({ rhythm })} />}

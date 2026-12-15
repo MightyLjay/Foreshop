@@ -6,7 +6,7 @@ import { parseQuestion } from "../src/ask/parse";
 import { readQuestion } from "../src/server/ai";
 import { openDb } from "../src/server/db";
 import { gemini } from "../src/server/gemini";
-import { CASES, HELD_OUT, matches, type Case } from "./questions";
+import { CASES, FRESH, HELD_OUT, matches, MISREAD, type Case } from "./questions";
 
 try { process.loadEnvFile(".env.local"); } catch { /* no local settings */ }
 type Read = (c: Case) => Promise<{ ok: boolean; changes?: unknown; source?: string }>;
@@ -32,6 +32,8 @@ const rules: Read = async (c) => parseQuestion(c.ask, SAMPLES[c.shop]!);
 const out: Record<string, Score> = {
   "rules, main set": await score("Rules, main set", CASES, rules),
   "rules, messy set": await score("Rules, messy set", HELD_OUT, rules),
+  "rules, tricky set": await score("Rules, tricky set", MISREAD, rules),
+  "rules, fresh set": await score("Rules, fresh set", FRESH, rules),
 };
 const model = gemini();
 if (model) {
@@ -40,5 +42,7 @@ if (model) {
   const ai: Read = async (c) => { await new Promise((r) => setTimeout(r, 4500)); return readQuestion({ ...ctx, visitor: c.ask }, c.ask, SAMPLES[c.shop]!); };
   out[`${model.name}, main set`] = await score(`${model.name}, main set`, CASES, ai);
   out[`${model.name}, messy set`] = await score(`${model.name}, messy set`, HELD_OUT, ai);
+  out[`${model.name}, tricky set`] = await score(`${model.name}, tricky set`, MISREAD, ai);
+  out[`${model.name}, fresh set`] = await score(`${model.name}, fresh set`, FRESH, ai);
 } else console.log("No GEMINI_API_KEY, so only the rules were scored.");
-fs.writeFileSync("data/question-scores.json", JSON.stringify({ scores: out, note: "The rules were improved using both sets, so only the first run was on unseen questions.", firstRun: { main: { right: 57, total: 61 }, messy: { right: 9, total: 24 } } }, null, 2) + "\n");
+fs.writeFileSync("data/question-scores.json", JSON.stringify({ scores: out, note: "The rules were improved using every set, so only the first run of each was on unseen questions. The tricky set was collected because the rules got all of it wrong.", firstRun: { main: { right: 57, total: 61 }, messy: { right: 9, total: 24 }, tricky: { right: 0, total: 25 }, fresh: { right: 20, total: 26 } } }, null, 2) + "\n");

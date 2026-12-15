@@ -101,6 +101,69 @@ export const HELD_OUT: Case[] = [
   { shop: "salon", ask: "Saturday only until 2pm", want: [{ type: "hours", days: [6], from: 9, to: 14 }] },
 ];
 
+/**
+ * Questions an independent review showed were being misread, with the answer each should get.
+ * A wrong reading is worse than a refusal, so many of these must be declined.
+ */
+const rest = (products: string[], percent: number) => products.map((p) => price(p, percent));
+export const MISREAD: Case[] = [
+  { shop: "cafe", ask: "raise all prices by 10% except tea", want: rest(["flat-white", "filter-coffee", "croissant", "cake-slice", "sandwich", "sourdough-loaf"], 10) },
+  { shop: "cafe", ask: "raise all prices by 10% on weekends", want: null },
+  { shop: "cafe", ask: "happy hour 20% off from 3 to 5", want: null },
+  { shop: "cafe", ask: "10% off for students", want: null },
+  { shop: "cafe", ask: "hire 2 more baristas on Saturdays", want: null },
+  { shop: "cafe", ask: "what if I open only on weekends", want: [{ type: "hours", days: [0], from: 8, to: 17 }, { type: "close", days: [1, 2, 3, 4, 5] }] },
+  { shop: "cafe", ask: "close for lunch from 12 to 1", want: null },
+  { shop: "cafe", ask: "what if my rent goes up 10%", want: null },
+  { shop: "cafe", ask: "milk costs go up 20%", want: null },
+  { shop: "cafe", ask: "what if the barista quits", want: [staff(1)] },
+  { shop: "cafe", ask: "cut coffee prices by 10% and tea by 5%", want: [price("filter-coffee", -10), price("tea", -5)] },
+  { shop: "cafe", ask: "lower croissant price 10%, cake price 5%", want: [price("croissant", -10), price("cake-slice", -5)] },
+  { shop: "cafe", ask: "charge $5 for coffee and $3 for tea", want: [to("filter-coffee", 5), to("tea", 3)] },
+  { shop: "cafe", ask: "make tea 3 dollars", want: [to("tea", 3)] },
+  { shop: "cafe", ask: "sell cake by the slice for $5", want: [to("cake-slice", 5)] },
+  { shop: "cafe", ask: "add iced coffee for $4", want: [{ type: "addProduct", name: "Iced Coffee", price: 4, unitCost: 0 }] },
+  { shop: "cafe", ask: "sell chocolate croissants for $4", want: [{ type: "addProduct", name: "Chocolate Croissants", price: 4, unitCost: 0 }] },
+  { shop: "cafe", ask: "add a chicken sandwich for $8", want: [{ type: "addProduct", name: "Chicken Sandwich", price: 8, unitCost: 0 }] },
+  { shop: "grocery", ask: "add oat milk for $3", want: [{ type: "addProduct", name: "Oat Milk", price: 3, unitCost: 0 }] },
+  { shop: "cafe", ask: "replace the croissant with a muffin for $3", want: [{ type: "removeProduct", product: "croissant" }, { type: "addProduct", name: "Muffin", price: 3, unitCost: 0 }] },
+  { shop: "salon", ask: "Colour for $1,200", want: [to("colour", 1200)] },
+  { shop: "cafe", ask: "raise tea from $2.80 to $3.20", want: [to("tea", 3.2)] },
+  { shop: "cafe", ask: "raise prices 5-10%", want: null },
+  { shop: "cafe", ask: "raise prices by 10% or 15%?", want: null },
+  { shop: "cafe", ask: "tea by 10%", want: null },
+];
+
+/** Written before the second round of rules and left alone afterwards. The first score on these is the honest one. */
+export const FRESH: Case[] = [
+  { shop: "cafe", ask: "Would people still come if a flat white was $5.50?", want: [to("flat-white", 5.5)] },
+  { shop: "cafe", ask: "nudge every price up by 3%", want: [price("all", 3)] },
+  { shop: "cafe", ask: "croissants at $2.90", want: [to("croissant", 2.9)] },
+  { shop: "cafe", ask: "what if tea was free", want: null },
+  { shop: "cafe", ask: "hire another barista without raising prices", want: [staff(3)] },
+  { shop: "cafe", ask: "drop the sandwich from the menu", want: [{ type: "removeProduct", product: "sandwich" }] },
+  { shop: "cafe", ask: "open from 7 to 7", want: [{ type: "hours", days: monToSat, from: 7, to: 19 }] },
+  { shop: "cafe", ask: "stay open later on Thursdays and Fridays, until 8", want: [{ type: "hours", days: [4, 5], from: 8, to: 20 }] },
+  { shop: "cafe", ask: "close for two weeks in August", want: null },
+  { shop: "cafe", ask: "take on an apprentice", want: null },
+  { shop: "cafe", ask: "reduce the team to one person", want: [staff(1)] },
+  { shop: "cafe", ask: "add 25 cents to the filter coffee", want: [to("filter-coffee", 3.45)] },
+  { shop: "cafe", ask: "bake 20% fewer croissants and sell them for $3.80", want: [stock("croissant", -20), to("croissant", 3.8)] },
+  { shop: "cafe", ask: "don't change anything", want: null },
+  { shop: "cafe", ask: "every other Sunday open 10 to 2", want: null },
+  { shop: "cafe", ask: "raise drinks by 5% and cut food by 5%", want: null },
+  { shop: "grocery", ask: "stop selling snacks and drinks", want: [{ type: "removeProduct", product: "snacks" }, { type: "removeProduct", product: "drinks" }] },
+  { shop: "grocery", ask: "put milk down to $2.10", want: [to("milk", 2.1)] },
+  { shop: "grocery", ask: "pay the cashiers 10% more", want: null },
+  { shop: "grocery", ask: "open at 8 instead of 7", want: [{ type: "hours", days: all, from: 8, to: 20 }] },
+  { shop: "grocery", ask: "ready meals 15% cheaper, snacks 10% cheaper", want: [price("ready-meal", -15), price("snacks", -10)] },
+  { shop: "salon", ask: "charge members less", want: null },
+  { shop: "salon", ask: "Sunday opening, 11 to 4", want: [{ type: "hours", days: [0], from: 11, to: 16 }] },
+  { shop: "salon", ask: "fire a stylist and raise haircuts by $3", want: [staff(2), to("haircut", 37)] },
+  { shop: "salon", ask: "a 10% rise on everything", want: [price("all", 10)] },
+  { shop: "salon", ask: "sell shampoo at $15", want: [{ type: "addProduct", name: "Shampoo", price: 15, unitCost: 0 }] },
+];
+
 const key = (c: Change) => {
   const x: Record<string, unknown> = { ...c };
   if (c.type === "hours" || c.type === "close") x.days = [...c.days].sort().join();

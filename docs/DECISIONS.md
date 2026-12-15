@@ -22,3 +22,7 @@ Why things are the way they are, newest last. Change one by adding a new entry t
 18. **Every price test carries a warning.** Price reactions are the least proven part, so the page says that next to the result instead of only on the accuracy page.
 19. **People are drawn by our own code.** Every person is put together from shared parts, so a full shop costs little and each customer still looks different. Downloaded characters would be more lifelike but heavier, and harder to pose.
 20. **No refracting glass.** It makes the whole scene draw twice. Plain see-through glass looks the same at this distance.
+21. **The likely result is the average.** Replaces the 50th percentile in entry 3. The table beside it shows averages, and two different numbers for one thing cannot both be trusted.
+22. **Refuse instead of approximating.** When a question includes a condition the simulator cannot honour, such as "on weekends only" for a price, it says so. A wrong test that looks right is worse than no test.
+23. **Learning compares with the prediction.** A reality check measures how far the real result was from the simulated one, not from a formula. Queues and sold-out shelves are already in the simulation.
+24. **Small shops only.** At most 1,000 customers a day. Beyond that a shop is run differently, and tests would be slow for everyone.

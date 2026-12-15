@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CURRENCIES, draftFrom, draftFromText, draftSchema, guessRent, type Draft } from "@/insight/draft";
+import { CURRENCIES, MAX_CUSTOMERS, draftFrom, draftFromText, draftSchema, guessRent, type Draft } from "@/insight/draft";
 import { KINDS, kindOf } from "@/insight/kinds";
 import { askModel, type Context, type Source } from "./ai";
 
@@ -31,7 +31,7 @@ export async function designShop(ctx: Context, description: string, currency: st
   if (!got.success) return plain();
   const a = got.data, base = draftFrom(kindOf(a.kind), a.currency);
   const made = {
-    ...base, name: a.name?.trim().slice(0, 40) || base.name, customersPerDay: a.customersPerDay, busiestDay: a.busiestDay ?? base.busiestDay,
+    ...base, name: a.name?.trim().slice(0, 40) || base.name, customersPerDay: Math.min(MAX_CUSTOMERS, a.customersPerDay), busiestDay: a.busiestDay ?? base.busiestDay,
     // A cost above the price is a misunderstanding, so fall back to a usual share.
     products: a.products.map((p) => ({ name: p.name.trim().slice(0, 40), price: p.price, unitCost: p.unitCost < p.price ? p.unitCost : p.price * 0.4, popularity: Math.min(10, Math.max(0.1, p.popularity)), serveSeconds: p.serveSeconds, dailyStock: p.preparedPerDay ? Math.round(p.preparedPerDay) : null })),
     staff: { count: a.staffCount, wagePerHour: a.wagePerHour ?? base.staff.wagePerHour, title: a.staffTitle?.trim().toLowerCase().slice(0, 24) || base.staff.title },

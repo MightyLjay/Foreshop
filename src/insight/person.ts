@@ -6,13 +6,13 @@ const NAMES = ["Alex", "Sam", "Noor", "Kai", "Robin", "Ari", "Jules", "Mika", "R
 /** Who this person is, worked out only from what the simulation knows about them. */
 export interface Persona { name: string; traits: string[]; patienceMinutes: number; keen: number }
 
-export function personaOf(v: Visit): Persona {
+export function personaOf(v: Visit, b?: Business): Persona {
   const patience = v.customer.patience / 60;
   // The threshold says how soon a price rise loses them: near 1 leaves first, near 0 stays longest.
   const keen = 1 - Math.min(1, v.customer.threshold);
   const traits = [
     patience < 3 ? "in a hurry" : patience > 9 ? "happy to wait" : "fairly patient",
-    v.isNew ? "here for the lower price" : keen < 0.12 ? "watching every price" : keen > 0.6 ? "a loyal regular" : "a regular",
+    v.isNew ? (b?.products.find((p) => p.id === v.wanted)?.isNew ? "here for something new" : "here for the lower price") : keen < 0.12 ? "watching every price" : keen > 0.6 ? "a loyal regular" : "a regular",
   ];
   return { name: NAMES[hash(v.customer.seed, 41) % NAMES.length]!, traits, patienceMinutes: patience, keen };
 }

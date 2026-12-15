@@ -1,9 +1,10 @@
 import { create } from "zustand";
 import { applyChanges, type Belief, type Business, type Change, type DayStory, type Outcome, type Side, type Visit, type Weekday } from "@/engine";
 import { explain, type Explanation } from "@/insight";
+import { meetingKey, nextToMeet } from "@/insight/meet";
 import type { ShopStyle } from "@/scene/plan";
 import { explainBetter } from "@/ask/client";
-import { clock } from "./clock";
+import { clock, hold, play, release } from "./clock";
 import { playDay, runTest } from "./sim";
 
 export interface Shop { id: string | null; name: string; business: Business; style: ShopStyle; role: "guest" | "owner" | "viewer"; belief?: Belief | null }
@@ -11,7 +12,8 @@ export interface Shop { id: string | null; name: string; business: Business; sty
 export interface Known { outcome: Outcome; explanation: Explanation }
 export type Focus = "wide" | Side | { point: [number, number, number] };
 export type Picked =
-  | { kind: "customer"; side: Side; visit: Visit; twin: Visit | undefined }
+  /** `follow` asks the camera to go to them, because nobody clicked on them in the street. */
+  | { kind: "customer"; side: Side; visit: Visit; twin: Visit | undefined; follow?: boolean }
   | { kind: "staff"; side: Side; index: number };
 
 interface State {
@@ -34,6 +36,8 @@ interface State {
   /** Which half a phone shows below the street. */
   tab: "day" | "result";
   tour: (on: boolean) => void;
+  /** Introduces a customer without needing to click on them in the street. */
+  meet: () => void;
   setTab: (t: "day" | "result") => void;
   open: (shop: Shop) => Promise<void>;
   test: (question: string, changes: Change[], weekday?: Weekday, known?: Known) => Promise<void>;
@@ -54,6 +58,22 @@ export function dayBounds(s: Pick<State, "shop" | "changed" | "story">): { from:
 }
 
 let ticket = 0;
+/** Choosing a weekday must not cancel a test that is still running, so it counts separately. */
+let dayTicket = 0;
+/** Starts the clock somewhere in the day that is now on screen. */
+const startAt = (s: Pick<State, "shop" | "changed" | "story">, at: (from: number, to: number) => number) => {
+  const { from, to } = dayBounds(s);
+  clock.end = to;
+  clock.time = at(from, to);
+  play(true);
+};
+/** Moves the day to the moment somebody has just come in. Walking in takes real time, so it depends on the speed. */
+export function goTo(visit: Visit) {
+  clock.time = visit.arrive + clock.rate * 0.7;
+  clock.cuts++;
+}
+let met = new Set<string>();
+let metIn: DayStory | null = null;
 
 export const useShop = create<State>((set, get) => ({
   shop: null, question: "", changes: [], changed: null, story: null, outcome: null, explanation: null,
@@ -65,19 +85,15 @@ export const useShop = create<State>((set, get) => ({
     const story = await playDay(shop.business, []);
     if (mine !== ticket) return;
     set({ story });
-    const { from, to } = dayBounds(get());
     // Arrive when there is something to see, not at the moment the lights go on.
-    clock.time = from + (to - from) * 0.28;
-    clock.playing = true;
+    startAt(get(), (from, to) => from + (to - from) * 0.28);
   },
 
   preview: (shop, story) => {
     const first = get().shop === null;
     ticket++;
     set({ shop, story, question: "", changes: [], changed: null, outcome: null, explanation: null, picked: null, moment: null, error: null, weekday: undefined, focus: "today", busy: false });
-    const { from, to } = dayBounds(get());
-    if (first || clock.time < from || clock.time > to - 1800) clock.time = from + (to - from) * 0.3;
-    clock.playing = true;
+    startAt(get(), (from, to) => (first || clock.time < from || clock.time > to - 1800 ? from + (to - from) * 0.3 : clock.time));
   },
 
   test: async (question, changes, weekday, known) => {
@@ -91,8 +107,7 @@ export const useShop = create<State>((set, get) => ({
       if (mine !== ticket) return;
       // The shops start acting out the day at once. The full set of futures takes about a second more.
       set({ question, changes, changed, story, weekday, outcome: null, explanation: null, focus: "wide", moment: null });
-      clock.time = dayBounds(get()).from + 900;
-      clock.playing = true;
+      startAt(get(), (from) => from + 900);
       const outcome = known?.outcome ?? await runTest(shop.business, changes, shop.belief);
       if (mine !== ticket) return;
       set({ outcome, explanation: known?.explanation ?? explain(outcome, shop.business, changes), busy: false, tab: "result" });
@@ -109,12 +124,12 @@ export const useShop = create<State>((set, get) => ({
   setWeekday: async (weekday) => {
     const { shop, changes } = get();
     if (!shop) return;
-    const mine = ++ticket;
+    const mine = ++dayTicket;
     const story = await playDay(shop.business, changes, weekday);
-    if (mine !== ticket) return;
-    set({ story, weekday, moment: null, picked: null, busy: false });
-    clock.time = dayBounds(get()).from + 900;
-    clock.playing = true;
+    // Another day, another test or another shop may have been chosen while this day was worked out.
+    if (mine !== dayTicket || get().changes !== changes || get().shop !== shop) return;
+    set({ story, weekday, moment: null, picked: null });
+    startAt(get(), (from) => from + 900);
   },
 
   show: (moment) => {
@@ -122,12 +137,27 @@ export const useShop = create<State>((set, get) => ({
     if (moment === null || !m) { set({ moment: null }); return; }
     clock.time = m.time - 45;
     clock.rate = 15;
-    clock.playing = true;
+    play(true);
     set({ moment, focus: m.side, picked: null });
   },
 
   look: (focus) => set({ focus }),
-  pick: (picked) => set(picked ? { picked, touring: false } : { picked }),
+  pick: (picked) => {
+    if (picked?.kind === "customer") hold(); else release();
+    set(picked ? { picked, touring: false } : { picked });
+  },
   tour: (touring) => set({ touring }),
+  meet: () => {
+    const { story, changed, focus, picked } = get();
+    if (!story) return;
+    if (metIn !== story) { met = new Set(); metIn = story; }
+    const sides: Side[] = !changed ? ["today"] : focus === "today" || focus === "change" ? [focus] : typeof focus === "object" && picked ? [picked.side] : ["change", "today"];
+    const m = nextToMeet(story, sides, clock.time, met);
+    if (!m) return;
+    met.add(meetingKey(m));
+    if (clock.time < m.visit.arrive + 5 || clock.time >= m.visit.leave) goTo(m.visit);
+    hold();
+    set({ picked: { kind: "customer", side: m.side, visit: m.visit, twin: changed ? m.twin : undefined, follow: true }, focus: m.side, moment: null, touring: false });
+  },
   setTab: (tab) => set({ tab }),
 }));

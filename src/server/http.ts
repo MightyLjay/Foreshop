@@ -5,6 +5,23 @@ export class Refused extends Error {
 }
 const MAX_BODY = 400_000;
 
+/** Reads the request piece by piece and stops as soon as it is too big, so a huge one never fills the memory. */
+async function readBody(request: Request): Promise<string> {
+  const tooBig = () => new Refused(413, "That is too much data for one request");
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) throw tooBig();
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const decoder = new TextDecoder();
+  let size = 0, text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > MAX_BODY) { await reader.cancel().catch(() => {}); throw tooBig(); }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 /** Browsers always name the page a request came from. Anything from another site is turned away. */
 function sameSite(request: Request) {
   const origin = request.headers.get("origin");
@@ -20,8 +37,7 @@ export function route<T, P = Record<string, never>>(schema: z.ZodType<T> | null,
       let input = undefined as T;
       if (request.method !== "GET" && !sameSite(request)) throw new Refused(403, "This request came from another site");
       if (schema) {
-        const body = await request.text();
-        if (body.length > MAX_BODY) throw new Refused(413, "That is too much data for one request");
+        const body = await readBody(request);
         let json: unknown;
         try { json = JSON.parse(body); } catch { throw new Refused(400, "The request could not be read"); }
         const parsed = schema.safeParse(json);

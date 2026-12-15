@@ -1,6 +1,6 @@
 "use client";
 import { useTexture } from "@react-three/drei";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { asIndoor, asOutdoor } from "./lighting";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -17,7 +17,7 @@ export interface SurfaceOptions { tint?: string; roughness?: number; normal?: nu
 export function useSurface(id: string, o: SurfaceOptions = {}): THREE.MeshStandardMaterial {
   const dir = `/assets/textures/${id}`;
   const [color, normal, arm] = useTexture([`${dir}/color.webp`, `${dir}/normal.webp`, `${dir}/arm.webp`]) as [THREE.Texture, THREE.Texture, THREE.Texture];
-  return useMemo(() => {
+  const surface = useMemo(() => {
     const repeat = 1 / (TILE[id] ?? 2);
     const own = [color, normal, arm].map((t, i) => {
       const c = t.clone();
@@ -32,8 +32,9 @@ export function useSurface(id: string, o: SurfaceOptions = {}): THREE.MeshStanda
       map: o.painted ? null : own[0], normalMap: own[1], roughnessMap: own[2], metalness: 0,
       color: o.tint ?? "#ffffff", roughness: o.roughness ?? 1, normalScale: new THREE.Vector2(o.normal ?? 1, o.normal ?? 1),
     });
-    return o.indoor ? asIndoor(material) : o.outdoor ? asOutdoor(material) : material;
+    return { material: o.indoor ? asIndoor(material) : o.outdoor ? asOutdoor(material) : material, own };
   }, [id, color, normal, arm, o.tint, o.roughness, o.normal, o.indoor, o.outdoor, o.painted]);
+  return useRelease(surface).material;
 }
 
 /** Box whose texture coordinates are real metres, so bricks and planks never stretch. */
@@ -90,6 +91,20 @@ let glass: THREE.MeshStandardMaterial | null = null;
 export function glassMaterial() {
   glass ??= new THREE.MeshStandardMaterial({ color: "#0e1514", transparent: true, opacity: 0.1, roughness: 0.04, metalness: 0, depthWrite: false, side: THREE.DoubleSide });
   return glass;
+}
+
+function free(thing: unknown) {
+  if (!thing || typeof thing !== "object") return;
+  if ("dispose" in thing && typeof thing.dispose === "function") thing.dispose();
+  else for (const part of Object.values(thing)) free(part);
+}
+/**
+ * Frees shapes, drawings and materials on the graphics card when they are replaced or no longer shown.
+ * Three.js never does this by itself, so editing a shop for a while would slowly fill the memory.
+ */
+export function useRelease<T>(thing: T): T {
+  useEffect(() => () => free(thing), [thing]);
+  return thing;
 }
 
 /** A flat sign or board drawn with the app's own typeface. */

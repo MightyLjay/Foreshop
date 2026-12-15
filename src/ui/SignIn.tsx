@@ -2,9 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { call, clearLocal, readLocal } from "./local";
-
-/** Only paths on this site, so a link can never send someone elsewhere after signing in. */
-export const safePath = (next: string | null) => (next && /^\/(?![/\\])/.test(next) ? next : "/shops");
+import { safePath } from "./path";
 
 export function SignIn({ next, keep }: { next: string | null; keep: boolean }) {
   const router = useRouter();

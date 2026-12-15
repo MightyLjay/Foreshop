@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Business, Outcome, SweepPoint } from "@/engine";
 import { about, money, verdictOf, type Explanation } from "@/insight";
 import { runSweep } from "@/state/sim";
@@ -72,9 +72,11 @@ function Best({ business }: { business: Business }) {
   const [lever, setLever] = useState<"price" | "staff" | null>(null);
   const [points, setPoints] = useState<SweepPoint[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const asked = useRef(0);
   const go = async (l: "price" | "staff") => {
+    const mine = ++asked.current;
     setLever(l); setPoints(null); setFailed(false);
-    try { setPoints(await runSweep(business, l)); } catch { setFailed(true); }
+    try { const got = await runSweep(business, l); if (mine === asked.current) setPoints(got); } catch { if (mine === asked.current) setFailed(true); }
   };
   const c = business.currency;
   const best = points?.reduce((m, p) => (p.profit > m.profit ? p : m));

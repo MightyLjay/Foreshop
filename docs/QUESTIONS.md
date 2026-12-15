@@ -8,5 +8,5 @@ Decisions and steps that need the owner of this project.
 4. **Look of the people.** They are now detailed but still stylised, like a fine architect's model. Is that right, or should they look more lifelike? Lifelike characters would need downloaded models and would slow the page.
 5. **License.** Which license should the code carry?
 6. **Hosting.** Going live needs a free hosting account and a free Postgres database.
-7. **Password reset.** It needs an email service with a verified sender. Worth adding before strangers rely on accounts.
+7. **Password reset.** It needs an email service with a verified sender. Until then, sign-up also has to say when an email already has an account, which tells strangers who uses Foreshop. Worth adding before strangers rely on accounts.
 8. **Name and domain.** Check that "Foreshop" is free to use as a product name before buying a domain.

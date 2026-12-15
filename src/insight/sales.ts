@@ -1,6 +1,7 @@
 import { customersPerDay, fitBusiness, fitDemand, WEEKDAYS, type Sale } from "@/engine";
-import { CURRENCIES, guessRent, type Draft } from "./draft";
+import { CURRENCIES, sizeToSales, type Draft } from "./draft";
 import { KINDS } from "./kinds";
+import { readNumber } from "./number";
 
 export type Cell = string | number | boolean | Date | null | undefined;
 export type Table = Cell[][];
@@ -76,20 +77,6 @@ export function readHour(v: Cell): number | null {
   return h <= 23 ? h : null;
 }
 
-export function readNumber(v: Cell): number | null {
-  if (typeof v === "number") return Number.isFinite(v) ? v : null;
-  if (typeof v !== "string") return null;
-  const negative = /^\s*(\(.*\)|-.*|−.*)\s*$/.test(v) || /^\D*-\d/.test(v);
-  let s = v.replace(/[^\d.,]/g, "");
-  if (!/\d/.test(s)) return null;
-  const comma = s.lastIndexOf(","), dot = s.lastIndexOf(".");
-  // "1.234,50" and "4,50" use a decimal comma. "1,234.50" and "1,234" do not.
-  if (comma > dot && (dot !== -1 || s.length - comma - 1 !== 3)) s = s.replace(/\./g, "").replace(",", ".");
-  else s = s.replace(/,/g, "");
-  const n = Number(s);
-  return Number.isFinite(n) ? (negative ? -n : n) : null;
-}
-
 const NAMES: Record<Role, RegExp> = {
   date: /^(date|day|datum|fecha|petsa|sold ?(on|at)|created( at)?|order ?date|sale ?date|transaction ?date|date ?time|datetime|timestamp)/i,
   time: /^(time|hour|order ?time|sale ?time|transaction ?time)/i,
@@ -139,8 +126,8 @@ export function guessColumns(t: Table, head = headerRow(t)): Columns {
   return out;
 }
 
-export interface Reading { sales: Sale[]; skipped: number; days: number; from: string; to: string; hasTime: boolean; hasPrice: boolean; hasTicket: boolean; /** Found beside the prices, when the file shows one. */ currency?: string }
-const MAX_COPIES = 60;
+export interface Reading { sales: Sale[]; skipped: number; days: number; from: string; to: string; hasTime: boolean; hasPrice: boolean; hasTicket: boolean; /** Each row is a whole day of one product, so the number of customers is unknown. */ totals: boolean; /** Found beside the prices, when the file shows one. */ currency?: string }
+const MAX_COPIES = 60, MAX_ITEMS = 600_000;
 
 /** Turns rows into sales. Returns a plain message when the file cannot be used. */
 export function readSales(t: Table, columns: Columns, head = headerRow(t)): Reading | { problem: string } {
@@ -157,6 +144,18 @@ export function readSales(t: Table, columns: Columns, head = headerRow(t)): Read
   const a = span(true), b = span(false);
   const dayFirst = a.read !== b.read ? a.read > b.read : a.days < b.days;
 
+  // One row per product per day with large quantities is a daily summary, not a list of receipts.
+  const perDay = new Map<string, number>();
+  let many = 0, rows = 0;
+  if (columns.quantity !== undefined && columns.ticket === undefined) for (const r of body) {
+    const d = readDate(r[date], dayFirst), q = readNumber(r[columns.quantity]);
+    if (!d || q === null || q <= 0) continue;
+    const key = `${d}|${plain(r[product]).toLowerCase()}`;
+    perDay.set(key, (perDay.get(key) ?? 0) + 1); rows++;
+    if (q >= 4) many++;
+  }
+  const totals = rows > 0 && perDay.size / rows > 0.95 && many / rows > 0.5 && body.every((r) => columns.time === undefined || readHour(r[columns.time]) === null);
+
   const names = new Map<string, string>();
   const sales: Sale[] = [];
   let skipped = 0, timed = 0, priced = 0;
@@ -167,7 +166,7 @@ export function readSales(t: Table, columns: Columns, head = headerRow(t)): Read
     const unit = columns.price === undefined ? null : readNumber(r[columns.price]);
     const total = columns.total === undefined ? null : readNumber(r[columns.total]);
     // Refunds and summary lines are not sales.
-    if (!d || !name || /^(grand )?(sub)?total\b/i.test(name) || qty === null || qty <= 0 || (unit ?? total ?? 0) < 0) { skipped++; continue; }
+    if (!d || !name || /^(grand )?(sub)?total\b/i.test(name) || qty === null || qty <= 0 || (unit ?? 0) < 0 || (total ?? 0) < 0) { skipped++; continue; }
     const hour = (columns.time === undefined ? null : readHour(r[columns.time])) ?? readHour(r[date]);
     const price = unit ?? (total === null ? null : total / qty);
     if (hour !== null) timed++;
@@ -176,6 +175,11 @@ export function readSales(t: Table, columns: Columns, head = headerRow(t)): Read
     if (!names.has(key)) names.set(key, name.slice(0, 40));
     const ticket = columns.ticket === undefined ? undefined : plain(r[columns.ticket]);
     const sale: Sale = { date: d, hour: hour ?? 12, product: names.get(key)!, price: Math.round((price ?? 0) * 100) / 100, ...(ticket ? { ticket: `${d} ${ticket}` } : {}) };
+    if (totals) {
+      if (sales.length + qty > MAX_ITEMS) return { problem: "That file holds more sales than Foreshop can read. Export a shorter period, such as the last six months." };
+      for (let i = 0; i < Math.round(qty); i++) sales.push(sale);
+      continue;
+    }
     for (let i = 0; i < Math.min(MAX_COPIES, Math.max(1, Math.round(qty))); i++) sales.push(i && !ticket ? { ...sale, ticket: `${d} row ${sales.length - i}` } : sale);
     // Several of one item on one line were bought by one customer.
     if (!ticket && qty > 1.5) { const n = Math.min(MAX_COPIES, Math.round(qty)), id = `${d} line ${sales.length}`; for (let i = 1; i <= n; i++) sales[sales.length - i] = { ...sale, ticket: id }; }
@@ -185,7 +189,7 @@ export function readSales(t: Table, columns: Columns, head = headerRow(t)): Read
   const days = new Set(sales.map((s) => s.date)).size;
   const money = columns.price ?? columns.total;
   const currency = money === undefined ? undefined : Object.keys(CURRENCIES).find((c) => body.slice(0, 50).some((r) => String(r[money] ?? "").includes(c)));
-  return { sales, skipped, days, from: sales[0]!.date, to: sales.at(-1)!.date, hasTime: timed > body.length * 0.5, hasPrice: priced > sales.length * 0.3 || priced > body.length * 0.5, hasTicket: columns.ticket !== undefined, ...(currency ? { currency } : {}) };
+  return { sales, skipped, days, from: sales[0]!.date, to: sales.at(-1)!.date, hasTime: timed > body.length * 0.5, hasPrice: priced > sales.length * 0.3 || priced > body.length * 0.5, hasTicket: columns.ticket !== undefined, totals, ...(currency ? { currency } : {}) };
 }
 
 /** The kind of shop whose products sound most like these. */
@@ -212,7 +216,9 @@ export function applySales(draft: Draft, r: Reading): Draft {
   const guess = draft.products.reduce((s, p) => s + p.unitCost / p.price, 0) / draft.products.length;
   const serve = Math.round(draft.products.reduce((s, p) => s + p.serveSeconds * p.popularity, 0) / draft.products.reduce((s, p) => s + p.popularity, 0));
   const fallback = draft.products.reduce((s, p) => s + p.price, 0) / draft.products.length;
-  const open = demand.perDay.filter((n) => n > 0);
+  // Daily totals count items, so the usual basket for this kind of shop turns them into customers.
+  const perDay = r.totals ? demand.perDay.map((n) => n / draft.itemsPerVisit) : demand.perDay;
+  const open = perDay.filter((n) => n > 0);
   const average = open.reduce((x, y) => x + y, 0) / Math.max(1, open.length);
   const one = (n: number) => Math.round(n * 10) / 10;
   const next = {
@@ -222,17 +228,13 @@ export function applySales(draft: Draft, r: Reading): Draft {
       const like = draft.products.find((q) => p.name.toLowerCase().includes(q.name.toLowerCase().split(" ")[0]!));
       return { name: p.name, price, unitCost: Math.round(price * (like ? like.unitCost / like.price : guess) * 100) / 100, popularity: Math.max(0.1, Math.round((p.share / top) * 100) / 10), serveSeconds: like?.serveSeconds ?? serve, dailyStock: null };
     }),
-    open: r.hasTime ? business.open : WEEKDAYS.map((d) => ((demand.perDay[d] ?? 0) > 0 ? (draft.open[d] ?? draft.open.find(Boolean) ?? { from: 9, to: 17 }) : null)),
+    open: r.hasTime ? business.open : WEEKDAYS.map((d) => ((perDay[d] ?? 0) > 0 ? (draft.open[d] ?? draft.open.find(Boolean) ?? { from: 9, to: 17 }) : null)),
     customersPerDay: Math.max(1, one(average)),
-    busiestDay: demand.perDay.indexOf(Math.max(...demand.perDay)) as 0,
-    itemsPerVisit: Math.min(20, r.hasTicket ? Math.round(business.itemsPerVisit * 100) / 100 : Math.max(1, Math.round(business.itemsPerVisit * 100) / 100)),
-    measured: { days: r.days, sales: r.sales.length, from: r.from, to: r.to, perDay: demand.perDay.map(one), drift: Math.min(1, demand.drift), ...(r.hasTime ? { hourShape: business.hourShape } : {}) },
+    busiestDay: perDay.indexOf(Math.max(...perDay)) as 0,
+    itemsPerVisit: r.totals ? draft.itemsPerVisit : Math.min(20, r.hasTicket ? Math.round(business.itemsPerVisit * 100) / 100 : Math.max(1, Math.round(business.itemsPerVisit * 100) / 100)),
+    measured: { days: r.days, sales: r.sales.length, from: r.from, to: r.to, perDay: perDay.map(one), drift: Math.min(1, demand.drift), ...(r.hasTime ? { hourShape: business.hourShape } : {}), ...(r.hasPrice ? {} : { guessedPrices: true }) },
   };
-  // Enough people for the busiest hour, so a quiet kiosk does not start with a big shop's payroll.
-  const busiest = average * 1.3 * Math.max(...business.hourShape);
-  const work = draft.orderSeconds + next.itemsPerVisit * serve;
-  next.staff = { ...draft.staff, count: Math.min(8, Math.max(1, Math.ceil((busiest * work) / 3600 / 0.75))) };
-  return { ...next, rentPerWeek: guessRent(next) };
+  return sizeToSales(next);
 }
 
 export const dailyAverage = (sales: Sale[]) => { const d = customersPerDay(sales); return fitDemand(d).perDay; };

@@ -6,7 +6,8 @@ import { checkChanges } from "@/ask/schema";
 import { ideas } from "@/insight";
 import { changeCurrency, changeKind, draftFrom, draftFromText, draftSchema, toBusiness } from "@/insight/draft";
 import { KINDS } from "@/insight/kinds";
-import { applySales, guessColumns, kindFromProducts, parseCsv, readDate, readHour, readNumber, readSales, type Table } from "@/insight/sales";
+import { applySales, guessColumns, kindFromProducts, parseCsv, readDate, readHour, readSales, type Table } from "@/insight/sales";
+import { readNumber } from "@/insight/number";
 import { buildPlan } from "@/scene/plan";
 
 describe("ready-made shops", () => {
@@ -157,6 +158,51 @@ describe("a shop from sales", () => {
   });
   it("notices the currency", () => {
     expect(read(make(["date", "product", "price"], (x) => [x, "Pandesal", "₱12.00"])).currency).toBe("₱");
+  });
+  it("does not open on a day with one stray sale in months", () => {
+    const t = make(["date", "time", "product", "price"], (d, h) => [d, `${h}:00`, "Latte", "4"], 84);
+    t.push(["2025-03-09", "11:00", "Latte", "4"]);
+    const d = applySales(draftFrom(KINDS[0]!), read(t));
+    expect(d.open[0]).toBeNull();
+    expect(d.measured!.perDay[0]).toBe(0);
+    expect(d.open.filter(Boolean)).toHaveLength(6);
+  });
+  it("reads a daily summary as items, not as one customer with sixty cakes", () => {
+    const rows = ["date,product,quantity,amount"];
+    for (let i = 0; i < 42; i++) { const d = new Date(start + i * 864e5).toISOString().slice(0, 10); rows.push(`${d},Latte,120,480`, `${d},Muffin,60,180`); }
+    const r = read(parseCsv(rows.join("\n")));
+    expect(r.totals).toBe(true);
+    const base = draftFrom(KINDS[0]!), d = applySales(base, r);
+    expect(d.customersPerDay).toBeCloseTo(180 / base.itemsPerVisit, 0);
+    expect(d.itemsPerVisit).toBe(base.itemsPerVisit);
+    expect(d.products.map((p) => [p.name, p.price])).toEqual([["Latte", 4], ["Muffin", 3]]);
+    // A receipt with a few of one item is still a receipt.
+    expect(read(make(["date", "product", "quantity", "amount"], (x) => [x, "Tea", "2", "5.00"])).totals).toBe(false);
+  });
+  it("skips a refund written with a positive price and a negative total", () => {
+    const t = make(["date", "product", "price", "total"], (d) => [d, "Tea", "2.50", "2.50"]);
+    const n = t.length;
+    t.push(["2025-04-05", "Tea", "2.50", "-2.50"]);
+    expect(read(t).sales).toHaveLength(n - 1);
+  });
+  it("does not hire for a rush that only exists because the file has no times", () => {
+    const withTimes = applySales(draftFrom(KINDS[0]!), read(make(["date", "time", "product", "price"], (d, h) => [d, `${h}:00`, "Latte", "4"])));
+    const without = applySales(draftFrom(KINDS[0]!), read(make(["date", "product", "price"], (d) => [d, "Latte", "4"])));
+    expect(without.staff.count).toBe(withTimes.staff.count);
+  });
+  it("changes guessed wages and bills with the currency, but never real prices", () => {
+    const r = read(make(["date", "product", "price"], (x) => [x, "Wash", "20"]));
+    const a = applySales(draftFrom(KINDS[0]!), r), b = changeCurrency(a, "₱");
+    expect(b.products[0]!.price).toBe(20);
+    expect(b.staff.wagePerHour / a.staff.wagePerHour).toBeGreaterThan(4);
+    const guessed = applySales(draftFrom(KINDS[0]!), read(make(["date", "product"], (x) => [x, "Wash"])));
+    expect(changeCurrency(guessed, "₱").products[0]!.price).toBeGreaterThan(guessed.products[0]!.price * 15);
+  });
+  it("sizes the staff again when the kind of shop is corrected", () => {
+    const d = applySales(draftFrom(KINDS[0]!), read(make(["date", "product", "price"], (x) => [x, "Wash", "20"])));
+    const salon = changeKind(d, "salon");
+    const week = simulate(toBusiness(salon), { title: "", changes: [] }, { futures: 10 }).before;
+    expect(week.profit / week.revenue).toBeGreaterThan(-0.1);
   });
   it("keeps real products when the kind of shop is corrected", () => {
     const d = applySales(draftFrom(KINDS[0]!), read(make(["date", "product", "price"], (x) => [x, "Wash", "20"])));

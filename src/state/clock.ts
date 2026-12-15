@@ -2,7 +2,23 @@
  * The shared shop clock. It lives outside React because it changes every frame, and both shops
  * must read exactly the same time.
  */
-export const clock = { time: 8 * 3600, rate: 60, playing: true, end: 24 * 3600 };
+export const clock = {
+  time: 8 * 3600, rate: 60, playing: true, end: 24 * 3600,
+  /** True while the day waits because someone is being talked to. */
+  held: false,
+  /** Goes up when the time jumps, so people appear where they belong instead of walking there. */
+  cuts: 0,
+};
+
+/** Stops the day while a customer is being talked to, so they cannot walk out halfway through. */
+export function hold() {
+  if (clock.playing) { clock.playing = false; clock.held = true; }
+}
+/** Lets the day go on, but only if it was the conversation that stopped it. */
+export function release() {
+  if (clock.held) { clock.held = false; clock.playing = true; }
+}
+export function play(on: boolean) { clock.held = false; clock.playing = on; }
 
 export function advance(seconds: number) {
   if (!clock.playing) return;

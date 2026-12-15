@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Business, Change } from "@/engine";
-import { describeAll, describeChange, ideas, money } from "@/insight";
+import { describeAll, describeChange, hourName, ideas, money } from "@/insight";
 import { askQuestion } from "@/ask/client";
 import { useShop } from "@/state/shop";
 
@@ -16,6 +16,7 @@ export function Ask() {
   const [note, setNote] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [manual, setManual] = useState(false);
+  const asked = useRef(0);
   const suggestions = useMemo(() => (shop ? ideas(shop.business).filter((i) => JSON.stringify(i.changes) !== JSON.stringify(changes)).slice(0, 4) : []), [shop, changes]);
   if (!shop) return null;
   const b = shop.business;
@@ -24,13 +25,16 @@ export function Ask() {
     e.preventDefault();
     if (reading || busy) return;
     setNote(null); setReading(true);
+    const mine = ++asked.current;
     const r = await askQuestion(text, b);
+    // A suggestion or the sliders may have been used while this was being read. The latest choice wins.
+    if (mine !== asked.current) return;
     setReading(false);
     if (!r.ok) { setNote(r.message); return; }
     setText("");
     void test(text, r.changes);
   };
-  const run = (question: string, list: Change[]) => { setNote(null); setManual(false); void test(question, list); };
+  const run = (question: string, list: Change[]) => { asked.current++; setReading(false); setNote(null); setManual(false); void test(question, list); };
 
   if (manual) return <Levers business={b} onRun={(c) => run(describeAll(b, c), c)} onClose={() => setManual(false)} />;
   return (
@@ -68,10 +72,19 @@ function Levers({ business: b, onRun, onClose }: { business: Business; onRun: (c
   const changes: Change[] = [];
   if (percent) changes.push({ type: "price", product, percent });
   if (staff !== b.staff.count) changes.push({ type: "staff", count: staff });
-  if (to !== latest) for (const from of new Set(open.map((h) => h.from))) changes.push({ type: "hours", days: open.filter((h) => h.from === from).map((h) => h.d as 0), from, to: Math.max(from + 1, to) });
+  // Closing earlier leaves days that already end sooner alone, and closing later never shortens one.
+  if (to !== latest) {
+    const groups = new Map<string, Extract<Change, { type: "hours" }>>();
+    for (const h of open) {
+      const end = Math.max(h.from + 1, to < latest ? Math.min(h.to, to) : Math.max(h.to, to));
+      if (end === h.to) continue;
+      const key = `${h.from}-${end}`, g = groups.get(key) ?? { type: "hours" as const, days: [], from: h.from, to: end };
+      g.days.push(h.d as 0); groups.set(key, g);
+    }
+    changes.push(...groups.values());
+  }
   if (stock) changes.push({ type: "stock", product: "all", percent: stock });
   const chosen = b.products.find((p) => p.id === product);
-  const hour = (h: number) => (h === 24 ? "12 am" : `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`);
 
   return (
     <form className="card ask" aria-label="Set a change with sliders" onSubmit={(e) => { e.preventDefault(); if (changes.length) onRun(changes); }}>
@@ -86,7 +99,7 @@ function Levers({ business: b, onRun, onClose }: { business: Business; onRun: (c
           <span className="stepper" role="group" aria-labelledby="lever-staff"><button type="button" aria-label="One fewer" disabled={staff <= 1} onClick={() => setStaff(staff - 1)}>−</button><button type="button" aria-label="One more" disabled={staff >= 6} onClick={() => setStaff(staff + 1)}>+</button></span>
           <output>{staff}</output></div>
         <div className="lever"><label htmlFor="lever-to">Close at</label>
-          <input id="lever-to" type="range" min={Math.max(1, latest - 5)} max={24} value={to} onChange={(e) => setTo(+e.target.value)} /><output>{hour(to)}</output></div>
+          <input id="lever-to" type="range" min={Math.max(1, latest - 5)} max={24} step={latest % 1 ? 0.5 : 1} value={to} onChange={(e) => setTo(+e.target.value)} /><output>{hourName(to)}</output></div>
         {b.products.some((p) => p.dailyStock !== null) && <div className="lever"><label htmlFor="lever-stock">Daily stock</label>
           <input id="lever-stock" type="range" min={-50} max={50} step={5} value={stock} onChange={(e) => setStock(+e.target.value)} /><output>{stock > 0 ? "+" : stock < 0 ? "−" : ""}{Math.abs(stock)}%</output></div>}
       </div>

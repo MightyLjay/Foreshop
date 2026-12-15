@@ -56,7 +56,8 @@ export function Import({ onUse, onClose }: { onUse: (r: Reading) => void; onClos
             {good.days < 28 && " That is under four weeks, so treat predictions as rough."}
             {!good.hasTime && " There are no times, so the busy hours are a guess."}
             {!good.hasPrice && " There are no prices, so you will need to fill them in."}
-            {!good.hasTicket && " There are no receipt numbers, so each row counts as one customer."}</>}
+            {good.totals && " Each row is a whole day of one product, so the number of customers is worked out from how many items people usually buy."}
+            {!good.hasTicket && !good.totals && " There are no receipt numbers, so each row counts as one customer."}</>}
         </p>
       </>}
       <div className="actions">

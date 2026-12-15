@@ -11,9 +11,21 @@
       "declined": 0,
       "wrong": 0,
       "total": 24
+    },
+    "rules, tricky set": {
+      "right": 25,
+      "declined": 0,
+      "wrong": 0,
+      "total": 25
+    },
+    "rules, fresh set": {
+      "right": 26,
+      "declined": 0,
+      "wrong": 0,
+      "total": 26
     }
   },
-  "note": "The rules were improved using both sets, so only the first run was on unseen questions.",
+  "note": "The rules were improved using every set, so only the first run of each was on unseen questions. The tricky set was collected because the rules got all of it wrong.",
   "firstRun": {
     "main": {
       "right": 57,
@@ -22,6 +34,14 @@
     "messy": {
       "right": 9,
       "total": 24
+    },
+    "tricky": {
+      "right": 0,
+      "total": 25
+    },
+    "fresh": {
+      "right": 20,
+      "total": 26
     }
   }
 }

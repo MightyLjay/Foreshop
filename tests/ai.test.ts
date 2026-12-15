@@ -3,11 +3,11 @@ import { plainReply, type Scene } from "@/ask/characters";
 import { parseQuestion } from "@/ask/parse";
 import { checkChanges } from "@/ask/schema";
 import { applyChanges, SAMPLES, simulate, twinOf, typicalDay, type Change } from "@/engine";
-import { brief, explain, inventedNumbers, personaOf, visitStory } from "@/insight";
+import { brief, explain, facts, inventedNumbers, personaOf, visitStory } from "@/insight";
 import { explainResult, readQuestion, talk, type Context } from "@/server/ai";
 import { openDb, type Db } from "@/server/db";
 import { gemini, type Model } from "@/server/gemini";
-import { CASES, HELD_OUT, matches } from "../evals/questions";
+import { CASES, FRESH, HELD_OUT, matches, MISREAD } from "../evals/questions";
 
 const cafe = SAMPLES.cafe!;
 const raise: Change[] = [{ type: "price", product: "all", percent: 10 }];
@@ -25,10 +25,23 @@ function fake(answer: unknown | (() => unknown)) {
 }
 
 describe("reading questions without AI", () => {
-  it("reads every question in both sets", () => {
-    for (const c of [...CASES, ...HELD_OUT]) {
+  it("reads every question in all sets", () => {
+    for (const c of [...CASES, ...HELD_OUT, ...MISREAD, ...FRESH]) {
       const r = parseQuestion(c.ask, SAMPLES[c.shop]!);
       expect(matches(r.ok ? r.changes : null, c.want), c.ask).toBe(true);
+    }
+  });
+  it("leaves days that already end earlier alone", () => {
+    const b = { ...cafe, open: cafe.open.map((h, d) => (d === 6 ? { from: 8, to: 14 } : h)) };
+    const hours = (q: string) => { const r = parseQuestion(q, b); return r.ok ? r.changes : r.message; };
+    expect(hours("close at 4pm")).toEqual([{ type: "hours", days: [1, 2, 3, 4, 5], from: 8, to: 16 }]);
+    expect(hours("close at 4pm on Saturdays")).toEqual([{ type: "hours", days: [6], from: 8, to: 16 }]);
+    expect(hours("stay open until 7pm")).toEqual([{ type: "hours", days: [1, 2, 3, 4, 5, 6], from: 8, to: 19 }]);
+  });
+  it("says what it cannot test instead of testing something else", () => {
+    for (const [q, reason] of [["10% off for students", /same price/], ["hire 2 more baristas on Saturdays", /same number of staff/], ["close for lunch from 12 to 1", /middle of the day/], ["what if my rent goes up 10%", /rent/], ["raise prices by 5-10%", /one amount/], ["raise prices 5% and start a loyalty card", /loyalty card/]] as const) {
+      const r = parseQuestion(q, cafe);
+      expect(r.ok ? JSON.stringify(r.changes) : r.message, q).toMatch(reason);
     }
   });
   it("survives nonsense", () => {
@@ -37,6 +50,7 @@ describe("reading questions without AI", () => {
 });
 
 describe("the gate before the simulator", () => {
+  it("rejects text made to fill up the page", () => expect(checkChanges(cafe, [{ type: "price", product: "x".repeat(5000), percent: 5 }])).toHaveProperty("problem"));
   it("rejects products the shop does not sell", () => expect(checkChanges(cafe, [{ type: "price", product: "pizza", percent: 5 }])).toHaveProperty("problem"));
   it("rejects impossible values", () => {
     for (const c of [{ type: "staff", count: 0 }, { type: "price", product: "all", percent: -100 }, { type: "hours", days: [1], from: 18, to: 9 }, { type: "close", days: [] }, { type: "shell", cmd: "x" }, "hello", null]) {
@@ -93,6 +107,20 @@ describe("explanations", () => {
     const e = explain(outcome, cafe, raise);
     expect(inventedNumbers(e.reasons.join(" "), { given, e: e.headline, likely: outcome.profitChange })).toEqual([]);
     expect(e.reasons.length).toBeGreaterThan(1);
+  });
+  it("the headline is the difference between the two columns of the table", () => {
+    expect(outcome.after.profit - outcome.before.profit).toBeCloseTo(outcome.profitChange.likely, 6);
+    expect(outcome.profitChange.low).toBeLessThanOrEqual(outcome.profitChange.likely);
+    expect(outcome.profitChange.high).toBeGreaterThanOrEqual(outcome.profitChange.likely);
+  });
+  it("say why new customers come", () => {
+    const why = (changes: Change[]) => facts(simulate(cafe, { title: "", changes }, { futures: 20, weeks: 1 }), cafe, changes).find((f) => f.id === "gained")?.text;
+    const brownie: Change = { type: "addProduct", name: "Brownie", price: 3.5, unitCost: 1 }, cut: Change = { type: "price", product: "all", percent: -10 };
+    expect(why([brownie])).toMatch(/come for the brownie$/);
+    expect(why([cut])).toMatch(/come for the lower prices$/);
+    expect(why([brownie, cut])).toMatch(/come for the brownie or the lower prices$/);
+    const gained = typicalDay(cafe, [brownie], 6).moments.find((m) => m.kind === "gained");
+    if (gained) expect(gained.text).toMatch(/for the brownie/);
   });
   it("accept honest AI wording", async () => {
     const { ctx } = fake({ reasons: [`${given.facts[0]}, which brings in more from the same people.`] });

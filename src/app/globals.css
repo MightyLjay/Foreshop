@@ -157,6 +157,8 @@ input[type=range] { width: 100%; accent-color: var(--change); margin: 0; }
 .source { margin-top: 8px; font-size: 13px; color: var(--soft); }
 
 /* Person card */
+.person:focus { outline: none; }
+.person:focus-visible { outline: 3px solid #f0a722; outline-offset: 0; }
 .person { position: absolute; z-index: 6; left: var(--pad); top: 72px; width: 348px; max-height: calc(100% - 330px); min-height: 220px; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .person header { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
 .person h2 { font-size: 19px; font-weight: 700; line-height: 1.2; }
@@ -191,7 +193,8 @@ input[type=range] { width: 100%; accent-color: var(--change); margin: 0; }
   .receipt { mask: none; padding: 8px 16px 24px; }
   .tabs { display: flex; padding: 10px 16px 0; order: -2; }
   .tabs .seg { width: 100%; } .tabs .seg button { flex: 1; }
-  .person { left: 8px; right: 8px; width: auto; top: 60px; max-height: 46vh; }
+  /* Covers the controls, never the street, so you can see who you are talking to. */
+  .person { left: 0; right: 0; width: auto; top: auto; bottom: 0; min-height: 56vh; max-height: 64vh; border-radius: 12px 12px 0 0; box-shadow: 0 -6px 24px rgb(0 0 0 / .22); }
   .tag span { display: none; }
   .intro h1 { font-size: clamp(32px, 9.6vw, 60px); }
   .intro .row { width: 100%; } .intro .btn { flex: 1 1 auto; }

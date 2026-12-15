@@ -1,14 +1,17 @@
 import { z } from "zod";
-import { calibrate, slug, TYPICAL_PRICE_SENSITIVITY, WEEKDAYS, type Business, type OpenHours, type Weekday } from "@/engine";
+import { calibrate, MAX_CROWD, slug, TYPICAL_PRICE_SENSITIVITY, WEEKDAYS, type Business, type OpenHours, type Weekday } from "@/engine";
 import { styleSchema } from "@/ask/business";
 import { kindOf, KINDS, type Kind, type Rhythm } from "./kinds";
+
+/** The busiest shop the simulator is meant for. */
+export const MAX_CUSTOMERS = 1000;
 
 /** A shop the way its owner would describe it. The builder edits this, and the engine's version is made from it. */
 export const draftSchema = z.object({
   name: z.string().trim().min(1, "Give the shop a name").max(40),
   kind: z.string().trim().min(1).max(40),
   currency: z.string().min(1).max(4),
-  customersPerDay: z.number().min(1, "How many customers come on a normal day?").max(3000),
+  customersPerDay: z.number().min(1, "How many customers come on a normal day?").max(MAX_CUSTOMERS, `Foreshop is made for small shops, with up to ${MAX_CUSTOMERS.toLocaleString("en-US")} customers a day`),
   busiestDay: z.number().int().min(0).max(6).transform((d) => d as Weekday),
   rhythm: z.enum(["morning", "midday", "evening", "even"]),
   products: z.array(z.object({
@@ -24,6 +27,8 @@ export const draftSchema = z.object({
   measured: z.object({
     days: z.number().int(), sales: z.number().int(), from: z.string().max(10), to: z.string().max(10),
     perDay: z.array(z.number().min(0).max(5000)).length(7), drift: z.number().min(0).max(1), hourShape: z.array(z.number().min(0).max(1)).length(24).optional(),
+    /** True when the sales had no prices, so the prices are still our guess. */
+    guessedPrices: z.boolean().optional(),
   }).optional(),
 });
 export type Draft = z.infer<typeof draftSchema>;
@@ -84,16 +89,25 @@ export function changeKind(d: Draft, id: string): Draft {
   const next = draftFrom(kindOf(id), d.currency);
   const named = KINDS.some((k) => signName(k) === d.name) ? next.name : d.name;
   if (!d.measured) return { ...next, name: named };
-  return { ...next, name: named, products: d.products, open: d.open, customersPerDay: d.customersPerDay, busiestDay: d.busiestDay, itemsPerVisit: d.itemsPerVisit, measured: d.measured };
+  return sizeToSales({ ...next, name: named, products: d.products, open: d.open, customersPerDay: d.customersPerDay, busiestDay: d.busiestDay, itemsPerVisit: d.itemsPerVisit, measured: d.measured });
+}
+
+/** Enough people for the busiest hour, so a quiet kiosk does not start with a big shop's payroll, and bills to match. */
+export function sizeToSales(d: Draft): Draft {
+  const weight = d.products.reduce((s, p) => s + p.popularity, 0);
+  const serve = d.products.reduce((s, p) => s + p.serveSeconds * p.popularity, 0) / weight;
+  const busiest = d.customersPerDay * 1.3 * Math.max(...hourShapeOf(d));
+  const next = { ...d, staff: { ...d.staff, count: Math.min(8, Math.max(1, Math.ceil((busiest * (d.orderSeconds + d.itemsPerVisit * serve)) / 3600 / 0.75))) } };
+  return { ...next, rentPerWeek: guessRent(next) };
 }
 
 /** Prices that still look like our guesses follow the currency. Real ones from sales do not. */
 export function changeCurrency(d: Draft, currency: string): Draft {
-  if (d.measured) return { ...d, currency };
   const a = CURRENCIES[d.currency] ?? CURRENCIES.$!, b = CURRENCIES[currency] ?? CURRENCIES.$!;
   const price = (n: number) => cents(nice((n * b.scale) / a.scale));
+  const real = d.measured && !d.measured.guessedPrices;
   const next = {
-    ...d, currency, products: d.products.map((p) => { const to = price(p.price); return { ...p, price: to, unitCost: cents((p.unitCost / p.price) * to) }; }),
+    ...d, currency, products: real ? d.products : d.products.map((p) => { const to = price(p.price); return { ...p, price: to, unitCost: cents((p.unitCost / p.price) * to) }; }),
     staff: { ...d.staff, wagePerHour: cents(nice((d.staff.wagePerHour * b.wage) / a.wage)) },
   };
   return { ...next, rentPerWeek: guessRent(next) };
@@ -115,7 +129,7 @@ export function draftFromText(text: string, currency = "$"): Draft {
   if (staff?.[1]) d.staff.count = Math.min(12, Math.max(1, WORDS[staff[1].toLowerCase()] ?? Number(staff[1])));
   else if (/\b(by myself|on my own|just me|alone)\b/i.test(t)) d.staff.count = 1;
   const people = t.match(/\b(?:about |around |roughly )?(\d{1,4})\s+(?:customers?|people|visitors?|clients?|guests?|orders?)\s*(?:a|per|each|every)\s*day/i);
-  if (people?.[1]) d.customersPerDay = Math.min(3000, Math.max(1, Number(people[1])));
+  if (people?.[1]) d.customersPerDay = Math.min(MAX_CUSTOMERS, Math.max(1, Number(people[1])));
   const hours = t.match(/\b(\d{1,2})(?::\d{2})?\s*(am|pm)?\s*(?:to|until|till|-|–)\s*(\d{1,2})(?::\d{2})?\s*(am|pm)?\b/i);
   if (hours) {
     let from = Number(hours[1]), to = Number(hours[3]);
@@ -133,8 +147,8 @@ const CURVES: Record<Rhythm, (x: number) => number> = {
 
 const averageOf = (xs: number[]) => { const on = xs.filter((x) => x > 0); return on.reduce((a, b) => a + b, 0) / Math.max(1, on.length) || 1; };
 
-/** Turns the owner's description into the numbers the engine needs. */
-export function toBusiness(d: Draft, exact = true): Business {
+/** The share of a day's customers who come in each hour, from real sales when there are any. */
+function hourShapeOf(d: Draft): number[] {
   const typical = d.open.filter((h): h is OpenHours => h !== null);
   const from = Math.min(...typical.map((h) => h.from)), to = Math.max(...typical.map((h) => h.to));
   const raw = Array.from({ length: 24 }, (_, h) => {
@@ -143,8 +157,14 @@ export function toBusiness(d: Draft, exact = true): Business {
     // Nobody knows the demand outside opening hours, so it fades by half each hour.
     return inside * (x < 0 ? 0.5 ** (from - h - 0.5 + 1) : x > 1 ? 0.5 ** (h + 0.5 - to + 1) : 1);
   });
-  const sum = raw.reduce((a, b) => a + b, 0);
-  const hourShape = d.measured?.hourShape ?? raw.map((v) => v / sum);
+  const shape = d.measured?.hourShape?.some((v) => v > 0) ? d.measured.hourShape : raw;
+  const sum = shape.reduce((a, b) => a + b, 0);
+  return shape.map((v) => v / sum);
+}
+
+/** Turns the owner's description into the numbers the engine needs. */
+export function toBusiness(d: Draft, exact = true): Business {
+  const hourShape = hourShapeOf(d);
   const served = WEEKDAYS.map((day) => {
     if (!d.open[day]) return 0;
     // A day with sales keeps its own number, scaled if the owner changed the average.
@@ -165,7 +185,9 @@ export function toBusiness(d: Draft, exact = true): Business {
     demand: served.map((n, day) => {
       const h = d.open[day];
       if (!h) return d.customersPerDay * 0.8;
-      return n / Math.max(0.05, hourShape.reduce((s, v, i) => s + (i + 0.5 > h.from && i + 0.5 < h.to ? v : 0), 0));
+      // Half an hour of opening catches half of that hour's customers.
+      const caught = hourShape.reduce((s, v, i) => s + v * Math.max(0, Math.min(i + 1, h.to) - Math.max(i, h.from)), 0);
+      return Math.min(MAX_CROWD, n / Math.max(0.05, caught));
     }),
     orderSeconds: d.orderSeconds, itemsPerVisit: d.itemsPerVisit, patienceMinutes: d.patienceMinutes, priceSensitivity: TYPICAL_PRICE_SENSITIVITY,
     switchChance: 0.45, fixedCostPerDay: d.rentPerWeek / 7, stayMinutes: d.stayMinutes, seats: d.seats,

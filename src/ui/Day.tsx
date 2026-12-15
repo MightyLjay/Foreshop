@@ -1,7 +1,6 @@
 "use client";
-import { useEffect } from "react";
 import { WEEKDAY_NAMES, type Weekday } from "@/engine";
-import { clock, clockLabel } from "@/state/clock";
+import { clock, clockLabel, play } from "@/state/clock";
 import { dayBounds, useShop } from "@/state/shop";
 import { useClock } from "./hooks";
 import { Icon } from "./Icon";
@@ -16,10 +15,9 @@ export function Day() {
   const changed = useShop((s) => s.changed);
   const moment = useShop((s) => s.moment);
   const focus = useShop((s) => s.focus);
-  const { show, look, setWeekday, tour } = useShop.getState();
-  const { time, playing } = useClock(8);
+  const { show, look, setWeekday, tour, meet } = useShop.getState();
+  const { time, playing, held: waiting } = useClock(8);
   const { from, to } = dayBounds({ shop, changed, story });
-  useEffect(() => { clock.end = to; }, [to]);
   if (!story || !shop) return null;
 
   const at = (t: number) => `${(Math.min(1, Math.max(0, (t - from) / (to - from))) * 100).toFixed(2)}%`;
@@ -35,18 +33,19 @@ export function Day() {
   const toggle = () => {
     stop();
     if (ended) clock.time = from;
-    clock.playing = ended ? true : !clock.playing;
+    play(ended || !clock.playing);
   };
   const speed = SPEEDS.reduce((a, s) => (Math.abs(s[1] - clock.rate) < Math.abs(a[1] - clock.rate) ? s : a))[0];
   const open = [...new Set([...shop.business.open.keys(), ...(changed?.open.keys() ?? [])])].filter((d) => shop.business.open[d] || changed?.open[d]);
 
   const caption = current ? current.text
+    : waiting ? "The day waits while you talk"
     : ended ? `${WEEKDAY_NAMES[story.weekday]} is over`
     : changed ? (moments.length ? "The same customers visit both shops" : "Both shops have the same day. Nothing in this change reaches a customer")
     : "Your shop on an ordinary day";
   return (
     <section className="card day" aria-label="The simulated day">
-      <p className={`caption ${current ? `${current.side}-side` : ""}`} aria-live="polite"><time className="num">{clockLabel(current ? current.time : time)}</time><span>{caption}</span></p>
+      <p className={`caption ${current ? `${current.side}-side` : ""}`}><time className="num">{clockLabel(current ? current.time : time)}</time><span aria-live="polite">{caption}</span></p>
       <div className="track">
         <div className="bar"><i style={{ width: at(time) }} /></div>
         <input type="range" min={from} max={to} step={60} value={Math.min(to, Math.max(from, time))} aria-label="Time of day" aria-valuetext={clockLabel(time)}
@@ -64,6 +63,7 @@ export function Day() {
         </>}
         <span className="now">{clockLabel(time)}</span>
         {moments.length > 0 && <button className="btn plain small" onClick={() => (touring ? stop() : (tour(true), show(0)))}>{touring ? "Stop the tour" : "Show key moments"}</button>}
+        {story.before.visits.length + story.after.visits.length > 0 && <button id="meet" className="btn plain small" onClick={meet}>Meet a customer</button>}
         <span className="gap" />
         {changed && <span className="seg" role="group" aria-label="Look at">
           <button className="green" aria-pressed={focus === "today"} onClick={() => { stop(); look("today"); }}>Today</button>

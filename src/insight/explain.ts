@@ -1,5 +1,5 @@
 import type { Business, Change, LeaveReason, Outcome } from "@/engine";
-import { cautions } from "@/engine";
+import { applyChanges, cautions } from "@/engine";
 import { describeAll } from "./describe";
 import { about, money } from "./money";
 
@@ -36,8 +36,17 @@ const LOST: Record<LeaveReason, [more: string, fewer: string]> = {
   missing: ["customers a week leave because their favourite is gone", "fewer customers a week leave because a favourite is gone"],
 };
 
+/** Why somebody who does not come today would come with this change. */
+function newReason(b: Business, changes: Change[]): string {
+  const after = applyChanges(b, changes).products;
+  const added = after.filter((p) => p.isNew);
+  const cheaper = b.products.some((p) => after.some((q) => q.id === p.id && q.price < p.price));
+  const what = added.length === 1 ? `the ${added[0]!.name.toLowerCase()}` : "the new products";
+  return !added.length ? "the lower prices" : cheaper ? `${what} or the lower prices` : what;
+}
+
 /** Measured differences between the two shops, biggest effect on money first. */
-export function facts(o: Outcome, b: Business): Fact[] {
+export function facts(o: Outcome, b: Business, changes: Change[] = []): Fact[] {
   const { before: x, after: y } = o;
   const c = b.currency;
   const perCustomer = x.served > 0 ? (x.revenue - x.goodsCost) / x.served : 0;
@@ -52,7 +61,7 @@ export function facts(o: Outcome, b: Business): Fact[] {
     const d = Math.round(y.lost[r] - x.lost[r]);
     if (d !== 0) add(`lost-${r}`, d * perCustomer * 0.9, `${Math.abs(d)} ${LOST[r][d > 0 ? 0 : 1]}`);
   }
-  if (Math.round(y.gained) > 0) add("gained", y.gained * perCustomer, `${Math.round(y.gained)} new customers a week come for the lower prices`);
+  if (Math.round(y.gained) > 0) add("gained", y.gained * perCustomer, `${Math.round(y.gained)} new customers a week come for ${newReason(b, changes)}`);
   const wages = y.wages - x.wages;
   if (Math.abs(wages) >= 1) add("wages", wages, `Wages go ${wages > 0 ? "up" : "down"} by ${money(Math.abs(wages), c)} a week`);
   const waste = y.wasteCost - x.wasteCost;
@@ -64,7 +73,7 @@ export function facts(o: Outcome, b: Business): Fact[] {
 
 export function explain(o: Outcome, b: Business, changes: Change[]): Explanation {
   const verdict = verdictOf(o);
-  const reasons = facts(o, b).slice(0, 4).map((f) => `${f.text}.`);
+  const reasons = facts(o, b, changes).slice(0, 4).map((f) => `${f.text}.`);
   if (!certain(o) && reasons.length) {
     reasons.unshift(`It could cost ${money(about(Math.abs(Math.min(0, o.profitChange.low))), b.currency)} or earn ${money(about(Math.max(0, o.profitChange.high)), b.currency)} a week, so test it in a small way first.`);
   }
@@ -77,7 +86,7 @@ export function brief(o: Outcome, b: Business, changes: Change[]) {
     business: b.kind, decision: describeAll(b, changes), headline: headline(o, b.currency),
     profitRange: [o.profitChange.low, o.profitChange.likely, o.profitChange.high].map((n) => money(about(n), b.currency, true)),
     betterIn: `${Math.round(o.chanceBetter * o.futures)} of ${o.futures} simulated futures`,
-    facts: facts(o, b).map((f) => f.text), cautions: cautions(b, changes),
+    facts: facts(o, b, changes).map((f) => f.text), cautions: cautions(b, changes),
   };
 }
 

@@ -5,17 +5,18 @@ const day = z.number().int().min(0).max(6).transform((d) => d as Weekday);
 const days = z.array(day).min(1).max(7);
 const percent = z.number().min(-90).max(300);
 const price = z.number().positive().max(100_000);
+const product = z.string().min(1).max(60);
 const hour = z.number().min(0).max(24);
 
 export const changeSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("price"), product: z.string().min(1), percent }),
-  z.object({ type: z.literal("priceTo"), product: z.string().min(1), price }),
+  z.object({ type: z.literal("price"), product, percent }),
+  z.object({ type: z.literal("priceTo"), product, price }),
   z.object({ type: z.literal("hours"), days, from: hour, to: hour }).refine((c) => c.to > c.from, "Closing time must be after opening time"),
   z.object({ type: z.literal("close"), days }),
   z.object({ type: z.literal("staff"), count: z.number().int().min(1).max(12) }),
-  z.object({ type: z.literal("stock"), product: z.string().min(1), percent }),
+  z.object({ type: z.literal("stock"), product, percent }),
   z.object({ type: z.literal("addProduct"), name: z.string().trim().min(1).max(40), price, unitCost: z.number().min(0).max(100_000) }),
-  z.object({ type: z.literal("removeProduct"), product: z.string().min(1) }),
+  z.object({ type: z.literal("removeProduct"), product }),
 ]);
 export const changesSchema = z.array(changeSchema).min(1).max(12);
 

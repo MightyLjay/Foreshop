@@ -142,7 +142,8 @@ export function findMoments(business: Business, changed: Business, weekday: Week
   }
 
   const gained = after.visits.filter((v) => v.bought && v.isNew);
-  if (gained[0]) out.push({ time: gained[0].arrive, side: "change", kind: "gained", text: `The first new customer arrives for the lower price. ${gained.length === 1 ? "They are the only one" : `${gained.length} come that day`}`, customer: gained[0].customer.id });
+  const draw = changed.products.find((p) => p.id === gained[0]?.wanted);
+  if (gained[0]) out.push({ time: gained[0].arrive, side: "change", kind: "gained", text: `The first new customer arrives for ${draw?.isNew ? `the ${draw.name.toLowerCase()}` : "the lower price"}. ${gained.length === 1 ? "They are the only one" : `${gained.length} come that day`}`, customer: gained[0].customer.id });
 
   const old = business.open[weekday], now = changed.open[weekday];
   if (now && (!old || now.to > old.to || now.from < old.from)) {

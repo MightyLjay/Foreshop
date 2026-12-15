@@ -69,6 +69,8 @@ They are built as one scene, so they share a tag.
 |---|---|---|
 | 61 ordinary questions | 57 | 61 |
 | 24 messy questions, written before the rules were tuned | **9** | 24 |
+| 25 tricky questions, collected in phase 8 because they were misread | 0 | 25 |
+| 26 new questions, written before the phase 8 changes | **20** | 26 |
 
 The first-run column is the honest one. The rules were then improved using these same questions, so the second column does not say how they do on new ones.
 
@@ -119,3 +121,51 @@ They share a tag because saving a built shop needs accounts.
 **Still weak**
 - Below 60 frames a second on integrated graphics.
 - The far side of the street is empty. The camera limits keep it out of view.
+
+## Phase 8: review and repair
+
+Two independent reviews read the whole code base, one for security and one for correctness. They reported 25 problems. All but one are fixed. The last one, sign-up revealing which emails have accounts, needs an email service.
+
+**Questions that were misread.** The worst kind of problem, because the result looked right but answered something else.
+- "10% off for students" cut every price, "hire 2 more baristas on Saturdays" hired them all week, and "raise everything except tea" raised only tea. Foreshop now either does exactly what was asked or says what it cannot test.
+- "Cut coffee by 10% and tea by 5%" raised tea. The second part now follows the first.
+- "Add iced coffee for $4" changed the price of filter coffee instead of adding a product.
+- "₱2,500" was read as ₱2.
+
+**Results**
+- The headline used the middle result and the table used averages, so they could disagree by a fifth. Both now use averages.
+- A reality check that matched the prediction exactly still changed what the shop had learned. It no longer does.
+- A shop with too few staff for its customers was given an endless hidden crowd, which made hiring look far too profitable. The crowd is now limited, and the builder says when the staff entered could not serve the customers entered.
+- New products were said to attract people "for the lower prices".
+
+**Sales files**
+- One stray sale on a Sunday opened the shop every Sunday.
+- Files with one row per product per day were read as a few customers with huge baskets. They are now recognised, and customers are estimated from the usual basket.
+- Files without times hired staff for a rush at noon that did not exist.
+- "1,200" typed into a number box became 1.2.
+
+**Security**
+- A removed owner could return with an unused invitation. Removing someone now cancels open invitations.
+- A huge shop could keep the server busy for a minute. Customers are limited to 1,000 a day, long tests take turns with other visitors, and each account has a daily limit.
+- Requests are cut off as soon as they are too large, instead of after they have been read.
+- Visitor limits could be dodged by sending a made-up address.
+
+**Use**
+- "Meet a customer" introduces someone with the keyboard alone, and the camera goes to them.
+- Customers used to walk out while someone was still talking to them. The day now waits until the conversation is closed.
+- The decisions page could say that results support the first assumption right above a check saying the opposite.
+- Choosing another weekday while a test was running made the result disappear.
+- "Close at 4" kept a shop open longer on days that ended at 2.
+- On phones, a customer's card covered the customer.
+- Editing a shop for a long time slowly filled the graphics memory.
+
+**Checked**
+- 170 tests, all passing.
+- An automatic accessibility check on every page at 1440 and 390 pixels wide, and on the result and slider panels: no problems found.
+- Full window (1896 by 988) on an AMD Radeon integrated chip, production build: 42 frames a second.
+- 30 edits in a row in the builder leave the number of textures in graphics memory unchanged.
+
+**Still weak**
+- A real AI model has still not been tried, because that needs a key.
+- Price predictions rest on two real price changes, and one of them went the other way.
+- Built-in rules will still misread some wordings nobody has thought of. The change being tested is always shown in plain words above the result.

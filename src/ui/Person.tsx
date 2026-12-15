@@ -10,15 +10,18 @@ import { Icon } from "./Icon";
 export function Person() {
   const picked = useShop((s) => s.picked);
   if (!picked) return null;
-  return picked.kind === "staff" ? <Worker side={picked.side} index={picked.index} /> : <Customer key={`${picked.side}${picked.visit.customer.id}`} picked={picked} />;
+  return picked.kind === "staff" ? <Worker key={`${picked.side}${picked.index}`} side={picked.side} index={picked.index} /> : <Customer key={`${picked.side}${picked.visit.customer.id}`} picked={picked} />;
 }
 
 function Card({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   const changed = useShop((s) => s.changed);
   const { pick, look } = useShop.getState();
-  const close = () => { pick(null); look(changed ? "wide" : "today"); };
+  const close = () => { pick(null); look(changed ? "wide" : "today"); document.getElementById("meet")?.focus({ preventScroll: true }); };
+  const card = useRef<HTMLElement>(null);
+  // The card opens away from the button that was pressed, so the keyboard is moved to it.
+  useEffect(() => { card.current?.focus({ preventScroll: true }); }, []);
   return (
-    <aside className="card person" aria-label={title} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
+    <aside ref={card} tabIndex={-1} className="card person" aria-label={title} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
       <header><div><h2>{title}</h2><p className="note">{note}</p></div><button className="icon" aria-label="Close" onClick={close}><Icon name="close" /></button></header>
       {children}
     </aside>
@@ -38,7 +41,7 @@ function Customer({ picked }: { picked: Extract<Picked, { kind: "customer" }> })
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [lines, waiting]);
   if (!shop) return null;
 
-  const who = personaOf(picked.visit);
+  const who = personaOf(picked.visit, picked.side === "change" && changed ? changed : shop.business);
   const today = (picked.side === "today" ? picked.visit : picked.twin) ?? null;
   const change = changed ? ((picked.side === "change" ? picked.visit : picked.twin) ?? null) : null;
   const say = async (message: string) => {
@@ -52,7 +55,7 @@ function Customer({ picked }: { picked: Extract<Picked, { kind: "customer" }> })
   return (
     <Card title={who.name} note={`Simulated customer, ${who.traits.join(", ")}`}>
       <div className="story">
-        <p><b>Today&apos;s shop.</b> {today ? visitStory(today, shop.business) : "Would not have come at today's prices."}</p>
+        <p><b>Today&apos;s shop.</b> {today ? visitStory(today, shop.business) : "Would not have come to the shop as it is today."}</p>
         {changed && <p className="change"><b>With your change.</b> {change ? visitStory(change, changed) : "Never comes in."}</p>}
       </div>
       {lines.length > 0 && <div className="chat" role="log" aria-label={`Conversation with ${who.name}`}>
