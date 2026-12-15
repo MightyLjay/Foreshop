@@ -1,0 +1,5 @@
+# A flat layout keeps paths short, which some Windows tools need.
+nodeLinker: hoisted
+allowBuilds:
+  esbuild: true
+  sharp: true
