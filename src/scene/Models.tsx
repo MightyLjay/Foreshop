@@ -8,6 +8,9 @@ import type { Prop } from "./plan";
 
 export const modelUrl = (id: string) => `/assets/models/${id}.glb`;
 
+/** How solid the glass of a model looks. Clear glass unless listed. */
+const GLASS: Record<string, number> = { modern_ceiling_lamp_01: 0.9 };
+
 type Places = Omit<Prop, "model">[];
 
 /** Draws many copies of one model in a single call per material. Names starting with @ are built from simple shapes. */
@@ -40,11 +43,19 @@ function Scanned({ model, at, capacity, indoor = true }: { model: string; at: Pl
       if (o instanceof THREE.Mesh) {
         const material = (Array.isArray(o.material) ? o.material[0] : o.material) as THREE.MeshStandardMaterial;
         if (material.map) material.map.anisotropy = 4;
+        // Refracting glass makes the whole scene draw twice, for a few small lampshades and clock faces.
+        if (material instanceof THREE.MeshPhysicalMaterial && material.transmission > 0) {
+          material.transmission = 0;
+          material.transparent = true;
+          material.opacity = GLASS[model] ?? 0.25;
+          material.depthWrite = material.opacity > 0.5;
+          material.needsUpdate = true;
+        }
         out.push({ geometry: o.geometry as THREE.BufferGeometry, material: indoor ? indoorCopy(material) : material, local: o.matrixWorld.clone() });
       }
     });
     return out;
-  }, [scene, indoor]);
+  }, [scene, indoor, model]);
   return <>{parts.map((p, i) => <Copies key={i} {...p} at={at} capacity={Math.max(capacity ?? 0, at.length, 1)} />)}</>;
 }
 

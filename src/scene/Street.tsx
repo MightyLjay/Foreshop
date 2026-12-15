@@ -1,11 +1,18 @@
 "use client";
+import { useFrame } from "@react-three/fiber";
 import { useMemo } from "react";
 import * as THREE from "three";
-import { box, fuse, glassMaterial, outdoorPaint, paint, useSurface } from "./materials";
+import { rng } from "@/engine/random";
+import { clock } from "@/state/clock";
+import { Bicycle, glow, Tree } from "./Dressing";
+import { asOutdoor, dusk } from "./lighting";
+import { box, drawTexture, fuse, outdoorPaint, useSurface, type Piece } from "./materials";
 import { Props } from "./Models";
 import type { Prop } from "./plan";
 
 const LENGTH = 64;
+const LAMPS = [0, -15.5, 15.5];
+const STACKS = [-27, 14.2, 27];
 
 /** The street both shops stand on: pavement, road and the brick terrace around them. */
 export function Street({ height, span, shops }: { height: number; span: number; shops: number[] }) {
@@ -15,31 +22,42 @@ export function Street({ height, span, shops }: { height: number; span: number; 
   const stone = outdoorPaint("#cdc6ba", 0.85);
   const wing = (LENGTH - span) / 2;
   const upper = 5.2;
+  const base = height + 0.2;
+  const top = base + upper;
   const g = useMemo(() => ({
     pavement: box(LENGTH, 0.16, 3.6), kerb: box(LENGTH, 0.17, 0.16, 0.02), road: box(LENGTH, 0.1, 9), far: box(LENGTH, 0.16, 90),
     upper: box(span, upper, 0.35), wing: box(wing, height + 0.2 + upper, 0.35), course: box(LENGTH, 0.14, 0.2, 0.02),
-    cornice: box(LENGTH, 0.32, 0.5, 0.03), lines: fuse(Array.from({ length: 16 }, (_, i) => [box(1.6, 0.004, 0.12), -30 + i * 4, -0.147, 8.1])),
-  }), [span, wing, height]);
-  const base = height + 0.2;
+    // Cornice with a row of small blocks under it.
+    cornice: fuse([[box(LENGTH, 0.14, 0.56, 0.02), 0, top + 0.13, 0.08], [box(LENGTH, 0.16, 0.34, 0.02), 0, top - 0.02, 0.0], ...Array.from({ length: Math.floor(LENGTH / 0.42) }, (_, i): Piece => [box(0.13, 0.13, 0.16), -LENGTH / 2 + 0.2 + i * 0.42, top - 0.01, 0.2])]),
+    // The wall runs up past the gutter and hides the roof, so the sky above stays clear for the headline.
+    parapet: box(LENGTH, 0.42, 0.3), coping: box(LENGTH, 0.07, 0.42, 0.02),
+    stacks: fuse(STACKS.map((x): Piece => [box(1.5, 2, 0.8), x, 0, 0])),
+    caps: fuse(STACKS.map((x): Piece => [box(1.66, 0.14, 0.96, 0.02), x, 0, 0])),
+    pots: fuse(STACKS.flatMap((x) => [-0.45, 0, 0.45].map((d): Piece => [new THREE.CylinderGeometry(0.11, 0.14, 0.5, 12), x + d, 0, 0]))),
+  }), [span, wing, height, top]);
 
   const windows = useMemo(() => {
     const xs: number[] = [];
     for (let x = -LENGTH / 2 + 2; x < LENGTH / 2 - 1; x += 2.55) xs.push(x);
     return xs;
   }, []);
+  // Every third opening beside the shops is somebody's front door.
+  const ground = useMemo(() => windows.filter((x) => Math.abs(x) > span / 2 + 1), [windows, span]);
+  const doors = useMemo(() => {
+    const right = ground.filter((x) => x > 0), left = ground.filter((x) => x < 0).reverse();
+    return [...right.filter((_, i) => i % 3 === 1), ...left.filter((_, i) => i % 3 === 1)];
+  }, [ground]);
   const openings = useMemo(() => [
     ...windows.map((x): [number, number] => [x, base + 1.05]),
-    ...windows.filter((x) => Math.abs(x) > span / 2 + 1).map((x): [number, number] => [x, 0.95]),
-  ], [windows, base, span]);
+    ...ground.filter((x) => !doors.includes(x)).map((x): [number, number] => [x, 0.95]),
+  ], [windows, ground, doors, base]);
+  const pipes = useMemo(() => [-1, 1].flatMap((s) => [span / 2 + 0.32, span / 2 + 12.6].map((x) => s * x)), [span]);
   const gaps = useMemo<[number, number][]>(() => shops.length < 2 ? [] : [[0, Math.abs((shops[1] ?? 0) - (shops[0] ?? 0)) - 8.55]], [shops]);
   const furniture = useMemo<Prop[]>(() => [
-    { model: "street_lamp_01", at: [0, 0, 3.05], turn: Math.PI / 2 },
-    { model: "street_lamp_01", at: [-15.5, 0, 3.05], turn: Math.PI / 2 }, { model: "street_lamp_01", at: [15.5, 0, 3.05], turn: Math.PI / 2 },
-    ...shops.flatMap((x): Prop[] => [
-      { model: "planter_box_01", at: [x + 3.6, 0, 0.52] }, { model: "potted_plant_02", at: [x + 3.6, 0.12, 0.52], scale: 0.62 },
-      { model: "potted_plant_01", at: [x - 4.0, 0, 0.5], scale: 0.72 },
-    ]),
-  ], [shops]);
+    ...LAMPS.map((x): Prop => ({ model: "street_lamp_01", at: [x, 0, 3.05], turn: Math.PI / 2 })),
+    ...shops.flatMap((x): Prop[] => [{ model: "planter_box_01", at: [x + 3.6, 0, 0.52] }, { model: "potted_plant_02", at: [x + 3.6, 0.12, 0.52], scale: 0.62 }]),
+    ...doors.map((x): Prop => ({ model: "potted_plant_01", at: [x + 0.95, 0, 0.42], scale: 0.62 })),
+  ], [shops, doors]);
 
   return (
     <group>
@@ -47,43 +65,146 @@ export function Street({ height, span, shops }: { height: number; span: number; 
       <mesh geometry={g.kerb} material={stone} position={[0, -0.085, 3.66]} receiveShadow castShadow />
       <mesh geometry={g.road} material={road} position={[0, -0.2, 8.2]} receiveShadow />
       <mesh geometry={g.far} material={paving} position={[0, -0.08, 57.7]} receiveShadow />
-      <mesh geometry={g.lines} material={paint("#d9d8d2", 0.9)} receiveShadow />
 
       <mesh geometry={g.upper} material={brick} position={[0, base + upper / 2, -0.16]} castShadow receiveShadow />
-      {[-1, 1].map((s) => <mesh key={s} geometry={g.wing} material={brick} position={[s * (span / 2 + wing / 2), (base + upper) / 2, -0.16]} castShadow receiveShadow />)}
+      {[-1, 1].map((s) => <mesh key={s} geometry={g.wing} material={brick} position={[s * (span / 2 + wing / 2), top / 2, -0.16]} castShadow receiveShadow />)}
       <mesh geometry={g.course} material={stone} position={[0, base + 0.12, 0.03]} castShadow />
-      <mesh geometry={g.cornice} material={stone} position={[0, base + upper, 0.06]} castShadow receiveShadow />
+      <mesh geometry={g.cornice} material={stone} castShadow receiveShadow />
+      <mesh geometry={g.parapet} material={brick} position={[0, top + 0.41, -0.18]} castShadow receiveShadow />
+      <mesh geometry={g.coping} material={stone} position={[0, top + 0.65, -0.18]} castShadow receiveShadow />
+      <mesh geometry={g.stacks} material={brick} position={[0, top + 0.6, -2.6]} castShadow receiveShadow />
+      <mesh geometry={g.caps} material={stone} position={[0, top + 1.64, -2.6]} castShadow />
+      <mesh geometry={g.pots} material={outdoorPaint("#a5603f", 0.85)} position={[0, top + 1.94, -2.6]} castShadow />
       <Windows at={openings} />
+      <FrontDoors at={doors} />
+      <Pipes at={pipes} top={top} />
       <Props props={furniture} indoor={false} />
+      <Lanterns />
+      <Tree at={[-11.6, 0, 2.5]} seed={3} /><Tree at={[11.6, 0, 2.5]} seed={8} size={1.06} />
+      <Tree at={[-21, 0, 2.5]} seed={5} size={1.1} /><Tree at={[21, 0, 2.5]} seed={2} />
+      <Bicycle at={[-span / 2 - 3.1, 0.02, 0.28]} turn={0.04} />
       {/* Brick piers close the gaps beside and between the shops. */}
       {gaps.map(([x, w]) => <mesh key={x} geometry={box(w, base, 0.34)} material={brick} position={[x, base / 2, -0.1]} castShadow receiveShadow />)}
     </group>
   );
 }
 
+const ROOMS = 8, CELL = { w: 160, h: 256 };
+const LIT = [1, 4, 6];
+/** Eight rooms seen through a window, on one sheet. The second sheet holds only what glows in the evening. */
+function drawRooms(c: CanvasRenderingContext2D, glowing: boolean) {
+  const next = rng(71);
+  for (let i = 0; i < ROOMS; i++) {
+    const { w, h } = CELL, x0 = i * w, lit = LIT.includes(i);
+    c.save(); c.translate(x0, 0); c.beginPath(); c.rect(0, 0, w, h); c.clip();
+    if (glowing) {
+      c.fillStyle = "#000"; c.fillRect(0, 0, w, h);
+      if (lit) { const g = c.createRadialGradient(w * 0.5, h * 0.42, 6, w * 0.5, h * 0.45, h * 0.62); g.addColorStop(0, "#ffd9a0"); g.addColorStop(0.5, "#b67a3d"); g.addColorStop(1, "#4b2c14"); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+    } else {
+      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#1a2125"); g.addColorStop(1, "#2b3134"); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      // A suggestion of the far wall: a picture and a doorway.
+      c.fillStyle = "#353c3e"; c.fillRect(w * 0.3, h * 0.3, w * 0.2, h * 0.22); c.fillStyle = "#11171a"; c.fillRect(w * 0.6, h * 0.25, w * 0.2, h * 0.75);
+    }
+    const cloth = ["#d8d0bf", "#b9c0b4", "#cfc4ae", "#a9b2b8", "#d9c9b4", "#c2b7a6", "#dcd6c8", "#b7a892"][i]!;
+    const tone = (a: number) => (glowing ? (lit ? `rgba(${170 + a * 60},${105 + a * 50},${55 + a * 30},.92)` : "#000") : shade(cloth, 0.62 + a * 0.38));
+    const drape = (from: number, to: number) => { for (let x = from; x < to; x += 2) { c.fillStyle = tone(0.5 + 0.5 * Math.sin(x * 0.55 + i)); c.fillRect(x, 0, 2, h); } };
+    if (i % 4 === 0) { drape(0, w * 0.26); drape(w * 0.74, w); }
+    if (i % 4 === 1) { drape(0, w * 0.2); drape(w * 0.8, w); }
+    if (i % 4 === 2) { const end = h * (0.34 + next() * 0.3); c.fillStyle = tone(0.75); c.fillRect(0, 0, w, end); c.fillStyle = tone(0.2); c.fillRect(0, end - 7, w, 5); }
+    if (i % 4 === 3) for (let y = 0; y < h * 0.62; y += 9) { c.fillStyle = tone(0.9); c.fillRect(0, y, w, 6); c.fillStyle = tone(0.1); c.fillRect(0, y + 6, w, 3); }
+    if (i === 5) {
+      c.fillStyle = glowing ? "#000" : "#8a4f34"; c.fillRect(w * 0.4, h * 0.88, w * 0.2, h * 0.12);
+      c.strokeStyle = glowing ? "#000" : "#3f6149"; c.lineWidth = 7; for (let k = -3; k <= 3; k++) { c.beginPath(); c.moveTo(w * 0.5, h * 0.89); c.quadraticCurveTo(w * 0.5 + k * 9, h * 0.75, w * 0.5 + k * 17, h * (0.7 + Math.abs(k) * 0.035)); c.stroke(); }
+    }
+    c.restore();
+  }
+}
+function shade(hex: string, k: number) { const c = new THREE.Color(hex).convertLinearToSRGB(); return `rgb(${Math.round(c.r * k * 255)},${Math.round(c.g * k * 255)},${Math.round(c.b * k * 255)})`; }
+
 /** Every sash window on the terrace, fused into four draws: rooms, stone, timber and glass. */
 function Windows({ at }: { at: [number, number][] }) {
   const g = useMemo(() => {
     const room = new THREE.PlaneGeometry(1.14, 1.8);
-    const sill = box(1.36, 0.1, 0.22, 0.015), lintel = box(1.4, 0.26, 0.12, 0.015);
+    const sill = box(1.36, 0.1, 0.22, 0.015), lintel = box(1.4, 0.26, 0.12, 0.015), key = box(0.2, 0.32, 0.16, 0.015);
     const side = box(0.06, 1.8, 0.08), bar = box(1.14, 0.05, 0.07), thin = box(0.025, 1.8, 0.04);
     const z = 0.03;
     return {
-      rooms: fuse(at.map(([x, y]) => [room, x, y + 0.9, z])),
+      rooms: fuse(at.map(([x, y], i): Piece => {
+        const r = room.clone(), uv = r.attributes.uv!, n = (i * 5 + Math.floor(i / 7)) % ROOMS;
+        for (let k = 0; k < uv.count; k++) uv.setX(k, (n + 0.01 + uv.getX(k) * 0.98) / ROOMS);
+        return [r, x, y + 0.9, z];
+      })),
       glass: fuse(at.map(([x, y]) => [room, x, y + 0.9, z + 0.03])),
-      stone: fuse(at.flatMap(([x, y]) => [[sill, x, y - 0.04, z + 0.08], [lintel, x, y + 1.93, z + 0.03]] as [THREE.BufferGeometry, number, number, number][])),
+      stone: fuse(at.flatMap(([x, y]) => [[sill, x, y - 0.04, z + 0.08], [lintel, x, y + 1.93, z + 0.03], [key, x, y + 1.95, z + 0.04]] as Piece[])),
       timber: fuse(at.flatMap(([x, y]) => [
         [side, x - 0.57, y + 0.9, z + 0.03], [side, x + 0.57, y + 0.9, z + 0.03], [thin, x, y + 0.9, z + 0.03],
         [bar, x, y + 0.02, z + 0.03], [bar, x, y + 0.9, z + 0.03], [bar, x, y + 1.78, z + 0.03],
-      ] as [THREE.BufferGeometry, number, number, number][])),
+      ] as Piece[])),
     };
   }, [at]);
+  const rooms = useMemo(() => asOutdoor(new THREE.MeshStandardMaterial({
+    map: drawTexture(CELL.w * ROOMS, CELL.h, (c) => drawRooms(c, false)), emissive: "#ffffff", emissiveMap: drawTexture(CELL.w * ROOMS, CELL.h, (c) => drawRooms(c, true)), emissiveIntensity: 0, roughness: 0.9,
+  })), []);
+  // Clear glass over the rooms, with a stronger sky reflection than the shop windows have.
+  const pane = useMemo(() => new THREE.MeshStandardMaterial({ color: "#10191b", transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.2, depthWrite: false }), []);
+  useFrame(() => { rooms.emissiveIntensity = dusk(clock.time / 3600) * 0.85; });
   return (
     <group>
-      <mesh geometry={g.rooms} material={outdoorPaint("#1b2226", 0.12, 0.2)} />
-      <mesh geometry={g.glass} material={glassMaterial()} />
-      <mesh geometry={g.stone} material={outdoorPaint("#cdc6ba", 0.85)} castShadow />
+      <mesh geometry={g.rooms} material={rooms} />
+      <mesh geometry={g.glass} material={pane} renderOrder={2} />
+      <mesh geometry={g.stone} material={outdoorPaint("#cdc6ba", 0.85)} castShadow receiveShadow />
       <mesh geometry={g.timber} material={outdoorPaint("#ece8df", 0.5)} />
     </group>
   );
+}
+
+const DOOR_COLORS = ["#6d2f2b", "#2b3136", "#a2762f", "#58606a", "#7b4a55", "#3d3a36"];
+/** Panelled front doors with a stone surround, a step and a window above. */
+function FrontDoors({ at }: { at: number[] }) {
+  const g = useMemo(() => {
+    const panel = (w: number, h: number, x: number, y: number): Piece[] => [[box(w, 0.025, 0.02), x, y + h / 2, 0.045], [box(w, 0.025, 0.02), x, y - h / 2, 0.045], [box(0.025, h, 0.02), x - w / 2, y, 0.045], [box(0.025, h, 0.02), x + w / 2, y, 0.045]];
+    return {
+      stone: fuse(at.flatMap((x): Piece[] => [[box(0.2, 2.75, 0.22, 0.015), x - 0.62, 1.37, 0.08], [box(0.2, 2.75, 0.22, 0.015), x + 0.62, 1.37, 0.08], [box(1.6, 0.26, 0.34, 0.02), x, 2.86, 0.13], [box(1.5, 0.15, 0.62, 0.02), x, 0.04, 0.3]])),
+      leaf: fuse([[box(0.98, 2.06, 0.06), 0, 1.14, 0], ...panel(0.34, 0.72, -0.23, 1.68), ...panel(0.34, 0.72, 0.23, 1.68), ...panel(0.34, 0.62, -0.23, 0.62), ...panel(0.34, 0.62, 0.23, 0.62)]),
+      brass: fuse([[new THREE.SphereGeometry(0.032, 12, 10), 0, 1.12, 0.075], [box(0.2, 0.045, 0.012, 0.004), 0, 1.22, 0.04], [new THREE.TorusGeometry(0.045, 0.008, 8, 18), 0, 1.5, 0.05]]),
+      light: fuse(at.map((x): Piece => [new THREE.PlaneGeometry(0.98, 0.42), x, 2.5, 0.05])),
+    };
+  }, [at]);
+  const pane = useMemo(() => new THREE.MeshStandardMaterial({ color: "#232b2e", roughness: 0.1, emissive: "#ffc27a", emissiveIntensity: 0 }), []);
+  useFrame(() => { pane.emissiveIntensity = dusk(clock.time / 3600) * 0.8; });
+  return (
+    <group>
+      <mesh geometry={g.stone} material={outdoorPaint("#cdc6ba", 0.85)} castShadow receiveShadow />
+      <mesh geometry={g.light} material={pane} />
+      {at.map((x, i) => (
+        <group key={x} position={[x, 0, 0.03]}>
+          <mesh geometry={g.leaf} material={outdoorPaint(DOOR_COLORS[i % DOOR_COLORS.length]!, 0.4)} castShadow receiveShadow />
+          <mesh geometry={g.brass} material={outdoorPaint("#b99a5b", 0.28, 1)} />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function Pipes({ at, top }: { at: number[]; top: number }) {
+  const g = useMemo(() => fuse(at.flatMap((x): Piece[] => [
+    [new THREE.CylinderGeometry(0.048, 0.048, top - 0.3, 12), x, (top - 0.3) / 2 + 0.1, 0.1], [box(0.26, 0.24, 0.2, 0.02), x, top - 0.32, 0.12],
+    ...[0.7, 2.6, 4.6, 6.6].map((y): Piece => [box(0.15, 0.06, 0.14, 0.01), x, y, 0.08]), [new THREE.CylinderGeometry(0.052, 0.052, 0.24, 12).rotateX(0.9), x, 0.1, 0.18],
+  ])), [at, top]);
+  return <mesh geometry={g} material={outdoorPaint("#262b2d", 0.5, 0.2)} castShadow />;
+}
+
+/** The street lamps' evening light: a glowing mantle and a soft pool on the pavement. */
+function Lanterns() {
+  const m = useMemo(() => ({
+    bulb: new THREE.MeshStandardMaterial({ color: "#f5ead6", emissive: "#ffc987", emissiveIntensity: 0, roughness: 0.6 }),
+    pool: new THREE.MeshBasicMaterial({ map: glow(), color: "#ffb86b", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
+  }), []);
+  useFrame(() => { const d = dusk(clock.time / 3600); m.bulb.emissiveIntensity = d * 3.2; m.pool.opacity = d * 0.34; });
+  return <>{LAMPS.map((x) => (
+    <group key={x} position={[x, 0, 3.05]}>
+      <mesh material={m.bulb} position={[0, 3.62, 0]}><sphereGeometry args={[0.075, 14, 10]} /></mesh>
+      <mesh material={m.pool} position={[0, 0.012, -0.35]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3}><planeGeometry args={[5.4, 4.2]} /></mesh>
+    </group>
+  ))}</>;
 }

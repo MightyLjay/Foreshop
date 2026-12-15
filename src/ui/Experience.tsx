@@ -18,7 +18,7 @@ import { When } from "./When";
 
 const WIDTH = 8.4;
 const VIEWS = {
-  intro: { target: [0, 5.1, -2], span: 36, lift: 0.06, turn: -0.17 } satisfies View,
+  intro: { target: [0, 5.45, -2], span: 36, lift: 0.06, turn: -0.17 } satisfies View,
   introPhone: { target: [0, 4.6, -2], span: 21, lift: 0.05, turn: -0.12 } satisfies View,
   wide: { target: [0, 1.95, -2], span: 20.6, lift: 0.045, seconds: 2 } satisfies View,
 };

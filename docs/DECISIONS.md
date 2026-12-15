@@ -20,3 +20,5 @@ Why things are the way they are, newest last. Change one by adding a new entry t
 16. **Beliefs are recalculated from all checked decisions.** Correcting or deleting one therefore removes its effect completely, and no evidence counts twice.
 17. **Reports are frozen.** They store the result itself, so an improved engine never rewrites what was shared.
 18. **Every price test carries a warning.** Price reactions are the least proven part, so the page says that next to the result instead of only on the accuracy page.
+19. **People are drawn by our own code.** Every person is put together from shared parts, so a full shop costs little and each customer still looks different. Downloaded characters would be more lifelike but heavier, and harder to pose.
+20. **No refracting glass.** It makes the whole scene draw twice. Plain see-through glass looks the same at this distance.

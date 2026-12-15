@@ -11,7 +11,7 @@ The log of what was built, what was checked and what is still weak. Each finishe
 | 4. Questions, explanations and characters | Done, live AI untested | `phase-4` |
 | 5. Any business from parts | Done, live AI untested | `phase-6` |
 | 6. Accounts, reality check and walk-in reports | Done | `phase-6` |
-| 7. 3D enhancement | | |
+| 7. 3D enhancement | Done | `phase-7` |
 
 ## Phase 0: checks
 
@@ -47,7 +47,7 @@ They are built as one scene, so they share a tag.
 
 **Speed:** 33 to 41 frames a second in a full-screen window on an AMD Radeon integrated chip that was also drawing an animated wallpaper. That was measured before props were simplified. Pixel density drops automatically if a chip falls behind.
 
-**Still weak**
+**Still weak** (both improved in phase 7)
 - People are stylised figures without faces.
 - Only the café has been looked at closely.
 
@@ -98,3 +98,24 @@ They share a tag because saving a built shop needs accounts.
 - There is no password reset, because that needs an email service.
 - Costs and rent are rough guesses until an owner corrects them.
 - One bad real-life number can be entered by mistake. It can be corrected, but nothing flags it.
+
+## Phase 7: 3D enhancement
+
+**Built**
+- **People** have faces, hair, hands, layered clothes, aprons, headscarves and bags. They shift their weight, look around, check their phones in the queue, carry parcels home and have a cup in front of them when seated.
+- **The shops** have framed prints, shelves of jars, slatted counters, brass sign lamps and a board on the pavement. The board shows the best seller, with a changed price in yellow and the old one crossed out.
+- **The street** has front doors, curtained windows, trees, a bicycle, drainpipes and a parapet. At dusk the signs, street lamps and some rooms light up.
+
+**Checked**
+- All 15 kinds of shop were photographed and compared side by side.
+- The real site was checked at 1600, 1280 and 390 pixels wide, including clicking a customer.
+- Full window (1896 by 988) on an AMD Radeon integrated chip, production build: 44 frames a second.
+
+**Found and fixed while checking**
+- The glass in two downloaded models made the whole scene draw twice in every frame. Plain glass looks the same and raised the rate from about 30 to 44.
+- A new roof sat behind the opening headline and made it unreadable. A parapet replaced it.
+- The cooker hoods and the drinks machine hid price boards in three kinds of shop.
+
+**Still weak**
+- Below 60 frames a second on integrated graphics.
+- The far side of the street is empty. The camera limits keep it out of view.

@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import type { OrbitControls as Controls } from "three-stdlib";
 import { advance, clock } from "@/state/clock";
-import { setIndoorRotation, setIndoorSky } from "./lighting";
+import { dusk, setIndoorRotation, setIndoorSky } from "./lighting";
 
 const SKY = "/assets/skies/qwantani_late_afternoon_puresky.hdr";
 
@@ -22,12 +22,13 @@ export function daylight(hour: number) {
   return {
     position: new THREE.Vector3(Math.sin(swing) * Math.cos(elevation), Math.sin(elevation), Math.cos(swing) * Math.cos(elevation)).multiplyScalar(30),
     color: new THREE.Color("#ff9a52").lerp(new THREE.Color("#fff1dc"), THREE.MathUtils.smoothstep(up, 0.1, 0.75)),
-    sun: day * 3.7, sky: 0.07 + day * 0.5, indoor: 0.05 + day * 0.4, background: 0.04 + day * 1.15,
+    sun: day * 3.7, sky: 0.07 + day * 0.5, indoor: 0.05 + day * 0.4, background: 0.09 + day * 1.1,
   };
 }
 
 function Daylight({ span }: { span: number }) {
   const light = useRef<THREE.DirectionalLight>(null);
+  const night = useRef<THREE.HemisphereLight>(null);
   const last = useRef(-1);
   const sky = useRef<THREE.Texture | null>(null);
   const scene = useThree((s) => s.scene);
@@ -47,6 +48,7 @@ function Daylight({ span }: { span: number }) {
     light.current.position.copy(d.position);
     light.current.color.copy(d.color);
     light.current.intensity = d.sun;
+    if (night.current) night.current.intensity = dusk(hour) * 1.7;
     scene.environmentIntensity = d.sky;
     scene.backgroundIntensity = d.background;
     setIndoorSky(scene.environment, d.indoor);
@@ -55,6 +57,8 @@ function Daylight({ span }: { span: number }) {
   return (
     <>
       <primitive object={target} position={[0, 1, -2]} />
+      {/* A town is never black after sunset. */}
+      <hemisphereLight ref={night} color="#7f97c9" groundColor="#4a3a2c" intensity={0} />
       <directionalLight ref={light} target={target} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.05} shadow-radius={3}>
         <orthographicCamera attach="shadow-camera" args={[-span * 0.75, span * 0.75, 11, -9, 1, 70]} />
       </directionalLight>

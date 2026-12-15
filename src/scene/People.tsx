@@ -18,21 +18,29 @@ interface Props {
 }
 
 const MAX = 120;
+const TABLE = 0.735;
 
 interface Body {
   key: number; look: Look; x: number; z: number; yaw: number; path: Vec2[]; phase: Goal["phase"]; goalKey: string;
   stride: number; sit: number; seatHeight: number; speed: number; work: number; seen: boolean; actor: Actor | null; face: number; post: number;
 }
 
-const PARTS: [PartName, 1 | 2, (l: Look) => string, number][] = [
-  ["torso", 1, (l) => l.top, 0.85], ["skirt", 1, (l) => l.legs, 0.9], ["apron", 1, () => "#ffffff", 0.9], ["head", 1, (l) => l.skin, 0.55],
-  ["hairShort", 1, (l) => l.hair, 0.6], ["hairBob", 1, (l) => l.hair, 0.6], ["hairBun", 1, (l) => l.hair, 0.6],
-  ["upperArm", 2, (l) => l.top, 0.85], ["foreArm", 2, (l) => (l.sleeves ? l.top : l.skin), 0.8], ["hand", 2, (l) => l.skin, 0.55],
-  ["thigh", 2, (l) => l.legs, 0.88], ["shin", 2, (l) => (l.skirt ? l.skin : l.legs), 0.88], ["shoe", 2, (l) => l.shoes, 0.5], ["bag", 1, () => "#6b4630", 0.65],
-];
+const GEOMETRY = { current: null as ReturnType<typeof figureParts> | null };
+/** Both shops draw the same shapes, so they are made once. */
+const shapes = () => (GEOMETRY.current ??= figureParts());
+
+const CLOTH = 0.88, SKIN_ROUGH = 0.58;
+const ROUGHNESS: Record<PartName, number> = {
+  torso: CLOTH, jacket: 0.8, apron: 0.9, skirt: 0.9, head: SKIN_ROUGH, eyes: 0.18, hairShort: 0.62, hairParted: 0.5, hairCurly: 0.75, hairBob: 0.46, hairLong: 0.46, hairBun: 0.5,
+  scarf: 0.85, upperArm: 0.85, foreArm: 0.82, hand: SKIN_ROUGH, thigh: CLOTH, shin: CLOTH, shoe: 0.5, bag: 0.55, parcel: 0.85, phone: 0.2, cup: 0.25,
+};
+const PARTS = Object.keys(ROUGHNESS) as PartName[];
+/** Open shells show their inside. */
+const TWO_SIDED = new Set<PartName>(["skirt", "apron", "jacket", "hairBob", "hairLong", "scarf"]);
+const PER_PERSON = new Set<PartName>(["upperArm", "foreArm", "hand", "thigh", "shin", "shoe"]);
 
 const M = () => new THREE.Matrix4();
-const root = M(), tmp = M(), a = M(), b = M(), hidden = M().makeScale(0, 0, 0);
+const root = M(), tmp = M(), a = M(), b = M(), spine = M();
 const color = new THREE.Color();
 const turn = (m: THREE.Matrix4, x: number, y: number, z: number, rx: number, rz = 0) => {
   tmp.makeRotationFromEuler(new THREE.Euler(rx, 0, rz));
@@ -45,14 +53,13 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
   // A shop that closes takes its thought bubbles with it.
   useEffect(() => () => { if (thoughts) thoughts.current = []; }, [thoughts]);
   const actors = useMemo(() => castActors(day, plan), [day, plan]);
-  const geometry = useMemo(() => figureParts(), []);
+  const geometry = shapes();
   const meshes = useRef<Partial<Record<PartName, THREE.InstancedMesh>>>({});
   const bodies = useRef(new Map<number, Body>());
   const order = useRef<(Body | null)[]>([]);
   const lastTime = useRef(-1);
   const ring = useRef<THREE.Mesh>(null);
 
-  useEffect(() => () => { for (const g of Object.values(geometry)) g.dispose(); }, [geometry]);
   useEffect(() => { bodies.current.clear(); lastTime.current = -1; }, [actors]);
 
   useFrame((_, rawDelta) => {
@@ -95,7 +102,7 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
         const busy = actors.some((x) => x.visit.server === s && x.visit.serveStart <= t && t < x.visit.serveEnd);
         let body = bodies.current.get(id);
         if (!body) {
-          body = makeBody(hash(s * 31 + 7, 77), station.staff.at, { phase: "served", spot: station.staff }, null);
+          body = makeBody(hash(s * 31 + 7, 81), station.staff.at, { phase: "served", spot: station.staff }, null);
           body.look = { ...body.look, top: "#e9e6df", legs: "#26282c", skirt: false, bag: false };
           body.post = s;
           bodies.current.set(id, body);
@@ -127,25 +134,24 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
     }
     if (thoughts) thoughts.current = bubbles;
     order.current = here.slice(0, MAX);
-    draw(meshes.current, order.current, uniform, performance.now() / 1000);
+    draw(meshes.current, order.current, uniform, performance.now() / 1000, plan.style.service !== "chairs");
   });
 
   const pick = (e: ThreeEvent<MouseEvent>) => {
     if (e.instanceId === undefined || !onPick) return;
-    const paired = (e.object.userData as { per?: number }).per ?? 1;
-    const body = order.current[Math.floor(e.instanceId / paired)];
+    const body = order.current[(e.object.userData as { who: number[] }).who[e.instanceId] ?? -1];
     if (body) { e.stopPropagation(); onPick(body.actor ?? body.post, [body.x, body.z]); }
   };
 
   return (
     <group onClick={pick} onPointerOver={() => onPick && (document.body.style.cursor = "pointer")} onPointerOut={() => (document.body.style.cursor = "")}>
       <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} visible={false}><ringGeometry args={[0.33, 0.41, 40]} /><meshBasicMaterial color="#f0a722" toneMapped={false} /></mesh>
-      {PARTS.map(([name, per, , roughness]) => (
+      {PARTS.map((name) => (
         <instancedMesh
-          key={name} args={[geometry[name], undefined, MAX * per]} castShadow receiveShadow frustumCulled={false} userData={{ per }}
+          key={name} args={[geometry[name], undefined, MAX * (PER_PERSON.has(name) ? 2 : 1)]} castShadow={name !== "eyes"} receiveShadow frustumCulled={false} userData={{ who: [] }}
           ref={(m) => { if (m) meshes.current[name] = m; }}
         >
-          <meshStandardMaterial ref={(m) => { if (m) asIndoor(m, 1.5); }} roughness={roughness} side={name === "skirt" || name === "apron" ? THREE.DoubleSide : THREE.FrontSide} />
+          <meshStandardMaterial ref={(m) => { if (m) asIndoor(m, 1.5); }} vertexColors roughness={ROUGHNESS[name]} side={TWO_SIDED.has(name) ? THREE.DoubleSide : THREE.FrontSide} />
         </instancedMesh>
       ))}
     </group>
@@ -195,57 +201,86 @@ function steer(body: Body, goal: Goal, dt: number, rate: number, plan: ShopPlan,
   body.sit = jumped ? sit : body.sit + (sit - body.sit) * Math.min(1, dt * 5);
 }
 
-function draw(meshes: Partial<Record<PartName, THREE.InstancedMesh>>, bodies: (Body | null)[], uniform: string, now: number) {
-  const set = (name: PartName, i: number, m: THREE.Matrix4) => meshes[name]?.setMatrixAt(i, m);
-  for (let i = 0; i < bodies.length; i++) {
-    const p = bodies[i];
+const size = new THREE.Vector3();
+/** Places every visible part. Parts a person does not have are never sent to the graphics card. */
+function draw(meshes: Partial<Record<PartName, THREE.InstancedMesh>>, bodies: (Body | null)[], uniform: string, now: number, takesAway: boolean) {
+  for (const name of PARTS) { const m = meshes[name]; if (m) { m.count = 0; (m.userData as { who: number[] }).who.length = 0; } }
+  let who = 0;
+  const put = (name: PartName, matrix: THREE.Matrix4, tint = "#ffffff") => {
+    const m = meshes[name];
+    if (!m) return;
+    m.setMatrixAt(m.count, matrix);
+    m.setColorAt(m.count, color.set(tint));
+    (m.userData as { who: number[] }).who[m.count] = who;
+    m.count++;
+  };
+  for (who = 0; who < bodies.length; who++) {
+    const p = bodies[who];
     if (!p) continue;
-    const l = p.look;
-    const s = l.scale;
+    const l = p.look, s = l.scale, staff = p.actor === null;
     const move = Math.min(1, p.speed / 1.1) * (1 - p.sit);
+    const still = 1 - move;
     const swing = Math.sin(p.stride) * 0.5 * move;
     const breathe = Math.sin(now * 1.5 + p.key) * 0.004;
+    const shift = Math.sin(now * 0.35 + p.key * 1.7) * still * (1 - p.sit);
     const sitDrop = p.sit * (J.hip - 0.05 - p.seatHeight / s);
     const bob = Math.abs(Math.cos(p.stride)) * 0.022 * move;
+    const onPhone = l.phone && !staff && p.phase === "queueing" ? still * (1 - p.sit) : 0;
+    const carries = takesAway && p.phase === "leaving" && Boolean(p.actor?.visit.bought) && !p.actor?.seat;
 
     root.makeRotationY(p.yaw);
     root.setPosition(p.x, 0, p.z);
-    root.scale(new THREE.Vector3(s, s, s));
+    root.scale(size.set(s, s, s));
     const hipY = J.hip - sitDrop + bob;
 
-    a.copy(root); turn(a, 0, hipY, 0, 0.05 * move + p.work * 0.1);
-    const spine = a.clone();
-    b.copy(spine); b.scale(new THREE.Vector3(l.broad, 1 + breathe, 1)); set("torso", i, b);
-    set("skirt", i, l.skirt && p.sit < 0.5 ? b : hidden);
-    set("apron", i, p.actor ? hidden : b);
-    b.copy(spine); turn(b, 0, J.neck - J.hip, 0.004, -0.04 * move + p.work * 0.16 + Math.sin(now * 0.6 + p.key) * 0.02); set("head", i, b);
-    set("hairShort", i, l.hairStyle === 0 ? b : hidden); set("hairBob", i, l.hairStyle === 1 ? b : hidden); set("hairBun", i, l.hairStyle === 2 ? b : hidden);
+    // Standing people rest their weight on one leg and then the other.
+    spine.copy(root); turn(spine, shift * 0.012, hipY, 0, 0.05 * move + p.work * 0.1 + p.sit * 0.06, shift * 0.022);
+    b.copy(spine); b.scale(size.set(l.broad, 1 + breathe, l.broad * 0.3 + 0.7));
+    put("torso", b, l.top);
+    if (staff) put("apron", b, uniform);
+    else if (l.jacket) put("jacket", b, l.jacket);
+    if (l.skirt && p.sit < 0.5) put("skirt", b, l.legs);
 
+    const nod = -0.04 * move + p.work * 0.2 + onPhone * 0.34 + Math.sin(now * 0.6 + p.key) * 0.02;
+    tmp.makeRotationY(Math.sin(now * 0.23 + p.key * 2.3) * 0.3 * still * (1 - onPhone) * (1 - p.work));
+    b.copy(spine); b.multiply(tmp); turn(b, 0, J.neck - J.hip, 0.004, nod);
+    put("head", b, l.skin); put("eyes", b); put(l.hairStyle, b, l.hair);
+
+    const sleeve = l.jacket && !staff ? l.jacket : l.top;
     for (let k = 0; k < 2; k++) {
       const side = k === 0 ? -1 : 1;
       const armSwing = swing * side * 0.85;
-      const reach = p.work * (0.75 + Math.sin(now * 5 + k * 2.4) * 0.14) + p.sit * 0.62;
-      a.copy(spine); turn(a, side * J.shoulderX * l.broad, J.shoulder - J.hip, 0, armSwing - reach, side * 0.09); set("upperArm", i * 2 + k, a);
-      turn(a, 0, -J.elbow, 0, -0.16 - Math.max(0, -armSwing) * 0.5 - p.work * 0.75 - p.sit * 0.85); set("foreArm", i * 2 + k, a);
-      turn(a, 0, -0.245, 0, 0); set("hand", i * 2 + k, a);
-      if (k === 1) set("bag", i, l.bag && p.sit < 0.3 ? a : hidden);
+      const phoneArm = k === 1 ? onPhone : 0;
+      const reach = p.work * (0.75 + Math.sin(now * 5 + k * 2.4) * 0.14) + p.sit * 0.5 + phoneArm * 0.42;
+      a.copy(spine); turn(a, side * J.shoulderX * l.broad, J.shoulder - J.hip, 0, armSwing - reach, side * (0.1 - phoneArm * 0.28)); put("upperArm", a, sleeve);
+      turn(a, 0, -J.elbow, 0, -0.16 - Math.max(0, -armSwing) * 0.5 - p.work * 0.75 - p.sit * 0.95 - phoneArm * 1.45, -side * (p.sit * 0.2 + p.work * 0.15)); put("foreArm", a, l.sleeves || (l.jacket && !staff) ? sleeve : l.skin);
+      turn(a, 0, -0.24, 0, 0); put("hand", a, l.skin);
+      if (k === 1 && l.bag && !staff && p.sit < 0.3 && onPhone < 0.3) put("bag", a, "#6b4630");
+      if (k === 0 && carries) put("parcel", a, "#b98d5c");
+      if (phoneArm > 0.4) { turn(a, 0, -0.07, 0.026, 0.12); put("phone", a); }
 
       const leg = swing * side;
       const bent = p.sit * 1.5;
-      a.copy(root); turn(a, side * J.hipX, hipY - 0.02, 0, -leg - bent); set("thigh", i * 2 + k, a);
-      const knee = Math.max(0, Math.sin(p.stride * 1 + (side > 0 ? 0.9 : 0.9 + Math.PI))) * 0.75 * move;
-      turn(a, 0, -(J.hip - J.knee) + 0.02, 0, knee + bent); set("shin", i * 2 + k, a);
-      turn(a, 0, -(J.knee - 0.075), 0, -knee * 0.25 + leg * 0.3); set("shoe", i * 2 + k, a);
+      const rest = still * (1 - p.sit) * Math.max(0, shift * side) * 0.16;
+      a.copy(root); turn(a, side * J.hipX + shift * 0.012, hipY - 0.02, 0, -leg - bent - rest, side * 0.03); put("thigh", a, l.skirt && p.sit < 0.5 ? l.skin : l.legs);
+      const knee = Math.max(0, Math.sin(p.stride + (side > 0 ? 0.9 : 0.9 + Math.PI))) * 0.75 * move;
+      turn(a, 0, -(J.hip - J.knee) + 0.02, 0, knee + bent + rest * 1.7);
+      // Bare legs sit just inside the hem, so the two never flicker through each other.
+      b.copy(a); if (l.skirt) { turn(b, 0, -0.035, -0.004 * p.sit, 0); b.scale(size.set(0.86, 1, 0.86)); }
+      put("shin", b, l.skirt ? l.skin : l.legs);
+      turn(a, 0, -(J.knee - 0.075), 0, -knee * 0.25 + leg * 0.3 - rest * 0.7); put("shoe", a, l.shoes);
     }
-    for (const [name, per, tint] of PARTS) {
-      color.set(name === "apron" ? uniform : tint(l));
-      for (let k = 0; k < per; k++) meshes[name]?.setColorAt(i * per + k, color);
+    // Seated customers have what they bought in front of them.
+    if (p.sit > 0.9 && p.phase === "staying") {
+      a.makeRotationY(p.yaw + 0.6);
+      a.setPosition(p.x + Math.sin(p.yaw) * 0.42 + Math.cos(p.yaw) * 0.12, TABLE, p.z + Math.cos(p.yaw) * 0.42 - Math.sin(p.yaw) * 0.12);
+      put("cup", a);
     }
   }
-  for (const [name, per] of PARTS) {
+  for (const name of PARTS) {
     const m = meshes[name];
     if (!m) continue;
-    m.count = bodies.length * per;
+    m.visible = m.count > 0;
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
     m.boundingSphere = null;

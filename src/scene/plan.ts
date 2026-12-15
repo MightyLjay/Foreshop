@@ -35,6 +35,8 @@ export interface ShopPlan {
   stations: Station[];
   queue: Vec2[];
   seats: Spot[];
+  /** Framed prints on the side walls. */
+  prints: { side: -1 | 1; z: number; y?: number; print: number; size?: number }[];
   browse: Spot[];
   props: Prop[];
   goods: Goods[];
@@ -107,8 +109,8 @@ function counter(style: ShopStyle, n: number, seatCount: number, stocked: Stocke
   const behind = -depth + 0.32;
   const extras: Prop[] = [];
   if (kind === "ices") for (let r = 0; r < 2; r++) for (let c = 0; c < 10; c++) extras.push({ model: "@tub", at: [1.18 + c * 0.265, LOW, cz + 0.13 - r * 0.25], color: pick(COLORS.ices, c + r * 3) });
-  if (kind === "tea" || kind === "ices") for (let i = 0; i < 9; i++) extras.push({ model: "@jar", at: [-0.9 + i * 0.21, 0.92, behind], color: pick(COLORS.jars, i) });
-  if (kind === "meals") extras.push({ model: "@hood", at: [-0.95, 0, behind] }, { model: "@hood", at: [1.0, 0, behind] });
+  if (kind === "tea" || kind === "ices") for (let i = 0; i < 9; i++) extras.push({ model: "@jar", at: [1.1 + i * 0.21, 0.92, behind], color: pick(COLORS.jars, i) });
+  if (kind === "meals") extras.push({ model: "@hood", at: [-0.9, 0, behind] });
   if (kind === "bottles") {
     extras.push({ model: "@taps", at: [1.5, 1.06, cz] }, { model: "@taps", at: [2.6, 1.06, cz] });
     for (const y of [1.45, 1.9, 2.35]) {
@@ -117,6 +119,11 @@ function counter(style: ShopStyle, n: number, seatCount: number, stocked: Stocke
     }
   }
   if (kind === "bakery") extras.push({ model: "tea_set_01", at: [1.9, 0.92, behind], scale: 0.85 }, { model: "vintage_electric_kettle", at: [2.75, 0.92, behind], turn: 0.5 }, { model: "wicker_basket_01", at: [3.35, 0.92, behind] });
+  if (kind === "bakery" || kind === "tea" || kind === "ices") for (const [level, y] of [1.95, 2.36].entries()) {
+    extras.push({ model: "@shelf", at: [-1.75, y, -depth + 0.14] });
+    for (let i = 0; i < 6; i++) if ((i + level) % 4 !== 3) extras.push({ model: (i + level) % 3 === 2 ? "@tin" : "@jar", at: [-2.68 + i * 0.36, y + 0.018, -depth + 0.15], color: pick(COLORS.jars, i + level * 2) });
+    extras.push({ model: "potted_plant_04", at: [level ? -2.35 : -0.9, y + 0.018, -depth + 0.16], scale: 0.8 });
+  }
   if (!glass && kind !== "bottles") for (let i = 0; i < 3; i++) extras.push({ model: "wicker_basket_01", at: [1.5 + i * 0.7, 1.06, cz] });
 
   return {
@@ -135,8 +142,6 @@ function counter(style: ShopStyle, n: number, seatCount: number, stocked: Stocke
       { model: "CashRegister_01", at: [-0.62, 1.06, cz], turn: BACK, scale: 0.62 },
       ...extras,
       { model: "wall_clock", at: [-3.1, 2.45, -depth + 0.03] },
-      { model: "hanging_picture_frame_01", at: [width / 2 - 0.03, 1.75, -2.1], turn: LEFT },
-      { model: "hanging_picture_frame_01", at: [width / 2 - 0.03, 1.75, -3.1], turn: LEFT },
       ...plants(style.greenery, [
         { model: "potted_plant_01", at: [-3.75, 0, -6.7] }, { model: "potted_plant_02", at: [3.75, 0, -4.15], scale: 0.9 },
         { model: "potted_plant_04", at: [-1.65, 1.06, cz - 0.05] }, { model: "potted_plant_02", at: [-3.7, 0, -5.2], scale: 0.8 },
@@ -144,6 +149,7 @@ function counter(style: ShopStyle, n: number, seatCount: number, stocked: Stocke
     ],
     goods,
     lamps: [[-0.9, cz], [0.6, cz], [2.1, cz], [3.5, cz], [1.2, -2.2], [3.0, -2.2]],
+    prints: [{ side: 1, z: -2.05, print: 0 }, { side: 1, z: -2.95, print: 2 }, { side: 1, z: -3.85, print: 1 }, { side: -1, z: -2.3, print: 3, size: 1.1 }, { side: -1, z: -3.5, print: 1, size: 1.1 }],
     board: { x: 1.85, y: 1.88, z: -depth + 0.06, w: 3.0, h: 1.0 },
   };
 }
@@ -212,6 +218,7 @@ function aisles(style: ShopStyle, n: number, stocked: Stocked[]): ShopPlan {
     props: [...props, ...plants(style.greenery, [{ model: "potted_plant_01", at: [3.75, 0, -0.65], scale: 0.9 }, { model: "potted_plant_02", at: [-3.7, 0, -7.6], scale: 0.9 }])],
     goods: table,
     lamps: [[-2.6, -1.7], [1.5, -1.8], [2.0, -4.6], [-0.4, -4.6], [0.6, -7.0], [2.9, -7.0]],
+    prints: [{ side: -1, z: -2.6, print: 2, size: 1.1 }, { side: -1, z: -3.7, print: 0, size: 1.1 }],
     board: { x: -2.75, y: 1.86, z: -depth + 0.06, w: 2.5, h: 1.0 },
   };
 }
@@ -305,14 +312,13 @@ function chairs(style: ShopStyle, n: number): ShopPlan {
       { model: "modern_arm_chair_01", at: [-0.4, 0, -6.4], turn: 0.4 },
       { model: "CashRegister_01", at: [-2.7, 1.05, -5.4], scale: 0.55 },
       { model: "ceramic_vase_01", at: [-1.75, 1.05, -5.4] },
-      { model: "hanging_picture_frame_01", at: [-width / 2 + 0.03, 1.8, -2.6], turn: RIGHT },
-      { model: "hanging_picture_frame_01", at: [-width / 2 + 0.03, 1.8, -3.7], turn: RIGHT },
       { model: "wall_clock", at: [0.2, 2.4, -depth + 0.03] },
       ...(row ? stations.map((s, i): Prop => ({ model: "multi_cleaner_bottle", at: [width / 2 - 0.2, 0.82, s.customer.at[1] + (i % 2 ? 0.3 : -0.3)] })) : []),
       ...plants(style.greenery, [{ model: "potted_plant_01", at: [-3.7, 0, -0.9] }, { model: "potted_plant_02", at: [0.9, 0, -6.7] }, { model: "potted_plant_04", at: [-3.05, 1.05, -5.4] }]),
     ],
     goods: [],
     lamps: row ? [[2.6, -1.7], [2.6, -3.2], [2.6, -4.7], [-2.3, -5.4], [-1.6, -2.6]] : [[-2, -5.2], [0, -5.2], [2, -5.2], [-1.6, -2.6], [1.6, -2.6]],
+    prints: [{ side: -1, z: -2.6, print: 2 }, { side: -1, z: -3.6, print: 1 }],
     board: { x: -2.3, y: 1.86, z: -depth + 0.06, w: 2.6, h: 1.0 },
   };
 }

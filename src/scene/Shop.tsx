@@ -10,6 +10,8 @@ import { Props, Repeat } from "./Models";
 import { pick } from "./goods-kinds";
 import { People, type Thought } from "./People";
 import type { CounterBox, ShopPlan } from "./plan";
+import { PavementBoard, Prints, SignLamps } from "./Dressing";
+import { dusk } from "./lighting";
 
 export const PAINT = { today: "#1d4a3c", change: "#1f3fae" } as const;
 export type Side = keyof typeof PAINT;
@@ -43,8 +45,10 @@ export function Shop({ side, business, before, plan, day, weekday, onPick, thoug
       <mesh geometry={geo.skirtSide} material={paint(PAINT[side], 0.45, 0, true)} position={[W / 2 - 0.015, 0.06, -D / 2]} />
       <Front plan={plan} side={side} name={business.name} hours={hours} />
       {plan.counters.map((c, i) => <Counter key={i} c={c} surface={plan.style.counter} front={PAINT[side]} />)}
-      {plan.style.service === "counter" && ["bakery", "tea", "ices"].includes(plan.style.goods ?? "bakery") && <CoffeeMachine at={[plan.style.goods === "tea" || plan.style.goods === "ices" ? 2.4 : 0.05, 0.92, -D + 0.36]} />}
+      {plan.style.service === "counter" && ["bakery", "tea", "ices"].includes(plan.style.goods ?? "bakery") && <CoffeeMachine at={[-0.38, 0.92, -D + 0.36]} />}
       <Props props={plan.props} />
+      <Prints plan={plan} at={plan.prints} />
+      <PavementBoard business={business} before={before} weekday={weekday} at={[plan.doorX - 1.02, 0, 0.72]} turn={0.22} />
       {plan.goods.map((g, i) => {
         const p = business.products[g.product];
         return p ? <Shelf key={`${g.model}${i}`} goods={g} day={day} productId={p.id} dailyStock={p.dailyStock ?? 0} /> : null;
@@ -65,6 +69,8 @@ export function Front({ plan, side, name, hours }: { plan: ShopPlan; side: Side;
   const windowX = right + windowW / 2;
   const glassH = H - 1.12;
   const sign = useSign(name, PAINT[side]);
+  const letters = useMemo(() => new THREE.MeshStandardMaterial({ map: sign, transparent: true, roughness: 0.35, metalness: 0.1, emissive: "#ffe2b4", emissiveMap: sign, emissiveIntensity: 0 }), [sign]);
+  useFrame(() => { letters.emissiveIntensity = dusk(clock.time / 3600) * 0.55; });
   const g = useMemo(() => {
     const posts = [0, 1, 2, 3];
     const at = windowX - windowW / 2;
@@ -88,10 +94,8 @@ export function Front({ plan, side, name, hours }: { plan: ShopPlan; side: Side;
   return (
     <group>
       <mesh geometry={g.front} material={coat} castShadow receiveShadow />
-      <mesh position={[0, H - 0.21, 0.207]}>
-        <planeGeometry args={[W - 0.5, 0.5]} />
-        <meshStandardMaterial map={sign} transparent roughness={0.35} metalness={0.1} />
-      </mesh>
+      <mesh position={[0, H - 0.21, 0.207]} material={letters}><planeGeometry args={[W - 0.5, 0.5]} /></mesh>
+      <SignLamps plan={plan} />
       <mesh material={glassMaterial()} position={[windowX, 0.5 + glassH / 2, 0.02]} renderOrder={4}><planeGeometry args={[windowW, glassH]} /></mesh>
       <mesh material={glassMaterial()} position={[doorX, 2.2 + (H - 2.8) / 2, 0.02]} renderOrder={4}><planeGeometry args={[1.1, H - 2.85]} /></mesh>
       <mesh geometry={g.step} material={paint("#8d8f8c", 0.9)} position={[doorX, -0.01, 0.24]} receiveShadow />
@@ -146,19 +150,24 @@ function useSign(name: string, color: string) {
 
 function Counter({ c, surface, front }: { c: CounterBox; surface: string; front: string }) {
   const top = useSurface("marble_01", { tint: "#f4f2ee", roughness: 0.5, indoor: true });
-  const wood = useSurface(surface, { indoor: true });
+  const wood = useSurface(surface, { tint: "#f2d9b8", indoor: true });
   const g = useMemo(() => {
     const body = c.glass ? c.h * 0.96 : c.h - 0.04;
-    const count = Math.floor(c.w / 0.075), slat = box(0.028, body - 0.16, 0.02);
-    const slats = c.d < 0.75 && c.w > 1.5 ? fuse(Array.from({ length: count }, (_, i): Piece => [slat, -c.w / 2 + (i + 0.5) * (c.w / count), body / 2 + 0.03, c.d / 2 + 0.012])) : null;
+    const count = Math.floor(c.w / 0.062);
+    const slats = c.d < 0.75 && c.w > 1.5 ? fuse(Array.from({ length: count }, (_, i): Piece => {
+      const slat = box(0.04, body - 0.14, 0.024, 0.006), uv = slat.attributes.uv!;
+      // The grain runs up each slat, and no two slats are cut from the same spot.
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getY(k) + i * 0.37, uv.getX(k) + i * 0.61);
+      return [slat, -c.w / 2 + (i + 0.5) * (c.w / count), body / 2 + 0.035, c.d / 2 + 0.014];
+    })) : null;
     return { slats, body: box(c.w, body, c.d, 0.01), top: box(c.w + 0.06, 0.04, c.d + 0.08, 0.012), kick: box(c.w - 0.06, 0.1, c.d - 0.06), shelf: box(c.w - 0.04, 0.015, c.d - 0.12), frame: box(0.025, 0.46, 0.025) };
   }, [c]);
   const bodyH = c.glass ? c.h * 0.96 : c.h - 0.04;
   return (
     <group position={[c.x, 0, c.z]}>
-      <mesh geometry={g.body} material={wood} position={[0, bodyH / 2, 0]} castShadow receiveShadow />
+      <mesh geometry={g.body} material={g.slats ? paint(front, 0.6, 0, true) : wood} position={[0, bodyH / 2, 0]} castShadow receiveShadow />
       <mesh geometry={g.top} material={top} position={[0, c.h - 0.02, 0]} castShadow receiveShadow />
-      {g.slats && <mesh geometry={g.slats} material={paint(front, 0.45, 0, true)} castShadow receiveShadow />}
+      {g.slats && <mesh geometry={g.slats} material={wood} castShadow receiveShadow />}
       {c.glass && (
         <group position={[0, c.h, 0]}>
           <mesh geometry={g.shelf} material={glassMaterial()} position={[0, 0.25, 0]} />
@@ -174,7 +183,7 @@ function Counter({ c, surface, front }: { c: CounterBox; surface: string; front:
 
 /** Espresso machine built from simple metal parts. */
 function CoffeeMachine({ at }: { at: [number, number, number] }) {
-  const steel = paint("#d5d8d9", 0.22, 1, true), dark = paint("#1c1d1f", 0.4, 0, true), brass = paint("#b99a5b", 0.25, 1, true);
+  const steel = paint("#8e9496", 0.42, 0.9, true), dark = paint("#1c1d1f", 0.4, 0, true), brass = paint("#b99a5b", 0.25, 1, true);
   const g = useMemo(() => ({ base: box(0.98, 0.1, 0.5, 0.02), body: box(0.94, 0.26, 0.34, 0.04), top: box(1.0, 0.05, 0.5, 0.015), leg: box(0.06, 0.2, 0.34, 0.01), tray: box(0.86, 0.02, 0.26) }), []);
   return (
     <group position={at}>
