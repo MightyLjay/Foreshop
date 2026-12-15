@@ -9,3 +9,8 @@ Why things are the way they are, newest last. Change one by adding a new entry t
 5. **Customers do not arrive in big bursts.** The first version assumed they did. The bakery data showed almost none, so the measured value is used.
 6. **Accuracy is published even when it is bad.** Settings were fixed before looking at the scores and were not tuned afterwards.
 7. **A new price is an adjustable belief.** After a real change, the shop's own sales update its price sensitivity. Noisy sales move it only slightly.
+8. **The blue shop starts behind a shutter.** An empty second shop would raise questions. A shutter that asks "What would you change?" answers them and makes the first test feel like an opening.
+9. **The acted-out day is typical, not random.** One random day can contradict the average result shown beside it.
+10. **Lamps do not cast shadows.** Shadowed lamps cost too much, so outside surfaces ignore lamp light instead, which stops it leaking through walls.
+11. **Only pixel density adapts to slow machines.** Models, light and people stay the same for everyone.
+12. **The price warning starts at 15%.** The two real price changes we could check were 10.6% and 14.8%, so anything larger is untested.

@@ -1,0 +1,14 @@
+import type { Side } from "@/engine";
+import type { Thought } from "./People";
+
+/**
+ * Labels drawn as ordinary page elements but placed by the 3D scene. React creates them once and
+ * the render loop moves them, so following a person never causes a re-render.
+ */
+export const BUBBLES = 5;
+export const overlay: {
+  tags: Record<Side, HTMLElement | null>;
+  bubbles: Record<Side, (HTMLElement | null)[]>;
+} = { tags: { today: null, change: null }, bubbles: { today: [], change: [] } };
+
+export const thoughts: Record<Side, { current: Thought[] }> = { today: { current: [] }, change: { current: [] } };

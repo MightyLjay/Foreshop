@@ -1,5 +1,5 @@
 import { hash, hashText, logNormal, normal, poisson, rng } from "./random";
-import type { Business, Customer, DayResult, LeaveReason, Product, Visit, Weekday } from "./types";
+import type { Business, Customer, DayResult, LeaveReason, Product, Weekday } from "./types";
 
 /** People up to this multiple of today's demand are drawn, so price cuts can attract some of them. */
 export const MAX_DEMAND = 2.5;

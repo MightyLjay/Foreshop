@@ -1,0 +1,86 @@
+"use client";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useMemo } from "react";
+import * as THREE from "three";
+import { twinOf, type Business, type Side } from "@/engine";
+import { useShop } from "@/state/shop";
+import type { Actor } from "./crowd";
+import { BUBBLES, overlay, thoughts } from "./overlay";
+import { buildPlan, type ShopStyle } from "./plan";
+import { Front, Shop } from "./Shop";
+import { Shutter } from "./Shutter";
+import { Stage, type Insets, type View } from "./Stage";
+import { Street } from "./Street";
+
+const GAP = 0.35;
+export const shopX = (width: number, side: Side) => (side === "today" ? -1 : 1) * (width / 2 + GAP);
+const SHUTTER = ["What would", "you change?"];
+
+/** Keeps page labels attached to points in the street. */
+function Pins({ width, height }: { width: number; height: number }) {
+  const { camera, size } = useThree();
+  const v = useMemo(() => new THREE.Vector3(), []);
+  const place = (el: HTMLElement | null | undefined, x: number, y: number, z: number) => {
+    if (!el) return;
+    v.set(x, y, z).project(camera);
+    const seen = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+    el.style.visibility = seen ? "visible" : "hidden";
+    if (seen) el.style.transform = `translate(${(((v.x + 1) / 2) * size.width).toFixed(1)}px, ${(((1 - v.y) / 2) * size.height).toFixed(1)}px) translate(-50%, -100%)`;
+  };
+  useFrame(() => {
+    for (const side of ["today", "change"] as const) {
+      const x = shopX(width, side);
+      place(overlay.tags[side], x, height + 0.42, 0.3);
+      for (let i = 0; i < BUBBLES; i++) {
+        const el = overlay.bubbles[side][i], t = thoughts[side].current[i];
+        if (!el) continue;
+        if (!t) { el.style.visibility = "hidden"; continue; }
+        if (el.textContent !== t.text) el.textContent = t.text;
+        place(el, x + t.x, t.y, t.z);
+      }
+    }
+  });
+  return null;
+}
+
+export function Scene({ inset, view, still, drive }: { inset: Insets; view: View; still: boolean; drive: boolean }) {
+  const shop = useShop((s) => s.shop);
+  const changed = useShop((s) => s.changed);
+  const story = useShop((s) => s.story);
+  const picked = useShop((s) => s.picked);
+  const pick = useShop((s) => s.pick);
+  const look = useShop((s) => s.look);
+
+  const plan = (b: Business | null | undefined, style: ShopStyle | undefined) =>
+    b && style ? buildPlan(style, b.staff.count, b.seats, b.products.flatMap((p, i) => (p.dailyStock === null ? [] : [i]))) : null;
+  const here = useMemo(() => plan(shop?.business, shop?.style), [shop]);
+  const next = useMemo(() => plan(changed ?? shop?.business, shop?.style), [shop, changed]);
+  const plans = here && next ? { today: here, change: next } : null;
+  if (!shop || !plans) return null;
+
+  const x = shopX(plans.today.width, "today");
+  const span = plans.today.width * 2 + GAP * 2 + 0.1;
+  const choose = (side: Side) => (a: Actor, at: [number, number]) => {
+    if (!story) return;
+    const day = side === "today" ? story.after : story.before;
+    pick({ side, visit: a.visit, twin: changed ? twinOf(day, a.visit) : undefined });
+    look({ point: [shopX(plans.today.width, side) + at[0], 1.15, at[1]] });
+  };
+  const pickedOn = (side: Side) => (picked?.side === side ? picked.visit.customer.id : null);
+
+  return (
+    <Stage view={view} span={span} inset={inset} still={still} drive={drive}>
+      <Street height={plans.today.height} span={span} shops={[x, -x]} />
+      <group position={[x, 0, 0]}>
+        <Shop side="today" business={shop.business} before={shop.business} plan={plans.today} day={story?.before ?? null} weekday={story?.weekday ?? 1} onPick={choose("today")} thoughts={thoughts.today} pickedId={pickedOn("today")} />
+      </group>
+      <group position={[-x, 0, 0]}>
+        {changed
+          ? <Shop side="change" business={changed} before={shop.business} plan={plans.change} day={story?.after ?? null} weekday={story?.weekday ?? 1} onPick={choose("change")} thoughts={thoughts.change} pickedId={pickedOn("change")} />
+          : <Front plan={plans.change} side="change" name={shop.business.name} hours={null} />}
+        <Shutter plan={plans.change} open={changed !== null} lines={SHUTTER} still={still} />
+      </group>
+      <Pins width={plans.today.width} height={plans.today.height} />
+    </Stage>
+  );
+}

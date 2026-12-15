@@ -1,0 +1,114 @@
+import { create } from "zustand";
+import { applyChanges, type Business, type Change, type DayStory, type Outcome, type Side, type Visit, type Weekday } from "@/engine";
+import { explain, type Explanation } from "@/insight";
+import type { ShopStyle } from "@/scene/plan";
+import { clock } from "./clock";
+import { playDay, runTest } from "./sim";
+
+export interface Shop { id: string | null; name: string; business: Business; style: ShopStyle; role: "guest" | "owner" | "viewer" }
+export type Focus = "wide" | Side | { point: [number, number, number] };
+export interface Picked { side: Side; visit: Visit; twin: Visit | undefined }
+
+interface State {
+  shop: Shop | null;
+  question: string;
+  changes: Change[];
+  changed: Business | null;
+  story: DayStory | null;
+  outcome: Outcome | null;
+  explanation: Explanation | null;
+  weekday: Weekday | undefined;
+  busy: boolean;
+  error: string | null;
+  focus: Focus;
+  /** Index of the key moment being shown, or null when the day plays straight through. */
+  moment: number | null;
+  picked: Picked | null;
+  /** True while the key moments play one after another. */
+  touring: boolean;
+  /** Which half a phone shows below the street. */
+  tab: "day" | "result";
+  tour: (on: boolean) => void;
+  setTab: (t: "day" | "result") => void;
+  open: (shop: Shop) => Promise<void>;
+  test: (question: string, changes: Change[], weekday?: Weekday) => Promise<void>;
+  clear: () => Promise<void>;
+  setWeekday: (d: Weekday) => Promise<void>;
+  show: (moment: number | null) => void;
+  look: (focus: Focus) => void;
+  pick: (p: Picked | null) => void;
+  explained: (e: Explanation) => void;
+}
+
+export function dayBounds(s: Pick<State, "shop" | "changed" | "story">): { from: number; to: number } {
+  const d = s.story?.weekday ?? 1;
+  const hours = [s.shop?.business.open[d], s.changed?.open[d]].filter((h) => h != null);
+  if (!hours.length) return { from: 8 * 3600, to: 18 * 3600 };
+  return { from: (Math.min(...hours.map((h) => h.from)) - 0.25) * 3600, to: (Math.max(...hours.map((h) => h.to)) + 0.35) * 3600 };
+}
+
+let ticket = 0;
+
+export const useShop = create<State>((set, get) => ({
+  shop: null, question: "", changes: [], changed: null, story: null, outcome: null, explanation: null,
+  weekday: undefined, busy: false, error: null, focus: "today", moment: null, picked: null, touring: false, tab: "day",
+
+  open: async (shop) => {
+    const mine = ++ticket;
+    set({ shop, question: "", changes: [], changed: null, outcome: null, explanation: null, story: null, picked: null, moment: null, touring: false, tab: "day", focus: "today", error: null, weekday: undefined });
+    const story = await playDay(shop.business, []);
+    if (mine !== ticket) return;
+    set({ story });
+    clock.time = dayBounds(get()).from;
+    clock.playing = true;
+  },
+
+  test: async (question, changes, weekday) => {
+    const { shop } = get();
+    if (!shop) return;
+    const mine = ++ticket;
+    set({ busy: true, error: null, picked: null, touring: false, tab: "day" });
+    try {
+      const changed = applyChanges(shop.business, changes);
+      const story = await playDay(shop.business, changes, weekday);
+      if (mine !== ticket) return;
+      // The shops start acting out the day at once. The full set of futures takes about a second more.
+      set({ question, changes, changed, story, weekday, outcome: null, explanation: null, focus: "wide", moment: null });
+      clock.time = dayBounds(get()).from + 900;
+      clock.playing = true;
+      const outcome = await runTest(shop.business, changes);
+      if (mine !== ticket) return;
+      set({ outcome, explanation: explain(outcome, shop.business, changes), busy: false, tab: "result" });
+    } catch (e) {
+      if (mine === ticket) set({ busy: false, error: e instanceof Error ? e.message : "The test could not run. Try it again." });
+    }
+  },
+
+  clear: async () => { const { shop, open } = get(); if (shop) await open(shop); },
+
+  setWeekday: async (weekday) => {
+    const { shop, changes } = get();
+    if (!shop) return;
+    const mine = ++ticket;
+    const story = await playDay(shop.business, changes, weekday);
+    if (mine !== ticket) return;
+    set({ story, weekday, moment: null, picked: null, busy: false });
+    clock.time = dayBounds(get()).from + 900;
+    clock.playing = true;
+  },
+
+  show: (moment) => {
+    const m = moment === null ? undefined : get().story?.moments[moment];
+    if (moment === null || !m) { set({ moment: null }); return; }
+    clock.time = m.time - 45;
+    clock.rate = 15;
+    clock.playing = true;
+    set({ moment, focus: m.side, picked: null });
+  },
+
+  look: (focus) => set({ focus }),
+  pick: (picked) => set(picked ? { picked, touring: false } : { picked }),
+  tour: (touring) => set({ touring }),
+  setTab: (tab) => set({ tab }),
+  explained: (explanation) => set({ explanation }),
+}));

@@ -6,8 +6,8 @@ The log of what was built, what was checked and what is still weak. Each finishe
 |---|---|---|
 | 0. Check data, 3D assets and AI limits | Done | `phase-1` |
 | 1. Engine and accuracy test | Done | `phase-1` |
-| 2. Realistic 3D café | Next | |
-| 3. Twin shops | | |
+| 2. Realistic 3D café | Done | `phase-2` |
+| 3. Twin shops | Done | `phase-2` |
 | 4. Questions, explanations and characters | | |
 | 5. Any business from parts | | |
 | 6. Accounts, reality check and walk-in reports | | |
@@ -31,3 +31,22 @@ The log of what was built, what was checked and what is still weak. Each finishe
 - Only three hidden months for the bakery.
 - Price response is tested on just two real events, and one of them went the other way.
 - Demand outside current opening hours is an assumption.
+
+## Phases 2 and 3: the 3D café and the twin shops
+
+They are built as one scene, so they share a tag.
+
+**Built:** a street with two identical units. The green one runs as it does today. The blue one is shuttered until a decision is tested, then opens with the change applied. People, queues, price boards, staff, stock on the shelves and the closed sign all come from the simulated day.
+
+**How the 3D explains the result**
+- The day shown is the most typical of 14 simulated days, not a random one.
+- Key moments are the points where the two shops part ways. The camera visits each one, with a plain caption.
+- Clicking a customer tells their story in both shops, because the same person visits both.
+
+**Checked:** 10 new tests cover the typical day, key moments and running totals. Screens were checked at 1440 and 390 pixels wide.
+
+**Speed:** 33 to 41 frames a second in a full-screen window on an AMD Radeon integrated chip that was also drawing an animated wallpaper. That was measured before props were simplified. Pixel density drops automatically if a chip falls behind.
+
+**Still weak**
+- People are stylised figures without faces.
+- Only the café has been looked at closely.

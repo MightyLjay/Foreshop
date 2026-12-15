@@ -1,0 +1,116 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Scene, shopX } from "@/scene/Scene";
+import type { View } from "@/scene/Stage";
+import { useLoaded } from "@/scene/Stage";
+import { clock } from "@/state/clock";
+import { dayBounds, useShop, type Focus, type Shop } from "@/state/shop";
+import { Ask } from "./Ask";
+import { Day } from "./Day";
+import { useHeight, useMedia } from "./hooks";
+import { Person } from "./Person";
+import { Receipt } from "./Receipt";
+import { Tags } from "./Tags";
+
+const WIDTH = 8.4;
+const VIEWS = {
+  intro: { target: [0, 5.1, -2], span: 36, lift: 0.06, turn: -0.17 } satisfies View,
+  introPhone: { target: [0, 4.6, -2], span: 21, lift: 0.05, turn: -0.12 } satisfies View,
+  wide: { target: [0, 1.95, -2], span: 20.6, lift: 0.045, seconds: 2 } satisfies View,
+};
+function viewFor(focus: Focus, hasChange: boolean, narrow: boolean): View {
+  if (typeof focus === "object") return { target: focus.point, span: narrow ? 4.5 : 6.4, lift: 0.1, turn: focus.point[0] < 0 ? 0.16 : -0.16, seconds: 1.3 };
+  // A phone cannot show both shops at a useful size, so it shows the changed one and switches between them.
+  if (focus === "wide") return narrow ? { target: [0, 2.3, -2], span: 13, lift: 0.05, turn: 0 } : VIEWS.wide;
+  const x = shopX(WIDTH, focus);
+  return { target: [x + (hasChange ? 0 : 0.2), 1.75, -2.6], span: narrow ? 8.8 : hasChange ? 10.2 : 12.5, lift: 0.07, turn: focus === "today" ? 0.1 : -0.1, seconds: 1.6 };
+}
+
+export function Experience({ shop: first, intro = false, nav, actions }: { shop: Shop; intro?: boolean; nav?: React.ReactNode; actions?: React.ReactNode }) {
+  const shop = useShop((s) => s.shop);
+  const focus = useShop((s) => s.focus);
+  const changed = useShop((s) => s.changed);
+  const story = useShop((s) => s.story);
+  const outcome = useShop((s) => s.outcome);
+  const explanation = useShop((s) => s.explanation);
+  const moment = useShop((s) => s.moment);
+  const touring = useShop((s) => s.touring);
+  const tab = useShop((s) => s.tab);
+  const { open, test, show, look, tour, setTab } = useShop.getState();
+  const [welcome, setWelcome] = useState(intro);
+  const narrow = useMedia("(max-width: 900px)");
+  const still = useMedia("(prefers-reduced-motion: reduce)");
+  const { ready, progress } = useLoaded();
+  const deck = useRef<HTMLDivElement>(null);
+  const deckHeight = useHeight(deck, welcome);
+
+  useEffect(() => { void open(first); }, [first, open]);
+
+  // After a test, let both shops open, then walk through what went differently.
+  useEffect(() => {
+    if (!outcome || !story?.moments.length || still) return;
+    const id = setTimeout(() => { if (useShop.getState().moment === null && !useShop.getState().picked) { tour(true); show(0); } }, 5200);
+    return () => clearTimeout(id);
+  }, [outcome, story, still, show, tour]);
+
+  useEffect(() => {
+    if (!touring || moment === null) return;
+    const id = setTimeout(() => {
+      const list = useShop.getState().story?.moments ?? [];
+      if (moment + 1 < list.length) show(moment + 1);
+      else { tour(false); show(null); look("wide"); clock.rate = 300; }
+    }, 8500);
+    return () => clearTimeout(id);
+  }, [touring, moment, show, look, tour]);
+
+  const view = useMemo(() => (welcome ? (narrow ? VIEWS.introPhone : VIEWS.intro) : viewFor(focus, changed !== null, narrow)), [welcome, focus, changed, narrow]);
+  const hasResult = Boolean(outcome && explanation);
+  const inset = useMemo(() => (welcome ? { left: 0, right: 0, top: 0, bottom: 0 }
+    : narrow ? { left: 0, right: 0, top: 50, bottom: Math.round(deckHeight * 0.96) }
+    : { left: 0, right: hasResult ? 388 : 0, top: 56, bottom: Math.min(200, deckHeight + 10) }), [welcome, narrow, deckHeight, hasResult]);
+
+  const example = () => {
+    setWelcome(false);
+    clock.rate = 75;
+    void test("Raise all prices by 10%", [{ type: "price", product: "all", percent: 10 }]);
+  };
+  const start = () => { setWelcome(false); look("wide"); clock.time = Math.max(clock.time, dayBounds({ shop, changed, story }).from + 1800); };
+  const receipt = shop && outcome && explanation ? <Receipt business={shop.business} outcome={outcome} explanation={explanation} actions={actions} /> : null;
+
+  return (
+    <main className={`street ${hasResult ? "has-result" : ""}`}>
+      <Scene view={view} inset={inset} still={still} drive={!welcome} />
+      {!welcome && <Tags />}
+      <header className="top">
+        <Link href="/" className="logo">Foreshop</Link>
+        {!welcome && shop && <span className="shop-name">{shop.name}</span>}
+        {narrow ? <details className="menu"><summary>Menu</summary><nav aria-label="Main">{nav}</nav></details> : <nav aria-label="Main">{nav}</nav>}
+      </header>
+
+      {welcome && (
+        <section className="intro">
+          <h1 className="wide-type">See your decision play out before you make it</h1>
+          <div className="pitch">
+            <p>Raise a price, hire someone, stay open later. Foreshop opens a copy of your shop next door, sends the same customers to both, and shows you what changes.</p>
+            <div className="row">
+              <button className="btn solid" onClick={example}>Watch a 10% price rise</button>
+              <Link className="btn line" href="/new">Build my own shop</Link>
+              <button className="btn line" onClick={start}>Look around</button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {!welcome && (
+        <div className="deck" ref={deck}>
+          {narrow && hasResult && <div className="tabs"><span className="seg" role="group" aria-label="Show"><button aria-pressed={tab === "day"} onClick={() => setTab("day")}>The day</button><button aria-pressed={tab === "result"} onClick={() => setTab("result")}>The result</button></span></div>}
+          {narrow && hasResult && tab === "result" ? <div className="receipt-wrap">{receipt}</div> : <><Ask /><Day /></>}
+        </div>
+      )}
+      {!narrow && receipt && <div className="receipt-wrap">{receipt}</div>}
+      <Person />
+      <div className={`loading ${ready && shop ? "done" : ""}`} role="status" aria-label="Opening the street"><span className="logo">Foreshop</span><progress max={100} value={Math.max(4, progress)} /></div>
+    </main>
+  );
+}

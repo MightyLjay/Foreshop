@@ -1,0 +1,96 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import type { Business, Change } from "@/engine";
+import { describeAll, describeChange, ideas, money } from "@/insight";
+import { askQuestion } from "@/ask/client";
+import { useShop } from "@/state/shop";
+
+/** Where a decision starts: in your own words, from a suggestion, or with sliders. */
+export function Ask() {
+  const shop = useShop((s) => s.shop);
+  const changes = useShop((s) => s.changes);
+  const busy = useShop((s) => s.busy);
+  const error = useShop((s) => s.error);
+  const { test, clear } = useShop.getState();
+  const [text, setText] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const [manual, setManual] = useState(false);
+  const suggestions = useMemo(() => (shop ? ideas(shop.business).filter((i) => JSON.stringify(i.changes) !== JSON.stringify(changes)).slice(0, 4) : []), [shop, changes]);
+  if (!shop) return null;
+  const b = shop.business;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (reading || busy) return;
+    setNote(null); setReading(true);
+    const r = await askQuestion(text, b);
+    setReading(false);
+    if (!r.ok) { setNote(r.message); return; }
+    setText("");
+    void test(text, r.changes);
+  };
+  const run = (question: string, list: Change[]) => { setNote(null); setManual(false); void test(question, list); };
+
+  if (manual) return <Levers business={b} onRun={(c) => run(describeAll(b, c), c)} onClose={() => setManual(false)} />;
+  return (
+    <section className="card ask" aria-label="Ask a question">
+      {changes.length > 0 ? (
+        <div className="current" style={{ marginBottom: 12 }}>
+          <div>
+            <span className="note">Testing</span>
+            <strong>{changes.map((c) => describeChange(b, c)).join(", and ").replace(/, and (\w)/g, (_, x: string) => `, and ${x.toLowerCase()}`)}</strong>
+          </div>
+          <button className="btn plain small" onClick={() => void clear()}>Clear</button>
+        </div>
+      ) : <label className="title" htmlFor="question">What are you thinking of changing?</label>}
+      <form className="field" onSubmit={submit}>
+        <input id="question" type="text" autoComplete="off" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} placeholder={changes.length ? "Ask about something else" : "Raise coffee prices by 10%"} aria-label="Your question" aria-describedby="ask-note" />
+        <button className="btn solid" disabled={reading || text.trim().length < 3}>{reading ? "Reading" : "Test it"}</button>
+      </form>
+      <p id="ask-note" role="status" className={`note ${error ? "bad" : ""}`} style={{ marginTop: note || error ? 9 : 0 }}>{note ?? error}</p>
+      <div className="ideas">{suggestions.map((i) => <button key={i.question} onClick={() => run(i.question, i.changes)}>{i.question}</button>)}</div>
+      <div className="foot"><button className="link" onClick={() => setManual(true)}>Set it with sliders</button></div>
+    </section>
+  );
+}
+
+function Levers({ business: b, onRun, onClose }: { business: Business; onRun: (c: Change[]) => void; onClose: () => void }) {
+  const open = b.open.flatMap((h, d) => (h ? [{ d, ...h }] : []));
+  const latest = open.length ? Math.max(...open.map((h) => h.to)) : 17;
+  const [product, setProduct] = useState("all");
+  const [percent, setPercent] = useState(0);
+  const [staff, setStaff] = useState(b.staff.count);
+  const [to, setTo] = useState(latest);
+  const [stock, setStock] = useState(0);
+  useEffect(() => { document.getElementById("lever-product")?.focus(); }, []);
+
+  const changes: Change[] = [];
+  if (percent) changes.push({ type: "price", product, percent });
+  if (staff !== b.staff.count) changes.push({ type: "staff", count: staff });
+  if (to !== latest) for (const from of new Set(open.map((h) => h.from))) changes.push({ type: "hours", days: open.filter((h) => h.from === from).map((h) => h.d as 0), from, to: Math.max(from + 1, to) });
+  if (stock) changes.push({ type: "stock", product: "all", percent: stock });
+  const chosen = b.products.find((p) => p.id === product);
+  const hour = (h: number) => (h === 24 ? "12 am" : `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`);
+
+  return (
+    <form className="card ask" aria-label="Set a change with sliders" onSubmit={(e) => { e.preventDefault(); if (changes.length) onRun(changes); }}>
+      <div className="current" style={{ marginBottom: 14 }}><strong>Set your change</strong><button type="button" className="btn plain small" onClick={onClose}>Type it instead</button></div>
+      <div className="levers num">
+        <div className="lever"><label htmlFor="lever-product">Price of</label>
+          <select id="lever-product" value={product} onChange={(e) => setProduct(e.target.value)} style={{ gridColumn: "2 / 4" }}><option value="all">Everything</option>{b.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+        <div className="lever"><label htmlFor="lever-price">Change</label>
+          <input id="lever-price" type="range" min={-25} max={25} value={percent} onChange={(e) => setPercent(+e.target.value)} />
+          <output>{chosen ? money(chosen.price * (1 + percent / 100), b.currency) : `${percent > 0 ? "+" : percent < 0 ? "−" : ""}${Math.abs(percent)}%`}</output></div>
+        <div className="lever"><span id="lever-staff">On shift</span>
+          <span className="stepper" role="group" aria-labelledby="lever-staff"><button type="button" aria-label="One fewer" disabled={staff <= 1} onClick={() => setStaff(staff - 1)}>−</button><button type="button" aria-label="One more" disabled={staff >= 6} onClick={() => setStaff(staff + 1)}>+</button></span>
+          <output>{staff}</output></div>
+        <div className="lever"><label htmlFor="lever-to">Close at</label>
+          <input id="lever-to" type="range" min={Math.max(1, latest - 5)} max={24} value={to} onChange={(e) => setTo(+e.target.value)} /><output>{hour(to)}</output></div>
+        {b.products.some((p) => p.dailyStock !== null) && <div className="lever"><label htmlFor="lever-stock">Daily stock</label>
+          <input id="lever-stock" type="range" min={-50} max={50} step={5} value={stock} onChange={(e) => setStock(+e.target.value)} /><output>{stock > 0 ? "+" : stock < 0 ? "−" : ""}{Math.abs(stock)}%</output></div>}
+      </div>
+      <button className="btn solid" style={{ marginTop: 16, width: "100%" }} disabled={!changes.length}>Test this change</button>
+    </form>
+  );
+}

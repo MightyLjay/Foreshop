@@ -84,12 +84,12 @@ export function weeklyOpenHours(b: Business): number {
 export function cautions(business: Business, changes: Change[]): string[] {
   const notes = new Set<string>();
   for (const c of changes) {
-    if (c.type === "price" && Math.abs(c.percent) > 25) {
+    if (c.type === "price" && Math.abs(c.percent) > 15) {
       notes.add("This price change is larger than any we could check against real sales, so treat the result as a rough guide.");
     }
     if (c.type === "priceTo") {
       const p = business.products.find((x) => x.id === c.product);
-      if (p && Math.abs(c.price / p.price - 1) > 0.25) {
+      if (p && Math.abs(c.price / p.price - 1) > 0.15) {
         notes.add("This price change is larger than any we could check against real sales, so treat the result as a rough guide.");
       }
     }
