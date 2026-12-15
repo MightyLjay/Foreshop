@@ -8,7 +8,7 @@ The log of what was built, what was checked and what is still weak. Each finishe
 | 1. Engine and accuracy test | Done | `phase-1` |
 | 2. Realistic 3D café | Done | `phase-2` |
 | 3. Twin shops | Done | `phase-2` |
-| 4. Questions, explanations and characters | | |
+| 4. Questions, explanations and characters | Done, live AI untested | `phase-4` |
 | 5. Any business from parts | | |
 | 6. Accounts, reality check and walk-in reports | | |
 | 7. 3D enhancement | | |
@@ -50,3 +50,24 @@ They are built as one scene, so they share a tag.
 **Still weak**
 - People are stylised figures without faces.
 - Only the café has been looked at closely.
+
+## Phase 4: questions, explanations and characters
+
+**Built**
+- A question such as "open Sundays 10 to 4" becomes a checked list of changes. AI reads it when a key is set. Built-in rules read it otherwise.
+- Explanations are written from the finished result. Any AI text that contains a number not found in the result is thrown away and the built-in wording is used.
+- Customers can be asked about their visit. Their story is fixed by the simulation; only the wording is generated, and the card says so.
+- Answers are remembered, and there are daily limits for each visitor and for the whole site.
+
+**Checked:** 24 tests with a stand-in model that fails, invents products, invents numbers and returns rubbish. In each case the built-in rules take over.
+
+**Not checked:** a real AI model. That needs a key (see QUESTIONS.md). Everything the site does today runs on the built-in rules.
+
+**Question reading scores** (`pnpm evals`)
+
+| Set | First run | Now |
+|---|---|---|
+| 61 ordinary questions | 57 | 61 |
+| 24 messy questions, written before the rules were tuned | **9** | 24 |
+
+The first-run column is the honest one. The rules were then improved using these same questions, so the second column does not say how they do on new ones.

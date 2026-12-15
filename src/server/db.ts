@@ -1,0 +1,39 @@
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { MIGRATIONS } from "./migrations";
+import * as schema from "./schema";
+
+export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
+interface Raw { run: (sql: string) => Promise<unknown>; rows: (sql: string) => Promise<{ id: string }[]> }
+
+async function migrate(raw: Raw) {
+  await raw.run("create table if not exists _migrations (id text primary key, applied_at timestamptz not null default now())");
+  const done = new Set((await raw.rows("select id from _migrations")).map((r) => r.id));
+  for (const m of MIGRATIONS) if (!done.has(m.id)) await raw.run(`begin; ${m.sql} insert into _migrations (id) values ('${m.id}'); commit;`);
+}
+
+/**
+ * Real Postgres either way. With DATABASE_URL it connects to a server. Without one it runs
+ * Postgres inside the app and keeps the data in .data, so the project starts with no setup.
+ */
+export async function openDb(url = process.env.DATABASE_URL, folder: string | null = path.join(process.cwd(), ".data", "db")): Promise<Db> {
+  if (url) {
+    const [{ default: postgres }, { drizzle }] = await Promise.all([import("postgres"), import("drizzle-orm/postgres-js")]);
+    const sql = postgres(url, { max: 5, prepare: false, onnotice: () => {} });
+    await migrate({ run: (q) => sql.unsafe(q), rows: async (q) => (await sql.unsafe(q)) as unknown as { id: string }[] });
+    return drizzle(sql, { schema }) as unknown as Db;
+  }
+  const [{ PGlite }, { drizzle }] = await Promise.all([import("@electric-sql/pglite"), import("drizzle-orm/pglite")]);
+  if (folder) mkdirSync(folder, { recursive: true });
+  const lite = folder ? new PGlite(folder) : new PGlite();
+  await migrate({ run: (q) => lite.exec(q), rows: async (q) => (await lite.query<{ id: string }>(q)).rows });
+  return drizzle(lite, { schema }) as unknown as Db;
+}
+
+// Development reloads modules often. One connection must survive those reloads.
+const kept = globalThis as unknown as { foreshopDb?: Promise<Db> };
+export function db(): Promise<Db> {
+  kept.foreshopDb ??= openDb().catch((e) => { kept.foreshopDb = undefined; throw e; });
+  return kept.foreshopDb;
+}

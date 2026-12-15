@@ -2,12 +2,15 @@ import { create } from "zustand";
 import { applyChanges, type Business, type Change, type DayStory, type Outcome, type Side, type Visit, type Weekday } from "@/engine";
 import { explain, type Explanation } from "@/insight";
 import type { ShopStyle } from "@/scene/plan";
+import { explainBetter } from "@/ask/client";
 import { clock } from "./clock";
 import { playDay, runTest } from "./sim";
 
 export interface Shop { id: string | null; name: string; business: Business; style: ShopStyle; role: "guest" | "owner" | "viewer" }
 export type Focus = "wide" | Side | { point: [number, number, number] };
-export interface Picked { side: Side; visit: Visit; twin: Visit | undefined }
+export type Picked =
+  | { kind: "customer"; side: Side; visit: Visit; twin: Visit | undefined }
+  | { kind: "staff"; side: Side; index: number };
 
 interface State {
   shop: Shop | null;
@@ -37,7 +40,6 @@ interface State {
   show: (moment: number | null) => void;
   look: (focus: Focus) => void;
   pick: (p: Picked | null) => void;
-  explained: (e: Explanation) => void;
 }
 
 export function dayBounds(s: Pick<State, "shop" | "changed" | "story">): { from: number; to: number } {
@@ -79,6 +81,8 @@ export const useShop = create<State>((set, get) => ({
       const outcome = await runTest(shop.business, changes);
       if (mine !== ticket) return;
       set({ outcome, explanation: explain(outcome, shop.business, changes), busy: false, tab: "result" });
+      const better = await explainBetter(shop.business, changes, outcome);
+      if (mine === ticket && better) set({ explanation: better });
     } catch (e) {
       if (mine === ticket) set({ busy: false, error: e instanceof Error ? e.message : "The test could not run. Try it again." });
     }
@@ -110,5 +114,4 @@ export const useShop = create<State>((set, get) => ({
   pick: (picked) => set(picked ? { picked, touring: false } : { picked }),
   tour: (touring) => set({ touring }),
   setTab: (tab) => set({ tab }),
-  explained: (explanation) => set({ explanation }),
 }));

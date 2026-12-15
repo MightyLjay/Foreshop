@@ -60,13 +60,14 @@ export function Scene({ inset, view, still, drive }: { inset: Insets; view: View
 
   const x = shopX(plans.today.width, "today");
   const span = plans.today.width * 2 + GAP * 2 + 0.1;
-  const choose = (side: Side) => (a: Actor, at: [number, number]) => {
+  const choose = (side: Side) => (who: Actor | number, at: [number, number]) => {
     if (!story) return;
     const day = side === "today" ? story.after : story.before;
-    pick({ side, visit: a.visit, twin: changed ? twinOf(day, a.visit) : undefined });
+    if (typeof who === "number") pick({ kind: "staff", side, index: who });
+    else pick({ kind: "customer", side, visit: who.visit, twin: changed ? twinOf(day, who.visit) : undefined });
     look({ point: [shopX(plans.today.width, side) + at[0], 1.15, at[1]] });
   };
-  const pickedOn = (side: Side) => (picked?.side === side ? picked.visit.customer.id : null);
+  const pickedOn = (side: Side) => (picked?.side !== side ? null : picked.kind === "staff" ? -1 - picked.index : picked.visit.customer.id);
 
   return (
     <Stage view={view} span={span} inset={inset} still={still} drive={drive}>

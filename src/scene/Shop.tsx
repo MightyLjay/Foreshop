@@ -15,7 +15,7 @@ export type Side = keyof typeof PAINT;
 
 interface Props3D {
   side: Side; business: Business; before: Business; plan: ShopPlan; day: DayResult | null; weekday: Weekday;
-  onPick?: (a: Actor, at: [number, number]) => void; thoughts?: { current: Thought[] }; pickedId?: number | null;
+  onPick?: (who: Actor | number, at: [number, number]) => void; thoughts?: { current: Thought[] }; pickedId?: number | null;
 }
 
 const font = (weight: number, size: number) => `${weight} ${size}px "Archivo Variable", Archivo, sans-serif`;

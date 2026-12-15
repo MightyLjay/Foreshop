@@ -13,14 +13,15 @@ import type { ShopPlan, Vec2 } from "./plan";
 export interface Thought { id: number; text: string; x: number; y: number; z: number }
 interface Props {
   day: DayResult; plan: ShopPlan; staffCount: number; open: { from: number; to: number } | null; uniform: string;
-  onPick?: (actor: Actor, at: [x: number, z: number]) => void; thoughts?: { current: Thought[] }; pickedId?: number | null;
+  /** Staff have no actor, only their place behind the counter. */
+  onPick?: (who: Actor | number, at: [x: number, z: number]) => void; thoughts?: { current: Thought[] }; pickedId?: number | null;
 }
 
 const MAX = 120;
 
 interface Body {
   key: number; look: Look; x: number; z: number; yaw: number; path: Vec2[]; phase: Goal["phase"]; goalKey: string;
-  stride: number; sit: number; seatHeight: number; speed: number; work: number; seen: boolean; actor: Actor | null; face: number;
+  stride: number; sit: number; seatHeight: number; speed: number; work: number; seen: boolean; actor: Actor | null; face: number; post: number;
 }
 
 const PARTS: [PartName, 1 | 2, (l: Look) => string, number][] = [
@@ -94,6 +95,7 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
         if (!body) {
           body = makeBody(hash(s * 31 + 7, 77), station.staff.at, { phase: "served", spot: station.staff }, null);
           body.look = { ...body.look, top: "#e9e6df", legs: "#26282c", skirt: false, bag: false };
+          body.post = s;
           bodies.current.set(id, body);
         }
         const sway = busy ? Math.sin(t / 22 + s) * 0.22 : 0;
@@ -130,7 +132,7 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
     if (e.instanceId === undefined || !onPick) return;
     const paired = (e.object.userData as { per?: number }).per ?? 1;
     const body = order.current[Math.floor(e.instanceId / paired)];
-    if (body?.actor) { e.stopPropagation(); onPick(body.actor, [body.x, body.z]); }
+    if (body) { e.stopPropagation(); onPick(body.actor ?? body.post, [body.x, body.z]); }
   };
 
   return (
@@ -151,7 +153,7 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
 function makeBody(seed: number, at: Vec2, goal: Goal, actor: Actor | null): Body {
   return {
     key: seed, look: lookFor(hash(seed, 3)), x: at[0], z: at[1], yaw: goal.spot.face, path: [], phase: goal.phase, goalKey: "",
-    stride: (seed % 100) / 16, sit: 0, seatHeight: 0.46, speed: 0, work: 0, seen: true, actor, face: goal.spot.face,
+    stride: (seed % 100) / 16, sit: 0, seatHeight: 0.46, speed: 0, work: 0, seen: true, actor, face: goal.spot.face, post: 0,
   };
 }
 
