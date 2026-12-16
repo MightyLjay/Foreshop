@@ -1,26 +1,35 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState } from "react";
-import type { Business, Outcome, SweepPoint } from "@/engine";
-import { about, money, verdictOf, type Explanation } from "@/insight";
-import { runSweep } from "@/state/sim";
+import type { Business, Change, Outcome } from "@/engine";
+import { about, breakEven, breakEvenOf, isBet, money, onlyCosts, verdictOf, type Explanation } from "@/insight";
+import { useShop } from "@/state/shop";
 
-export function Receipt({ business, outcome, explanation, actions, explore = true }: { business: Business; outcome: Outcome; explanation: Explanation; actions?: React.ReactNode; explore?: boolean }) {
+/** A round number of futures is a property of the test, not of the world, so the ends are put in words. */
+function odds(o: Outcome): string {
+  const p = o.chanceBetter;
+  if (p >= 0.985) return "Better in nearly every simulated future.";
+  if (p <= 0.015) return "Worse in nearly every simulated future.";
+  return `Better in ${Math.round(p * o.futures)} of ${o.futures} simulated futures.`;
+}
+
+export function Receipt({ business, changes, outcome, explanation, actions, explore = true }: { business: Business; changes: Change[]; outcome: Outcome; explanation: Explanation; actions?: React.ReactNode; explore?: boolean }) {
+  const { find } = useShop.getState();
   const c = business.currency;
   const { before: a, after: b, profitChange: p } = outcome;
+  const has = (type: Change["type"]) => changes.some((x) => x.type === type);
   const rows: [string, string, string][] = [
     ["Customers served", Math.round(a.served).toLocaleString("en-US"), Math.round(b.served).toLocaleString("en-US")],
     ["Sales", money(a.revenue, c), money(b.revenue, c)],
     ["Goods", money(-a.goodsCost, c), money(-b.goodsCost, c)],
     ["Unsold stock", money(-a.wasteCost, c), money(-b.wasteCost, c)],
     ["Wages", money(-a.wages, c), money(-b.wages, c)],
-    ["Rent and bills", money(-a.fixed, c), money(-b.fixed, c)],
+    [has("delivery") && has("spend") ? "Rent, bills, fees and extras" : has("delivery") ? "Rent, bills and fees" : has("spend") ? "Rent, bills and extras" : "Rent and bills", money(-a.fixed, c), money(-b.fixed, c)],
   ];
   const flat = p.low === 0 && p.high === 0;
   return (
     <article className="receipt" aria-label="Result">
       <h2 className={`wide-type ${flat ? "" : verdictOf(outcome)}`}>{explanation.headline}</h2>
-      {!flat && <p className="sub">Most likely between <b>{money(about(p.low), c, true)}</b> and <b>{money(about(p.high), c, true)}</b> a week. Better in {Math.round(outcome.chanceBetter * outcome.futures)} of {outcome.futures} simulated futures.</p>}
+      {!flat && <p className="sub">Most likely between <b>{money(about(p.low), c, true)}</b> and <b>{money(about(p.high), c, true)}</b> a week. {odds(outcome)}</p>}
       <table className="num">
         <caption className="sr">An average week in both shops</caption>
         <thead><tr><th scope="col">Average week</th><th scope="col">Today</th><th scope="col">With change</th></tr></thead>
@@ -29,6 +38,7 @@ export function Receipt({ business, outcome, explanation, actions, explore = tru
           <tr className="total"><th scope="row">Profit</th><td>{money(a.profit, c)}</td><td>{money(b.profit, c)}</td></tr>
         </tbody>
       </table>
+      <Stakes outcome={outcome} changes={changes} currency={c} />
       {!flat && <section><h3>How sure is this?</h3><Spread outcome={outcome} currency={c} /><p className="source"><Link href="/proof">See how its predictions compare with real shops</Link></p></section>}
       {explanation.reasons.length > 0 && (
         <section>
@@ -38,7 +48,11 @@ export function Receipt({ business, outcome, explanation, actions, explore = tru
         </section>
       )}
       {explanation.cautions.length > 0 && <section className="caution" aria-label="What to be careful about">{explanation.cautions.map((x) => <p key={x}>{x}</p>)}</section>}
-      {explore && <Best business={business} />}
+      {explore && <section><h3>Look for a better choice</h3><div className="actions">
+        <button className="btn plain small" onClick={() => void find({ find: "price", product: "all" })}>Compare prices</button>
+        <button className="btn plain small" onClick={() => void find({ find: "staff" })}>Compare staff levels</button>
+        <button className="btn plain small" onClick={() => void find({ find: "hours" })}>Compare hours</button>
+      </div></section>}
       {actions && <section className="actions">{actions}</section>}
     </article>
   );
@@ -60,57 +74,38 @@ function Spread({ outcome, currency }: { outcome: Outcome; currency: string }) {
     <svg className="spread num" viewBox={`0 0 ${W} ${H + 20}`} role="img" aria-label={`${worse} of ${spread.length} simulated futures make less profit, ${spread.length - worse} make the same or more`}>
       {counts.map((n, i) => n > 0 && <rect key={i} x={i * w + 0.75} width={Math.max(1, w - 1.5)} y={H - (n / top) * (H - 4)} height={(n / top) * (H - 4)} fill={i + first < 0 ? "var(--loss)" : "var(--gain)"} />)}
       <line x1={zero} x2={zero} y1={0} y2={H + 3} stroke="var(--ink)" strokeWidth="1.5" />
-      <text x={Math.min(W - 60, Math.max(0, zero + 5))} y={10}>No change</text>
+      <text x={zero > W - 66 ? zero - 5 : zero + 5} textAnchor={zero > W - 66 ? "end" : "start"} y={10}>No change</text>
       <text x={0} y={H + 16}>{money(about(lo), currency, true)}</text>
       <text x={W} y={H + 16} textAnchor="end">{money(about(hi), currency, true)} a week</text>
     </svg>
   );
 }
 
-/** Tries a range of prices or staff numbers and shows where profit peaks. */
-function Best({ business }: { business: Business }) {
-  const [lever, setLever] = useState<"price" | "staff" | null>(null);
-  const [points, setPoints] = useState<SweepPoint[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const asked = useRef(0);
-  const go = async (l: "price" | "staff") => {
-    const mine = ++asked.current;
-    setLever(l); setPoints(null); setFailed(false);
-    try { const got = await runSweep(business, l); if (mine === asked.current) setPoints(got); } catch { if (mine === asked.current) setFailed(true); }
-  };
-  const c = business.currency;
-  const best = points?.reduce((m, p) => (p.profit > m.profit ? p : m));
-  const edge = best && points && lever === "price" && best === points.at(-1);
-  const name = (v: number) => (lever === "price" ? (v > 0 ? `+${v}%` : v < 0 ? `−${-v}%` : "Now") : String(v));
-  const max = points ? Math.max(1, ...points.map((p) => Math.abs(p.profit))) : 1;
+/** Where the break-even point lies, next to the number of customers the test expects. */
+function Stakes({ outcome, changes, currency }: { outcome: Outcome; changes: Change[]; currency: string }) {
+  const e = breakEven(outcome), text = breakEvenOf(outcome, changes, currency);
+  if (!e || !text) return null;
+  const pts = [0, e.needed, e.low, e.high], pad = Math.max(3, (Math.max(...pts) - Math.min(...pts)) * 0.14);
+  const lo = Math.min(...pts) - pad, hi = Math.max(...pts) + pad, W = 328;
+  const x = (v: number) => ((v - lo) / (hi - lo)) * W, label = (n: number) => `${Math.round(n) > 0 ? "+" : Math.round(n) < 0 ? "−" : ""}${Math.abs(Math.round(n)).toLocaleString("en-US")}`;
+  const show = !isBet(changes) && !onlyCosts(changes);
+  const end = (v: number): "start" | "middle" | "end" => (x(v) < 44 ? "start" : x(v) > W - 44 ? "end" : "middle");
   return (
     <section>
-      <h3>Find the best setting</h3>
-      <div className="actions">
-        <button className="btn plain small" aria-pressed={lever === "price"} onClick={() => go("price")}>Compare prices</button>
-        <button className="btn plain small" aria-pressed={lever === "staff"} onClick={() => go("staff")}>Compare staff levels</button>
-      </div>
-      {lever && !points && !failed && <p className="note" style={{ marginTop: 10 }} role="status">Trying each option in the simulator</p>}
-      {failed && <p className="note bad" style={{ marginTop: 10 }}>The comparison could not run. Try it again.</p>}
-      {points && best && (
-        <figure style={{ marginTop: 12 }}>
-          <svg className="spread num" viewBox="0 0 328 118" role="img" aria-label={points.map((p) => `${name(p.value)}: ${money(about(p.profit), c, true)} a week`).join(", ")}>
-            {points.map((p, i) => {
-              const w = 328 / points.length, h = (Math.abs(p.profit) / max) * 36;
-              return (
-                <g key={p.value} transform={`translate(${i * w},0)`}>
-                  <rect x={4} width={w - 8} y={p.profit >= 0 ? 54 - h : 54} height={Math.max(1.5, h)} fill={p.profit >= 0 ? "var(--gain)" : "var(--loss)"} opacity={p === best ? 1 : 0.45} />
-                  <text x={w / 2} y={p.profit >= 0 ? 48 - h : 68 + h} textAnchor="middle" style={{ fontSize: 10.5, fontWeight: p === best ? 700 : 400 }}>{p.profit === 0 ? "0" : money(about(p.profit), c, true)}</text>
-                  <text x={w / 2} y={116} textAnchor="middle" style={{ fontWeight: p === best ? 700 : 400, fill: "var(--ink)" }}>{name(p.value)}</text>
-                </g>
-              );
-            })}
+      <h3>What has to be true</h3>
+      <p>{text}</p>
+      {show && (
+        <figure style={{ marginTop: 10 }}>
+          <svg className="spread num" viewBox={`0 0 ${W} 62`} role="img" aria-label={`Customers a week compared with today. Break-even at ${label(e.needed)}. The test expects ${label(e.expected)}, between ${label(e.low)} and ${label(e.high)}.`}>
+            <rect x={0} y={26} width={x(e.needed)} height={12} fill="var(--loss)" opacity={0.2} />
+            <rect x={x(e.needed)} y={26} width={W - x(e.needed)} height={12} fill="var(--gain)" opacity={0.24} />
+            <rect x={x(e.low)} y={29.5} width={Math.max(2, x(e.high) - x(e.low))} height={5} rx={2.5} fill="var(--change)" />
+            <circle cx={x(e.expected)} cy={32} r={5.5} fill="var(--change)" stroke="var(--paper)" strokeWidth={2} />
+            <line x1={x(e.needed)} x2={x(e.needed)} y1={17} y2={42} stroke="var(--ink)" strokeWidth={1.5} />
+            <text x={x(e.needed)} y={12} textAnchor={end(e.needed)} style={{ fill: "var(--ink)", fontWeight: 650 }}>Break-even {label(e.needed)}</text>
+            <text x={x(e.expected)} y={57} textAnchor={end(e.expected)}>Expected {label(e.expected)}</text>
           </svg>
-          <figcaption className="note">
-            {lever === "price"
-              ? best.value === 0 ? "Today's prices do best in this range." : `${name(best.value)} does best in this range.${edge ? " Profit is still rising at the edge, but customers may react more strongly than our data shows, so raise prices in small steps." : ""}`
-              : `${best.value} ${business.staff.title}${best.value === 1 ? "" : "s"} on shift does best${best.value === business.staff.count ? ", the same as today" : ""}.`} Change in weekly profit.
-          </figcaption>
+          <figcaption className="source">Customers a week, compared with today. The blue bar covers the middle 80% of simulated futures.</figcaption>
         </figure>
       )}
     </section>

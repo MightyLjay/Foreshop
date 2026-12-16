@@ -95,6 +95,8 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 .current { display: flex; align-items: flex-start; gap: 12px; justify-content: space-between; }
 .current strong { display: block; font-weight: 680; font-size: 17px; line-height: 1.25; }
 
+.check { margin-top: 12px; padding-top: 12px; border-top: 1.5px solid var(--line); display: grid; gap: 8px; }
+
 /* Levers */
 .levers { display: grid; gap: 13px; }
 .lever { display: grid; grid-template-columns: 92px 1fr 62px; gap: 10px; align-items: center; font-size: 14px; }
@@ -165,6 +167,20 @@ input[type=range] { width: 100%; accent-color: var(--change); margin: 0; }
 .spread { display: block; width: 100%; height: auto; overflow: visible; }
 .spread text { font-size: 12px; fill: var(--soft); }
 .source { margin-top: 8px; font-size: 13px; color: var(--soft); }
+
+/* Choices compared */
+.finder header { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
+.finder header .icon { margin: -8px -10px 0 0; }
+.finder .scale { display: flex; justify-content: space-between; margin-top: 16px; padding-bottom: 5px; border-bottom: 1.5px solid var(--ink); font-size: 13px; color: var(--soft); }
+.finder li > * { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; width: 100%; text-align: left; padding: 8px 0 7px; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+.finder li > button:hover:not(:disabled) { background: var(--wash); box-shadow: -8px 0 var(--wash), 8px 0 var(--wash); }
+.finder li .name { font-weight: 560; } .finder li .num { font-weight: 640; text-align: right; min-height: 1.45em; }
+.finder li.pick .name, .finder li.pick .num { color: var(--gain); font-weight: 720; }
+.finder .range { grid-column: 1 / 3; position: relative; height: 14px; }
+.finder .range u { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--ink); }
+.finder .range i { position: absolute; top: 4px; height: 6px; border-radius: 3px; background: var(--change); opacity: .28; }
+.finder .range b { position: absolute; top: 1px; width: 5px; height: 12px; margin-left: -2.5px; border-radius: 1.5px; background: var(--gain); }
+.finder .range b.down { background: var(--loss); }
 
 /* Person card */
 .person:focus { outline: none; }

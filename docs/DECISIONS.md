@@ -28,3 +28,10 @@ Why things are the way they are, newest last. Change one by adding a new entry t
 24. **Small shops only.** At most 1,000 customers a day. Beyond that a shop is run differently, and tests would be slow for everyone.
 25. **Build only what the camera can see.** The camera always looks from the park towards the shops, so the backs of distant houses are left out. The whole town is a handful of merged shapes and costs almost nothing per frame.
 26. **The visitor holds the camera.** Once someone turns or zooms the view, nothing moves it until they ask to see something else.
+27. **Price sensitivity starts at 1.2.** Replaces entry 4. The published 0.7 to 0.8 is for every restaurant in a region raising prices together ([Allegretto and Reich](https://irle.berkeley.edu/wp-content/uploads/2016/11/Are-Local-Minimum-Wages-Absorbed-by-Price-Increases.pdf) use 0.71). A shop that does it alone loses more. No study of a single small shop was found, so this is a judgement, stated on the accuracy page.
+28. **The break-even point comes first.** It depends only on what one customer is worth, not on how many we expect, so it stays true even if the price assumption is wrong.
+29. **Ask when unsure.** Foreshop tests a question straight away only when every word, product and percentage was used. Otherwise it shows what it understood and waits. Softens entry 22: a partly understood question is now shown instead of refused.
+30. **Guesses are labelled.** When a question leaves out a number, such as how many customers are students, a typical one is filled in and named next to the result.
+31. **A choice is recommended only when at least 80% of futures agree.** Otherwise the comparison says there is no safe choice, even when one option has the highest average.
+32. **Costs of ads are not judged.** Nobody can know what an ad brings, so the result says how many extra customers would pay for it.
+33. **The first demo removes a barista.** A 10% price rise is now too close to call, which is honest but a poor first impression. One barista fewer saves wages, loses more in sales, and shows why in the queue.

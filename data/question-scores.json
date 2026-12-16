@@ -23,9 +23,27 @@
       "declined": 0,
       "wrong": 0,
       "total": 26
+    },
+    "rules, owners set": {
+      "right": 50,
+      "declined": 0,
+      "wrong": 0,
+      "total": 50
+    },
+    "rules, blind set": {
+      "right": 60,
+      "declined": 0,
+      "wrong": 0,
+      "total": 60
+    },
+    "rules, blind2 set": {
+      "right": 60,
+      "declined": 0,
+      "wrong": 0,
+      "total": 60
     }
   },
-  "note": "The rules were improved using every set, so only the first run of each was on unseen questions. The tricky set was collected because the rules got all of it wrong.",
+  "note": "The rules were improved using every set, so only the first run of each was on unseen questions. The tricky set was collected because the rules got all of it wrong. The blind set was written by someone who had not seen the rules.",
   "firstRun": {
     "main": {
       "right": 57,
@@ -42,6 +60,23 @@
     "fresh": {
       "right": 20,
       "total": 26
+    },
+    "owners": {
+      "right": 9,
+      "wrong": 7,
+      "total": 50
+    },
+    "blind": {
+      "right": 37,
+      "wrong": 6,
+      "total": 60,
+      "caught": 5
+    },
+    "blind2": {
+      "right": 47,
+      "wrong": 8,
+      "total": 60,
+      "caught": 6
     }
   }
 }

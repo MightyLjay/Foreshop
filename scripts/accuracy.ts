@@ -1,5 +1,5 @@
 /**
- * Scores the engine against real sales it has not seen, next to two simple guesses.
+ * Scores the engine against real sales it has not seen, next to three simple guesses.
  * Run with: pnpm accuracy. Writes data/accuracy.json and docs/ACCURACY.md.
  * Settings were fixed before looking at the scores. Bad results are reported too.
  */
@@ -16,12 +16,14 @@ const bakery: Sale[] = read("data/bakery-visits.csv").map(([date, hour, ticket, 
 const HORIZON = 28;
 const MIN_HISTORY = 70;
 const FUTURES = 200;
+/** Days in the plain average. It is the strongest simple guess we found, so it is the one to beat. */
+const RECENT = 56;
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const pct = (x: number) => Math.round(x * 1000) / 10;
 
 interface Window {
   from: string; to: string; actual: number; engine: number; low: number; high: number;
-  repeatLastMonth: number; longAverage: number; inRange: boolean; days: { date: string; actual: number; engine: number }[];
+  repeatLastMonth: number; recentAverage: number; longAverage: number; inRange: boolean; days: { date: string; actual: number; engine: number }[];
 }
 
 function forecast(sales: Sale[], staff: number) {
@@ -58,16 +60,17 @@ function forecast(sales: Sale[], staff: number) {
     const high = quantile(totals, 0.9);
     windows.push({
       from: start, to: end, actual, engine: Math.round(quantile(totals, 0.5)), low: Math.round(low), high: Math.round(high),
-      repeatLastMonth: Math.round(avg(recent) * target.length), longAverage: Math.round(avg([...pastDaily.values()]) * target.length),
+      repeatLastMonth: Math.round(avg(recent) * target.length),
+      recentAverage: Math.round(avg(pastDates.filter((d) => d >= addDays(start, -RECENT)).map((d) => pastDaily.get(d)!)) * target.length), longAverage: Math.round(avg([...pastDaily.values()]) * target.length),
       inRange: actual >= low && actual <= high,
       days: target.map((date, i) => ({ date, actual: daily.get(date)!, engine: Math.round(perDay[i]! * 10) / 10 })),
     });
   }
-  const error = (k: "engine" | "repeatLastMonth" | "longAverage") => pct(sum(windows.map((w) => Math.abs(w[k] - w.actual) / w.actual)) / windows.length);
+  const error = (k: "engine" | "repeatLastMonth" | "recentAverage" | "longAverage") => pct(sum(windows.map((w) => Math.abs(w[k] - w.actual) / w.actual)) / windows.length);
   const allDays = windows.flatMap((w) => w.days);
   return {
     windows,
-    monthError: { engine: error("engine"), repeatLastMonth: error("repeatLastMonth"), longAverage: error("longAverage") },
+    monthError: { engine: error("engine"), repeatLastMonth: error("repeatLastMonth"), recentAverage: error("recentAverage"), longAverage: error("longAverage") },
     dayError: Math.round((sum(allDays.map((d) => Math.abs(d.engine - d.actual))) / allDays.length) * 10) / 10,
     averageDay: Math.round((sum(allDays.map((d) => d.actual)) / allDays.length) * 10) / 10,
     inRange: windows.filter((w) => w.inRange).length,
@@ -123,9 +126,9 @@ const result = { horizonDays: HORIZON, bakery: forecast(bakery, 2), coffee: fore
 fs.writeFileSync("data/accuracy.json", JSON.stringify(result, null, 1) + "\n");
 
 const table = (f: ReturnType<typeof forecast>) => [
-  "| Month tested | Real customers | Foreshop | Likely range | Repeat last month | Long-run average |", "|---|---:|---:|---:|---:|---:|",
-  ...f.windows.map((w) => `| ${w.from} to ${w.to} | ${w.actual} | ${w.engine} | ${w.low}–${w.high}${w.inRange ? "" : " (missed)"} | ${w.repeatLastMonth} | ${w.longAverage} |`),
-  `| **Average error** | | **${f.monthError.engine}%** | ${f.inRange} of ${f.windows.length} in range | ${f.monthError.repeatLastMonth}% | ${f.monthError.longAverage}% |`,
+  "| Month tested | Real customers | Foreshop | Likely range | Average of the last 8 weeks | Repeat last month | Long-run average |", "|---|---:|---:|---:|---:|---:|---:|",
+  ...f.windows.map((w) => `| ${w.from} to ${w.to} | ${w.actual} | ${w.engine} | ${w.low}–${w.high}${w.inRange ? "" : " (missed)"} | ${w.recentAverage} | ${w.repeatLastMonth} | ${w.longAverage} |`),
+  `| **Average error** | | **${f.monthError.engine}%** | ${f.inRange} of ${f.windows.length} in range | ${f.monthError.recentAverage}% | ${f.monthError.repeatLastMonth}% | ${f.monthError.longAverage}% |`,
 ].join("\n");
 fs.writeFileSync("docs/ACCURACY.md", `# Accuracy
 

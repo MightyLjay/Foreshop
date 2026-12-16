@@ -24,11 +24,10 @@ const answer = z.object({
   staffCount: z.number(), wagePerHour: z.number().nullish(), staffTitle: z.string().nullish(), opens: z.number(), closes: z.number(), closedDays: z.array(z.number()).nullish(), rentPerWeek: z.number().nullish(), wallColor: z.string().nullish(), plants: z.number().nullish(),
 });
 
-/** Uses the model's suggestion only if the finished shop passes the same checks as one typed by hand. */
-export async function designShop(ctx: Context, description: string, currency: string): Promise<{ draft: Draft; source: Source }> {
-  const plain = () => ({ draft: draftFromText(description, currency), source: "rules" as const });
-  const got = answer.safeParse(await askModel(ctx, "design", SYSTEM, JSON.stringify({ description, usualCurrency: currency }), SCHEMA));
-  if (!got.success) return plain();
+/** Turns the model's answer into a shop, or null unless it passes the same checks as one typed by hand. */
+function readDraft(raw: unknown): Draft | null {
+  const got = answer.safeParse(raw);
+  if (!got.success) return null;
   const a = got.data, base = draftFrom(kindOf(a.kind), a.currency);
   const made = {
     ...base, name: a.name?.trim().slice(0, 40) || base.name, customersPerDay: Math.min(MAX_CUSTOMERS, a.customersPerDay), busiestDay: a.busiestDay ?? base.busiestDay,
@@ -39,5 +38,10 @@ export async function designShop(ctx: Context, description: string, currency: st
     style: { ...base.style, ...(a.wallColor && /^#[0-9a-f]{6}$/i.test(a.wallColor) ? { wallTint: a.wallColor } : {}), ...(a.plants != null ? { greenery: Math.min(4, Math.max(0, Math.round(a.plants))) } : {}) },
   } as Omit<Draft, "rentPerWeek">;
   const checked = draftSchema.safeParse({ ...made, rentPerWeek: a.rentPerWeek ?? guessRent(made) });
-  return checked.success ? { draft: checked.data, source: "model" } : plain();
+  return checked.success ? checked.data : null;
+}
+
+export async function designShop(ctx: Context, description: string, currency: string): Promise<{ draft: Draft; source: Source }> {
+  const draft = await askModel(ctx, "design", SYSTEM, JSON.stringify({ description, usualCurrency: currency }), SCHEMA, readDraft);
+  return draft ? { draft, source: "model" } : { draft: draftFromText(description, currency), source: "rules" };
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Visit } from "@/engine";
+import { LEAVE_REASONS, type Visit } from "@/engine";
 import { businessSchema } from "@/ask/business";
 import { talk } from "@/server/ai";
 import { aiContext } from "@/server/context";
@@ -8,7 +8,7 @@ import { route } from "@/server/http";
 const n = z.number().finite();
 const visit = z.object({
   customer: z.object({ id: n, seed: n, arrival: n, threshold: n, patience: n, switchDraw: n, extraDraw: n, speed: n, stay: n }),
-  bought: z.boolean(), reason: z.enum(["price", "queue", "soldout", "closed", "missing"]).optional(), isNew: z.boolean(),
+  bought: z.boolean(), reason: z.enum(LEAVE_REASONS).optional(), isNew: z.boolean(),
   wanted: z.string().max(60), items: z.array(z.string().max(60)).max(60), spent: n, arrive: n, serveStart: n, serveEnd: n, leave: n, server: n,
 }) satisfies z.ZodType<Visit>;
 const input = z.object({

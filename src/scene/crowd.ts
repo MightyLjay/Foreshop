@@ -19,6 +19,7 @@ export interface Goal { phase: Phase; spot: Spot }
 
 export const THOUGHTS: Record<LeaveReason, string> = {
   price: "Too expensive now", queue: "This queue is too long", soldout: "They sold out", closed: "Oh, it's closed", missing: "They stopped selling it",
+  full: "There's nowhere to sit", away: "I'll go somewhere else",
 };
 
 export function castActors(day: DayResult, plan: ShopPlan): Actor[] {

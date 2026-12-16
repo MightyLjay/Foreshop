@@ -1,15 +1,17 @@
 import { create } from "zustand";
 import { applyChanges, type Belief, type Business, type Change, type DayStory, type Outcome, type Side, type Visit, type Weekday } from "@/engine";
-import { explain, type Explanation } from "@/insight";
+import { explain, optionsFor, type Explanation, type Goal, type Option } from "@/insight";
 import { meetingKey, nextToMeet } from "@/insight/meet";
 import type { ShopStyle } from "@/scene/plan";
 import { explainBetter } from "@/ask/client";
 import { clock, hold, play, release } from "./clock";
-import { playDay, runTest } from "./sim";
+import { playDay, runTest, tryOption } from "./sim";
 
 export interface Shop { id: string | null; name: string; business: Business; style: ShopStyle; role: "guest" | "owner" | "viewer"; belief?: Belief | null }
 /** A result that was saved earlier, so a report always shows exactly what was shared. */
 export interface Known { outcome: Outcome; explanation: Explanation }
+/** Many choices being tried for one goal, such as the best price. */
+export interface Finding { goal: Goal; options: Option[]; failed?: boolean }
 export type Focus = "wide" | Side | { point: [number, number, number] };
 export type Picked =
   /** `follow` asks the camera to go to them, because nobody clicked on them in the street. */
@@ -24,6 +26,7 @@ interface State {
   story: DayStory | null;
   outcome: Outcome | null;
   explanation: Explanation | null;
+  finding: Finding | null;
   weekday: Weekday | undefined;
   busy: boolean;
   error: string | null;
@@ -46,6 +49,9 @@ interface State {
   setTab: (t: "day" | "result") => void;
   open: (shop: Shop) => Promise<void>;
   test: (question: string, changes: Change[], weekday?: Weekday, known?: Known) => Promise<void>;
+  /** Tries every choice for a goal, one after another, and shows them side by side. */
+  find: (goal: Goal) => Promise<void>;
+  stopFinding: () => void;
   /** Swaps the shop on screen while it is being built, without restarting the day. */
   preview: (shop: Shop, story: DayStory) => void;
   clear: () => Promise<void>;
@@ -65,6 +71,7 @@ export function dayBounds(s: Pick<State, "shop" | "changed" | "story">): { from:
 let ticket = 0;
 /** Choosing a weekday must not cancel a test that is still running, so it counts separately. */
 let dayTicket = 0;
+let search = 0;
 /** Starts the clock somewhere in the day that is now on screen. */
 const startAt = (s: Pick<State, "shop" | "changed" | "story">, at: (from: number, to: number) => number) => {
   const { from, to } = dayBounds(s);
@@ -81,12 +88,12 @@ let met = new Set<string>();
 let metIn: DayStory | null = null;
 
 export const useShop = create<State>((set, get) => ({
-  shop: null, question: "", changes: [], changed: null, story: null, outcome: null, explanation: null,
+  shop: null, question: "", changes: [], changed: null, story: null, outcome: null, explanation: null, finding: null,
   weekday: undefined, busy: false, error: null, focus: "today", moment: null, picked: null, touring: false, taken: false, looks: 0, tab: "day",
 
   open: async (shop) => {
     const mine = ++ticket;
-    set({ shop, question: "", changes: [], changed: null, outcome: null, explanation: null, story: null, picked: null, moment: null, touring: false, taken: false, tab: "day", focus: "today", error: null, weekday: undefined, busy: false });
+    set({ shop, question: "", changes: [], changed: null, outcome: null, explanation: null, finding: null, story: null, picked: null, moment: null, touring: false, taken: false, tab: "day", focus: "today", error: null, weekday: undefined, busy: false });
     const story = await playDay(shop.business, []);
     if (mine !== ticket) return;
     set({ story });
@@ -97,7 +104,7 @@ export const useShop = create<State>((set, get) => ({
   preview: (shop, story) => {
     const first = get().shop === null;
     ticket++;
-    set({ shop, story, question: "", changes: [], changed: null, outcome: null, explanation: null, picked: null, moment: null, error: null, weekday: undefined, focus: "today", busy: false });
+    set({ shop, story, question: "", changes: [], changed: null, outcome: null, explanation: null, finding: null, picked: null, moment: null, error: null, weekday: undefined, focus: "today", busy: false });
     startAt(get(), (from, to) => (first || clock.time < from || clock.time > to - 1800 ? from + (to - from) * 0.3 : clock.time));
   },
 
@@ -105,7 +112,7 @@ export const useShop = create<State>((set, get) => ({
     const { shop } = get();
     if (!shop) return;
     const mine = ++ticket;
-    set({ busy: true, error: null, picked: null, touring: false, taken: false, tab: "day" });
+    set({ busy: true, error: null, finding: null, picked: null, touring: false, taken: false, tab: "day" });
     try {
       const changed = applyChanges(shop.business, changes);
       const story = await playDay(shop.business, changes, weekday);
@@ -123,6 +130,23 @@ export const useShop = create<State>((set, get) => ({
       if (mine === ticket) set({ busy: false, error: e instanceof Error ? e.message : "The test could not run. Try it again." });
     }
   },
+
+  find: async (goal) => {
+    const { shop } = get();
+    if (!shop) return;
+    const mine = ++search, options = optionsFor(shop.business, goal);
+    set({ finding: { goal, options }, tab: "result", picked: null, touring: false, error: null });
+    try {
+      for (const [i, o] of options.entries()) {
+        // Today against today is always zero, so it needs no simulation.
+        const result = o.changes.length ? await tryOption(shop.business, o.changes, shop.belief) : { low: 0, likely: 0, high: 0, chance: 0 };
+        const now = get().finding;
+        if (mine !== search || !now || get().shop !== shop) return;
+        set({ finding: { goal, options: now.options.map((x, k) => (k === i ? { ...x, result } : x)) } });
+      }
+    } catch { const now = get().finding; if (mine === search && now) set({ finding: { ...now, failed: true } }); }
+  },
+  stopFinding: () => { search++; set({ finding: null, tab: get().outcome ? "result" : "day" }); },
 
   clear: async () => { const { shop, open } = get(); if (shop) await open(shop); },
 

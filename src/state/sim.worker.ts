@@ -1,17 +1,18 @@
 import { toBusiness, type Draft } from "@/insight/draft";
 import { spreadFor } from "@/insight/reality";
-import { simulate, sweep, typicalDay, type Belief, type Business, type Change, type DayStory, type Outcome, type SweepPoint, type Weekday, type WeekNumbers } from "@/engine";
+import { scoreOf, type Option } from "@/insight/find";
+import { simulate, typicalDay, type Belief, type Business, type Change, type DayStory, type Outcome, type Weekday, type WeekNumbers } from "@/engine";
 
 export type Job =
   | { id: number; kind: "day"; business: Business; changes: Change[]; weekday?: Weekday }
   | { id: number; kind: "test"; business: Business; changes: Change[]; belief?: Belief | null }
   | { id: number; kind: "build"; draft: Draft }
-  | { id: number; kind: "sweep"; business: Business; lever: "price" | "staff" };
+  | { id: number; kind: "try"; business: Business; changes: Change[]; belief?: Belief | null };
 export type Answer =
   | { id: number; kind: "day"; story: DayStory }
   | { id: number; kind: "test"; outcome: Outcome }
   | { id: number; kind: "build"; business: Business; story: DayStory; week: WeekNumbers }
-  | { id: number; kind: "sweep"; points: SweepPoint[] }
+  | { id: number; kind: "try"; result: NonNullable<Option["result"]> }
   | { id: number; kind: "error"; message: string };
 
 export function run(job: Job): Answer {
@@ -23,10 +24,8 @@ export function run(job: Job): Answer {
   const { business } = job;
   if (job.kind === "day") return { id, kind: "day", story: typicalDay(business, job.changes, job.weekday) };
   if (job.kind === "test") return { id, kind: "test", outcome: simulate(business, { title: "", changes: job.changes }, { spread: spreadFor(job.belief) }) };
-  const points = job.lever === "price"
-    ? sweep(business, [-15, -10, -5, 0, 5, 10, 15], (v) => (v ? [{ type: "price", product: "all", percent: v }] : []))
-    : sweep(business, [-2, -1, 0, 1, 2].map((d) => business.staff.count + d).filter((n) => n >= 1), (v) => (v === business.staff.count ? [] : [{ type: "staff", count: v }]));
-  return { id, kind: "sweep", points };
+  // Enough futures to rank many choices quickly. Choosing one runs the full test.
+  return { id, kind: "try", result: scoreOf(simulate(business, { title: "", changes: job.changes }, { futures: 60, weeks: 2, spread: spreadFor(job.belief) })) };
 }
 
 if (typeof self !== "undefined" && "postMessage" in self && typeof (self as { document?: unknown }).document === "undefined") {

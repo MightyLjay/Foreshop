@@ -200,3 +200,31 @@ Zooming out used to show a thin wall with floating chimneys, an empty sky and th
 - Nothing is built behind the camera, so the view cannot turn all the way round.
 - Cars are parked. Nothing moves in the town except people near the shops.
 - The scene has not been tried on a real phone, only at phone size on a computer.
+
+## Phase 10: answers worth trusting
+
+A review of the whole system found that some answers could not be believed: almost every price rise looked profitable, adding a $5,000 item to the menu drove regulars away, and only 9 of 50 new everyday questions were understood.
+
+**Fixed in the simulator**
+- **Price reaction** starts at 1.2 instead of 0.8. The old number describes a whole industry raising prices together, not one shop doing it alone.
+- **New products** that cost too much are simply not bought. Before, they cost the shop its regulars.
+- **Closed doors.** About a quarter of the people who find the shop closed now come at another time.
+
+**Built**
+- **What has to be true.** Every result says how many customers a decision can lose, or must win, before it stops paying. An owner can check that number against real life.
+- **"Do you mean…?"** When a word was not understood or a number had to be filled in, Foreshop shows its reading and waits for a yes.
+- **The best choice.** "What is the best price?" or "5% or 10%?" now tries every option and shows its whole range. It says "No safe choice here" when a gain could as easily be a loss.
+- **Fairer accuracy page.** It now includes the simple guess that beats the simulator, and says what changed and why.
+
+**The language model, when a key is set**
+- An answer is remembered only after it has passed its checks.
+- Each sentence of an explanation must match one fact, including its number and its direction.
+- Both models together now answer before the page stops waiting.
+
+**Checked**
+- 306 questions with known answers. Two sets of 60 were written without any knowledge of the rules: 37 right on the first, then 47 on the second after improvements.
+- 217 tests, including the break-even point worked out a second way.
+
+**Still weak**
+- No study we found measures how customers of one small shop react to its prices, so 1.2 remains a judgement.
+- The second unseen set still had two misreadings that went through without a question. Both are fixed, but others will exist.

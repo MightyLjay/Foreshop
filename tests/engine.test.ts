@@ -80,7 +80,7 @@ describe("decisions move results in the right direction", () => {
   it("matches the price sensitivity it was given", () => {
     const roomy = { ...cafe, staff: { ...cafe.staff, count: 12 }, switchChance: 0, itemsPerVisit: 1, products: cafe.products.map((p) => ({ ...p, dailyStock: null })) };
     const r = simulate(roomy, test([{ type: "price", product: "all", percent: 10 }]), { futures: 60, weeks: 2, spread: { demand: 0, price: 0.0001, patience: 0, unseen: 0 } });
-    expect(r.after.served / r.before.served).toBeCloseTo(1.1 ** -0.8, 1);
+    expect(Math.abs(r.after.served / r.before.served - Math.exp(-0.1 * cafe.priceSensitivity))).toBeLessThan(0.01);
   });
 
   it("more staff shortens the wait and costs more in wages", () => {

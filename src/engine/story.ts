@@ -1,7 +1,6 @@
-import { drawCustomers, EXPECTED, reachCap, runDay } from "./day";
+import { drawCustomers, EXPECTED, reachCap, runDay, staffOn } from "./day";
 import { hash } from "./random";
 import { applyChanges } from "./scenario";
-import { simulate } from "./simulate";
 import type { Business, Change, DayResult, LeaveReason, Visit, Weekday } from "./types";
 import { WEEKDAYS } from "./types";
 
@@ -85,7 +84,7 @@ export function staffBusy(shop: Business, weekday: Weekday, day: DayResult): num
   const h = shop.open[weekday];
   if (!h) return 0;
   const work = day.visits.reduce((t, v) => t + (v.bought ? v.serveEnd - v.serveStart : 0), 0);
-  return Math.min(1, work / ((h.to - h.from) * 3600 * shop.staff.count));
+  return Math.min(1, work / ((h.to - h.from) * 3600 * staffOn(shop, weekday)));
 }
 
 const people = (n: number) => (n === 1 ? "1 person" : `${n} people`);
@@ -121,29 +120,31 @@ export function findMoments(business: Business, changed: Business, weekday: Week
     const lost = days[side].visits.filter((v) => !v.bought && v.reason === reason && twin.get(v.customer.id)?.bought);
     return { first: lost[0], count: lost.length };
   };
-  const lines: Record<Exclude<LeaveReason, "soldout">, (n: number, s: Side) => string> = {
+  const lines: Record<Exclude<LeaveReason, "soldout" | "away">, (n: number, s: Side) => string> = {
     price: (n, s) => `The first customer leaves ${where(s)} over the price. ${n === 1 ? "Nobody else does" : `${n} will by closing time`}`,
     queue: (n, s) => `The first customer gives up on the queue in ${where(s)}. ${n === 1 ? "Nobody else does" : `${n} will by closing time`}`,
     closed: (n, s) => `Someone finds ${where(s)} closed. It happens ${n === 1 ? "once" : `${n} times`} that day`,
+    full: (n, s) => `Every seat in ${where(s)} is taken, and someone leaves. ${n === 1 ? "Nobody else does" : `${n} will by closing time`}`,
     missing: (n) => `A regular leaves because their favourite is gone. ${n === 1 ? "Nobody else does" : `${n} will by closing time`}`,
   };
   for (const side of ["change", "today"] as const) {
-    for (const reason of ["price", "queue", "closed", "missing"] as const) {
+    for (const reason of ["price", "queue", "full", "closed", "missing"] as const) {
       const { first, count } = firstLoss(side, reason);
       const back = firstLoss(other(side), reason).count;
       if (first && count > back) out.push({ time: first.arrive, side, kind: reason, text: lines[reason](count, side), customer: first.customer.id });
     }
   }
 
-  if (business.staff.count !== changed.staff.count && changed.open[weekday]) {
+  if (staffOn(business, weekday) !== staffOn(changed, weekday) && changed.open[weekday]) {
     const was = Math.round(staffBusy(business, weekday, before) * 100), is = Math.round(staffBusy(changed, weekday, after) * 100);
-    const n = changed.staff.count, title = changed.staff.title + (n === 1 ? "" : "s");
+    const n = staffOn(changed, weekday), title = changed.staff.title + (n === 1 ? "" : "s");
     if (was !== is) out.push({ time: (q.today.length ? q.today.time : 12 * 3600) + 600, side: "change", kind: "staff", text: `With ${n} ${title}, ${n === 1 ? "they are" : "each is"} busy ${is}% of the day. Today it is ${was}%` });
   }
 
   const gained = after.visits.filter((v) => v.bought && v.isNew);
   const draw = changed.products.find((p) => p.id === gained[0]?.wanted);
-  if (gained[0]) out.push({ time: gained[0].arrive, side: "change", kind: "gained", text: `The first new customer arrives for ${draw?.isNew ? `the ${draw.name.toLowerCase()}` : "the lower price"}. ${gained.length === 1 ? "They are the only one" : `${gained.length} come that day`}`, customer: gained[0].customer.id });
+  const why = draw?.isNew ? `for the ${draw.name.toLowerCase()}` : changed.delivery ? "to collect a delivery order" : (changed.visitors?.change ?? 0) > 0 ? "because more people know the shop" : "for the lower price";
+  if (gained[0]) out.push({ time: gained[0].arrive, side: "change", kind: "gained", text: `The first new customer arrives ${why}. ${gained.length === 1 ? "They are the only one" : `${gained.length} come that day`}`, customer: gained[0].customer.id });
 
   const old = business.open[weekday], now = changed.open[weekday];
   if (now && (!old || now.to > old.to || now.from < old.from)) {
@@ -152,7 +153,7 @@ export function findMoments(business: Business, changed: Business, weekday: Week
   }
 
   // One moment of each kind is enough, spaced so every one can be watched.
-  const order: MomentKind[] = ["queue", "price", "gained", "extraHours", "staff", "soldout", "closed", "missing"];
+  const order: MomentKind[] = ["queue", "price", "gained", "full", "extraHours", "staff", "soldout", "closed", "missing", "away"];
   out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   const kept: Moment[] = [];
   for (const m of out) {
@@ -174,13 +175,3 @@ export function tally(day: DayResult, t: number): { served: number; sales: numbe
 
 /** The same person in the other shop. This is what "same customers, two shops" means in practice. */
 export const twinOf = (day: DayResult, v: Visit): Visit | undefined => day.visits.find((x) => x.customer.id === v.customer.id);
-
-export interface SweepPoint { value: number; profit: number; low: number; high: number; served: number }
-
-/** Tries a range of values for one lever, so the owner can see where the best one sits. */
-export function sweep(business: Business, values: number[], toChange: (v: number) => Change[], futures = 48): SweepPoint[] {
-  return values.map((value) => {
-    const r = simulate(business, { title: "", changes: toChange(value) }, { futures, weeks: 2 });
-    return { value, profit: r.profitChange.likely, low: r.profitChange.low, high: r.profitChange.high, served: r.servedChange.likely };
-  });
-}

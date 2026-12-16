@@ -4,7 +4,8 @@ import { z } from "zod";
 export interface Model { name: string; ask: (system: string, user: string, schema: object, temperature?: number) => Promise<unknown> }
 
 const reply = z.object({ candidates: z.array(z.object({ content: z.object({ parts: z.array(z.object({ text: z.string().optional(), thought: z.boolean().optional() })) }) })).min(1) });
-const TIMEOUT = 12_000;
+/** The page stops waiting after 15 seconds, so both models together have to answer before that. */
+const TIMEOUTS = [8_000, 5_000];
 
 /**
  * The free tier may use requests to improve Google's products, so callers must never send names,
@@ -16,10 +17,10 @@ export function gemini(key = process.env.GEMINI_API_KEY, names = [process.env.GE
     name: names[0]!,
     async ask(system, user, schema, temperature = 0.2) {
       let last: Error = new Error("No model answered");
-      for (const name of names) {
+      for (const [i, name] of names.entries()) {
         try {
           const r = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${name}:generateContent`, {
-            method: "POST", signal: AbortSignal.timeout(TIMEOUT),
+            method: "POST", signal: AbortSignal.timeout(TIMEOUTS[i] ?? 5_000),
             headers: { "content-type": "application/json", "x-goog-api-key": key },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }],

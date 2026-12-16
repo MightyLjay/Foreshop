@@ -28,6 +28,23 @@ export interface OpenHours {
   to: number;
 }
 
+/** A price that only holds at certain times, or only for certain people. */
+export interface Offer {
+  /** A product id, or "all". */
+  product: string;
+  /** Change from the usual price. Negative for a discount. */
+  percent: number;
+  days?: Weekday[];
+  /** Decimal hours. Without them the offer lasts all day. */
+  from?: number;
+  to?: number;
+  /** Who gets it, such as "students", and the share of customers they are. */
+  group?: string;
+  share?: number;
+  /** The second one is free. `percent` is then how strongly the offer pulls people in. */
+  twoForOne?: boolean;
+}
+
 export interface Business {
   name: string;
   kind: string;
@@ -38,7 +55,8 @@ export interface Business {
   /** Share of that demand by hour. Sums to 1. */
   hourShape: number[];
   open: (OpenHours | null)[];
-  staff: { count: number; wagePerHour: number; title: string };
+  /** `byDay` holds the number on shift for each weekday when it is not the same all week. */
+  staff: { count: number; wagePerHour: number; title: string; byDay?: number[] };
   /** Seconds to greet a customer and take payment, on top of making the items. */
   orderSeconds: number;
   /** Average number of items one customer buys. */
@@ -53,6 +71,11 @@ export interface Business {
   /** Average minutes a customer stays after being served. 0 = takeaway. */
   stayMinutes: number;
   seats: number;
+  offers?: Offer[];
+  /** More or fewer people than today, as a share of today's, for reasons outside the shop. */
+  visitors?: { change: number; guessed: boolean };
+  /** Orders brought by a delivery service, as a share of today's customers, and the part of the sale it keeps. */
+  delivery?: { orders: number; fee: number; guessed: boolean };
 }
 
 export type Change =
@@ -63,7 +86,20 @@ export type Change =
   | { type: "staff"; count: number }
   | { type: "stock"; product: string; percent: number }
   | { type: "addProduct"; name: string; price: number; unitCost: number }
-  | { type: "removeProduct"; product: string };
+  | { type: "removeProduct"; product: string }
+  | { type: "offer"; product: string; percent: number; days?: Weekday[]; from?: number; to?: number; group?: string; share?: number; twoForOne?: boolean; guessed?: boolean }
+  | { type: "staffOn"; days: Weekday[]; count: number }
+  | { type: "visitors"; percent: number; because: VisitorCause; guessed?: boolean }
+  | { type: "spend"; amount: number; per: "week" | "month" | "once"; on: string }
+  | { type: "wage"; perHour: number }
+  | { type: "rent"; perWeek: number }
+  | { type: "unitCost"; product: string; percent: number }
+  | { type: "seats"; count: number }
+  | { type: "speed"; percent: number }
+  | { type: "delivery"; orders: number; fee: number; guessed?: boolean };
+/** Why more or fewer people come. It only changes the wording, never the numbers. */
+export const VISITOR_CAUSES = ["rival", "weather", "ads", "event", "other"] as const;
+export type VisitorCause = (typeof VISITOR_CAUSES)[number];
 
 export interface Scenario {
   title: string;
@@ -85,13 +121,15 @@ export interface Customer {
   stay: number;
 }
 
-export type LeaveReason = "price" | "queue" | "soldout" | "closed" | "missing";
+/** `full` means no free seat. `away` means they never set out, for example because of a new rival. */
+export const LEAVE_REASONS = ["price", "queue", "soldout", "closed", "missing", "full", "away"] as const;
+export type LeaveReason = (typeof LEAVE_REASONS)[number];
 
 export interface Visit {
   customer: Customer;
   bought: boolean;
   reason?: LeaveReason;
-  /** True when this person only came because of a lower price. */
+  /** True when this person only came because of the change. */
   isNew: boolean;
   wanted: string;
   items: string[];
@@ -115,6 +153,8 @@ export interface DayTotals {
   waitSeconds: number;
   lost: Record<LeaveReason, number>;
   gained: number;
+  /** Customers who came at another time because the shop was closed when they first wanted to. */
+  moved: number;
 }
 
 export interface DayResult extends DayTotals {

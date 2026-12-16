@@ -10,6 +10,7 @@
     "low": 1031,
     "high": 2216,
     "repeatLastMonth": 1512,
+    "recentAverage": 1623,
     "longAverage": 1776,
     "inRange": true,
     "days": [
@@ -163,6 +164,7 @@
     "low": 1095,
     "high": 1991,
     "repeatLastMonth": 1621,
+    "recentAverage": 1570,
     "longAverage": 1730,
     "inRange": true,
     "days": [
@@ -316,6 +318,7 @@
     "low": 1162,
     "high": 1947,
     "repeatLastMonth": 1563,
+    "recentAverage": 1592,
     "longAverage": 1692,
     "inRange": true,
     "days": [
@@ -465,6 +468,7 @@
   "monthError": {
    "engine": 1.4,
    "repeatLastMonth": 4.2,
+   "recentAverage": 0.3,
    "longAverage": 8.8
   },
   "dayError": 8.7,
@@ -481,6 +485,7 @@
     "low": 88,
     "high": 267,
     "repeatLastMonth": 189,
+    "recentAverage": 172,
     "longAverage": 185,
     "inRange": false,
     "days": [
@@ -634,6 +639,7 @@
     "low": 116,
     "high": 369,
     "repeatLastMonth": 285,
+    "recentAverage": 240,
     "longAverage": 214,
     "inRange": true,
     "days": [
@@ -787,6 +793,7 @@
     "low": 114,
     "high": 365,
     "repeatLastMonth": 189,
+    "recentAverage": 237,
     "longAverage": 209,
     "inRange": true,
     "days": [
@@ -940,6 +947,7 @@
     "low": 107,
     "high": 316,
     "repeatLastMonth": 229,
+    "recentAverage": 209,
     "longAverage": 212,
     "inRange": true,
     "days": [
@@ -1093,6 +1101,7 @@
     "low": 136,
     "high": 357,
     "repeatLastMonth": 251,
+    "recentAverage": 240,
     "longAverage": 218,
     "inRange": true,
     "days": [
@@ -1246,6 +1255,7 @@
     "low": 166,
     "high": 392,
     "repeatLastMonth": 301,
+    "recentAverage": 276,
     "longAverage": 230,
     "inRange": true,
     "days": [
@@ -1399,6 +1409,7 @@
     "low": 212,
     "high": 485,
     "repeatLastMonth": 385,
+    "recentAverage": 343,
     "longAverage": 248,
     "inRange": true,
     "days": [
@@ -1552,6 +1563,7 @@
     "low": 204,
     "high": 468,
     "repeatLastMonth": 286,
+    "recentAverage": 329,
     "longAverage": 244,
     "inRange": false,
     "days": [
@@ -1700,6 +1712,7 @@
     "low": 148,
     "high": 341,
     "repeatLastMonth": 203,
+    "recentAverage": 245,
     "longAverage": 240,
     "inRange": true,
     "days": [
@@ -1848,6 +1861,7 @@
     "low": 128,
     "high": 291,
     "repeatLastMonth": 210,
+    "recentAverage": 203,
     "longAverage": 230,
     "inRange": true,
     "days": [
@@ -1991,6 +2005,7 @@
     "low": 166,
     "high": 370,
     "repeatLastMonth": 306,
+    "recentAverage": 265,
     "longAverage": 252,
     "inRange": false,
     "days": [
@@ -2140,6 +2155,7 @@
   "monthError": {
    "engine": 26.7,
    "repeatLastMonth": 25.2,
+   "recentAverage": 26.3,
    "longAverage": 22.2
   },
   "dayError": 4.3,
@@ -2151,31 +2167,31 @@
    "label": "Price cut, July 2024",
    "date": "2024-07-07",
    "priceChange": -14.8,
-   "believed": 0.8,
-   "predicted": 12.6,
-   "low": -41.1,
-   "high": 66.8,
+   "believed": 1.2,
+   "predicted": 19.4,
+   "low": -34.7,
+   "high": 74.2,
    "actual": 19,
    "normalSwing": 35.5,
    "cupsBefore": 7,
    "cupsAfter": 8.3,
    "rightDirection": true,
-   "learned": 0.81
+   "learned": 1.2
   },
   {
    "label": "Price rise, September 2024",
    "date": "2024-09-28",
    "priceChange": 10.6,
-   "believed": 0.81,
-   "predicted": -8.2,
-   "low": -51.1,
-   "high": 35,
+   "believed": 1.2,
+   "predicted": -11.9,
+   "low": -54.6,
+   "high": 31.1,
    "actual": 22.3,
    "normalSwing": 29.8,
    "cupsBefore": 11.2,
    "cupsAfter": 13.7,
    "rightDirection": false,
-   "learned": 0.76
+   "learned": 1.14
   }
  ]
 }

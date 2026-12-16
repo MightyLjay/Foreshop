@@ -1,5 +1,6 @@
 import type { Draft } from "@/insight/draft";
-import type { Belief, Business, Change, DayStory, Outcome, SweepPoint, Weekday, WeekNumbers } from "@/engine";
+import type { Option } from "@/insight/find";
+import type { Belief, Business, Change, DayStory, Outcome, Weekday, WeekNumbers } from "@/engine";
 import type { Answer, Job } from "./sim.worker";
 
 /** Runs simulations off the main thread, so the 3D street never stutters while it thinks. */
@@ -40,8 +41,9 @@ export async function runTest(business: Business, changes: Change[], belief?: Be
   if (a.kind !== "test") throw new Error("Unexpected answer");
   return a.outcome;
 }
-export async function runSweep(business: Business, lever: "price" | "staff"): Promise<SweepPoint[]> {
-  const a = await send({ id: next++, kind: "sweep", business, lever });
-  if (a.kind !== "sweep") throw new Error("Unexpected answer");
-  return a.points;
+/** A quicker test for comparing many choices. */
+export async function tryOption(business: Business, changes: Change[], belief?: Belief | null): Promise<NonNullable<Option["result"]>> {
+  const a = await send({ id: next++, kind: "try", business, changes, belief });
+  if (a.kind !== "try") throw new Error("Unexpected answer");
+  return a.result;
 }

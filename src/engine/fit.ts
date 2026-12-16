@@ -7,10 +7,12 @@ import { WEEKDAYS } from "./types";
 export interface Sale { date: string; hour: number; product: string; price: number; ticket?: string }
 
 /**
- * Average price response of food bought away from home: a 1% rise loses 0.7–0.8% of demand
- * (Andreyeva, Long & Brownell 2010, systematic review). Used until a shop has its own evidence.
+ * How strongly customers of one small shop are assumed to react to its prices, until the shop has
+ * evidence of its own. Research on eating out finds that a 1% rise loses 0.7–0.8% of demand
+ * (Andreyeva, Long & Brownell 2010; Okrent & Alston 2012), but that is for every restaurant at once.
+ * Customers of a single shop can also go next door, so it starts higher, with a wide range around it.
  */
-export const TYPICAL_PRICE_SENSITIVITY = 0.8;
+export const TYPICAL_PRICE_SENSITIVITY = 1.2;
 
 export const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 export const addDays = (date: string, n: number) =>

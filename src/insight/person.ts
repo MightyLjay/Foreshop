@@ -1,10 +1,17 @@
 import { hash, timeLabel, type Business, type LeaveReason, type Visit } from "@/engine";
-import { money } from "./money";
+import { price } from "./money";
 
 const NAMES = ["Alex", "Sam", "Noor", "Kai", "Robin", "Ari", "Jules", "Mika", "Rene", "Sasha", "Toni", "Remy", "Nico", "Dara", "Emery", "Lou", "Quinn", "Rowan", "Sol", "Teo", "Uma", "Val", "Wren", "Yuki", "Zuri", "Ines", "Omar", "Priya", "Luca", "Maya"];
 
 /** Who this person is, worked out only from what the simulation knows about them. */
 export interface Persona { name: string; traits: string[]; patienceMinutes: number; keen: number }
+
+/** Why somebody came who does not come today. */
+export function newHere(v: Visit, b?: Business): string {
+  if (b?.products.find((p) => p.id === v.wanted)?.isNew) return "here for something new";
+  if (b?.delivery) return "collecting a delivery order";
+  return (b?.visitors?.change ?? 0) > 0 ? "here for the first time" : "here for the lower price";
+}
 
 export function personaOf(v: Visit, b?: Business): Persona {
   const patience = v.customer.patience / 60;
@@ -12,7 +19,7 @@ export function personaOf(v: Visit, b?: Business): Persona {
   const keen = 1 - Math.min(1, v.customer.threshold);
   const traits = [
     patience < 3 ? "in a hurry" : patience > 9 ? "happy to wait" : "fairly patient",
-    v.isNew ? (b?.products.find((p) => p.id === v.wanted)?.isNew ? "here for something new" : "here for the lower price") : keen < 0.12 ? "watching every price" : keen > 0.6 ? "a loyal regular" : "a regular",
+    v.isNew ? newHere(v, b) : keen < 0.12 ? "watching every price" : keen > 0.6 ? "a loyal regular" : "a regular",
   ];
   return { name: NAMES[hash(v.customer.seed, 41) % NAMES.length]!, traits, patienceMinutes: patience, keen };
 }
@@ -27,10 +34,11 @@ const minutes = (s: number) => { const m = Math.round(s / 60); return m < 1 ? "n
 
 export function visitStory(v: Visit, b: Business): string {
   const wanted = b.products.find((p) => p.id === v.wanted)?.name ?? "something we no longer sell";
-  if (v.bought) return `Came in at ${timeLabel(v.arrive)}, had ${minutes(v.serveStart - v.arrive)}, and spent ${money(v.spent, b.currency)} on ${list(v.items, b)}.`;
+  if (v.bought) return `Came in at ${timeLabel(v.arrive)}, had ${minutes(v.serveStart - v.arrive)}, and spent ${price(v.spent, b.currency)} on ${list(v.items, b)}.`;
   const why: Record<LeaveReason, string> = {
     price: `wanted ${wanted}, but it cost too much and they left`, queue: `gave up after queueing ${Math.max(1, Math.round((v.serveStart - v.arrive) / 60))} minutes`,
     soldout: `wanted ${wanted}, but it was sold out`, closed: "found the shop closed", missing: "came for something that is no longer sold",
+    full: "wanted to sit down, but every seat was taken", away: "decided to go somewhere else",
   };
   return `Arrived at ${timeLabel(v.arrive)} and ${why[v.reason ?? "price"]}.`;
 }

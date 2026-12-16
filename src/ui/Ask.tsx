@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Business, Change } from "@/engine";
+import { MAX_STAFF, type Business, type Change } from "@/engine";
 import { describeAll, describeChange, hourName, ideas, money } from "@/insight";
 import { askQuestion } from "@/ask/client";
+import type { Reading } from "@/ask/parse";
 import { useShop } from "@/state/shop";
 
 /** Where a decision starts: in your own words, from a suggestion, or with sliders. */
@@ -11,9 +12,11 @@ export function Ask() {
   const changes = useShop((s) => s.changes);
   const busy = useShop((s) => s.busy);
   const error = useShop((s) => s.error);
-  const { test, clear } = useShop.getState();
+  const { test, clear, find } = useShop.getState();
   const [text, setText] = useState("");
   const [note, setNote] = useState<string | null>(null);
+  /** What Foreshop thinks was meant, waiting for a yes. */
+  const [check, setCheck] = useState<Extract<Reading, { ok: true }> | null>(null);
   const [reading, setReading] = useState(false);
   const [manual, setManual] = useState(false);
   const asked = useRef(0);
@@ -24,17 +27,19 @@ export function Ask() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (reading || busy) return;
-    setNote(null); setReading(true);
+    setNote(null); setCheck(null); setReading(true);
     const mine = ++asked.current;
     const r = await askQuestion(text, b);
     // A suggestion or the sliders may have been used while this was being read. The latest choice wins.
     if (mine !== asked.current) return;
     setReading(false);
+    if (!r.ok && r.goal) { setText(""); void find(r.goal); return; }
     if (!r.ok) { setNote(r.message); return; }
-    setText("");
-    void test(text, r.changes);
+    if (!r.sure) { setCheck(r); return; }
+    run(text, r.changes);
+    if (r.note) setNote(r.note);
   };
-  const run = (question: string, list: Change[]) => { asked.current++; setReading(false); setNote(null); setManual(false); void test(question, list); };
+  const run = (question: string, list: Change[]) => { asked.current++; setReading(false); setNote(null); setCheck(null); setText(""); setManual(false); void test(question, list); };
 
   if (manual) return <Levers business={b} onRun={(c) => run(describeAll(b, c), c)} onClose={() => setManual(false)} />;
   return (
@@ -49,12 +54,20 @@ export function Ask() {
         </div>
       ) : <label className="title" htmlFor="question">What are you thinking of changing?</label>}
       <form className="field" onSubmit={submit}>
-        <input id="question" type="text" autoComplete="off" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} placeholder={changes.length ? "Ask about something else" : "Raise coffee prices by 10%"} aria-label="Your question" aria-describedby="ask-note" />
+        <input id="question" type="text" autoComplete="off" maxLength={200} value={text} onChange={(e) => { setText(e.target.value); setCheck(null); }} placeholder={changes.length ? "Ask about something else" : "Raise coffee prices by 10%"} aria-label="Your question" aria-describedby="ask-note" />
         <button className="btn solid" disabled={reading || text.trim().length < 3}>{reading ? "Reading" : "Test it"}</button>
       </form>
       <p id="ask-note" role="status" className={`note ${error ? "bad" : ""}`} style={{ marginTop: note || error ? 9 : 0 }}>{note ?? error}</p>
-      <div className="ideas">{suggestions.map((i) => <button key={i.question} onClick={() => run(i.question, i.changes)}>{i.question}</button>)}</div>
-      <div className="foot"><button className="link" onClick={() => setManual(true)}>Set it with sliders</button></div>
+      {check && (
+        <div className="check" role="group" aria-label="Is this what you mean?">
+          <p>{"Do you mean: "}<strong>{describeAll(b, check.changes)}</strong>?</p>
+          {check.note && <p className="note">{check.note}</p>}
+          {check.changes.some((c) => "guessed" in c && c.guessed) && <p className="note">Your question left out a number, so this uses a typical one. Add yours to the question if you know it.</p>}
+          <div className="actions"><button className="btn solid small" autoFocus onClick={() => run(text, check.changes)}>Yes, test it</button><button className="btn plain small" onClick={() => { setCheck(null); document.getElementById("question")?.focus(); }}>Change the words</button></div>
+        </div>
+      )}
+      {!check && <div className="ideas">{suggestions.map((i) => <button key={i.question} onClick={() => run(i.question, i.changes)}>{i.question}</button>)}</div>}
+      <div className="foot"><button className="link" onClick={() => setManual(true)}>Set it with sliders</button><button className="link" onClick={() => { asked.current++; setNote(null); setCheck(null); void find({ find: "anything" }); }}>Find what could earn more</button></div>
     </section>
   );
 }
@@ -96,7 +109,7 @@ function Levers({ business: b, onRun, onClose }: { business: Business; onRun: (c
           <input id="lever-price" type="range" min={-25} max={25} value={percent} onChange={(e) => setPercent(+e.target.value)} />
           <output>{chosen ? money(chosen.price * (1 + percent / 100), b.currency) : `${percent > 0 ? "+" : percent < 0 ? "−" : ""}${Math.abs(percent)}%`}</output></div>
         <div className="lever"><span id="lever-staff">On shift</span>
-          <span className="stepper" role="group" aria-labelledby="lever-staff"><button type="button" aria-label="One fewer" disabled={staff <= 1} onClick={() => setStaff(staff - 1)}>−</button><button type="button" aria-label="One more" disabled={staff >= 6} onClick={() => setStaff(staff + 1)}>+</button></span>
+          <span className="stepper" role="group" aria-labelledby="lever-staff"><button type="button" aria-label="One fewer" disabled={staff <= 1} onClick={() => setStaff(staff - 1)}>−</button><button type="button" aria-label="One more" disabled={staff >= MAX_STAFF} onClick={() => setStaff(staff + 1)}>+</button></span>
           <output>{staff}</output></div>
         <div className="lever"><label htmlFor="lever-to">Close at</label>
           <input id="lever-to" type="range" min={Math.max(1, latest - 5)} max={24} step={latest % 1 ? 0.5 : 1} value={to} onChange={(e) => setTo(+e.target.value)} /><output>{hourName(to)}</output></div>

@@ -6,16 +6,18 @@ import { parseQuestion } from "../src/ask/parse";
 import { readQuestion } from "../src/server/ai";
 import { openDb } from "../src/server/db";
 import { gemini } from "../src/server/gemini";
-import { CASES, FRESH, HELD_OUT, matches, MISREAD, type Case } from "./questions";
+import { BLIND, BLIND2, CASES, FRESH, HELD_OUT, matches, MISREAD, OWNERS, type Case } from "./questions";
 
 try { process.loadEnvFile(".env.local"); } catch { /* no local settings */ }
 type Read = (c: Case) => Promise<{ ok: boolean; changes?: unknown; source?: string }>;
-interface Score { right: number; declined: number; wrong: number; total: number }
+interface Score { right: number; declined: number; wrong: number; total: number; /** How many the model itself answered. The rest fell back to the rules. */ byModel?: number }
 
-async function score(name: string, cases: Case[], read: Read): Promise<Score> {
-  const s: Score = { right: 0, declined: 0, wrong: 0, total: cases.length };
+async function score(name: string, cases: Case[], read: Read, model = false): Promise<Score> {
+  const s: Score = { right: 0, declined: 0, wrong: 0, total: cases.length, ...(model ? { byModel: 0 } : {}) };
   for (const c of cases) {
     const r = await read(c);
+    // A model that fails every time would otherwise score as well as the rules that stand in for it.
+    if (s.byModel !== undefined) { if (r.source !== "model") { console.log(`  no answer  ${c.ask}`); continue; } s.byModel++; }
     const got = r.ok ? (r.changes as never) : null;
     if (matches(got, c.want)) s.right++;
     else {
@@ -24,25 +26,22 @@ async function score(name: string, cases: Case[], read: Read): Promise<Score> {
       console.log(`  ${got === null ? "asked again" : "WRONG"}  ${c.ask}\n     got ${JSON.stringify(got)}`);
     }
   }
-  console.log(`${name}: ${s.right}/${s.total} right, ${s.declined} asked again, ${s.wrong} wrong\n`);
+  console.log(`${name}: ${s.right}/${s.total} right, ${s.declined} asked again, ${s.wrong} wrong${model ? `, ${s.byModel} answered by the model` : ""}\n`);
   return s;
 }
 
 const rules: Read = async (c) => parseQuestion(c.ask, SAMPLES[c.shop]!);
-const out: Record<string, Score> = {
-  "rules, main set": await score("Rules, main set", CASES, rules),
-  "rules, messy set": await score("Rules, messy set", HELD_OUT, rules),
-  "rules, tricky set": await score("Rules, tricky set", MISREAD, rules),
-  "rules, fresh set": await score("Rules, fresh set", FRESH, rules),
-};
+const SETS: [name: string, cases: Case[]][] = [["main", CASES], ["messy", HELD_OUT], ["tricky", MISREAD], ["fresh", FRESH], ["owners", OWNERS], ["blind", BLIND], ["blind2", BLIND2]];
+const out: Record<string, Score> = {};
+for (const [name, cases] of SETS) out[`rules, ${name} set`] = await score(`Rules, ${name} set`, cases, rules);
+
 const model = gemini();
 if (model) {
-  const ctx = { db: await openDb(undefined, null), model, visitor: "evals" };
+  const ctx = { db: await openDb(undefined, null), model };
   // Free limits are per minute, so go slowly.
   const ai: Read = async (c) => { await new Promise((r) => setTimeout(r, 4500)); return readQuestion({ ...ctx, visitor: c.ask }, c.ask, SAMPLES[c.shop]!); };
-  out[`${model.name}, main set`] = await score(`${model.name}, main set`, CASES, ai);
-  out[`${model.name}, messy set`] = await score(`${model.name}, messy set`, HELD_OUT, ai);
-  out[`${model.name}, tricky set`] = await score(`${model.name}, tricky set`, MISREAD, ai);
-  out[`${model.name}, fresh set`] = await score(`${model.name}, fresh set`, FRESH, ai);
+  for (const [name, cases] of SETS) out[`${model.name}, ${name} set`] = await score(`${model.name}, ${name} set`, cases, ai, true);
 } else console.log("No GEMINI_API_KEY, so only the rules were scored.");
-fs.writeFileSync("data/question-scores.json", JSON.stringify({ scores: out, note: "The rules were improved using every set, so only the first run of each was on unseen questions. The tricky set was collected because the rules got all of it wrong.", firstRun: { main: { right: 57, total: 61 }, messy: { right: 9, total: 24 }, tricky: { right: 0, total: 25 }, fresh: { right: 20, total: 26 } } }, null, 2) + "\n");
+
+const before = JSON.parse(fs.readFileSync("data/question-scores.json", "utf8")) as { firstRun: unknown };
+fs.writeFileSync("data/question-scores.json", JSON.stringify({ scores: out, note: "The rules were improved using every set, so only the first run of each was on unseen questions. The tricky set was collected because the rules got all of it wrong. The blind set was written by someone who had not seen the rules.", firstRun: before.firstRun }, null, 2) + "\n");

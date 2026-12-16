@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Outcome } from "@/engine";
+import { LEAVE_REASONS, type Outcome } from "@/engine";
 import { businessSchema } from "@/ask/business";
 import { changesSchema, checkChanges } from "@/ask/schema";
 import { explainResult } from "@/server/ai";
@@ -8,8 +8,8 @@ import { Refused, route } from "@/server/http";
 
 const n = z.number().finite();
 const week = z.object({
-  profit: n, revenue: n, served: n, gained: n, waitMinutes: n, goodsCost: n, wasteCost: n, wages: n, fixed: n,
-  lost: z.object({ price: n, queue: n, soldout: n, closed: n, missing: n }),
+  profit: n, revenue: n, served: n, gained: n, moved: n, waitMinutes: n, goodsCost: n, wasteCost: n, wages: n, fixed: n,
+  lost: z.record(z.enum(LEAVE_REASONS), n),
 });
 const range = z.object({ low: n, likely: n, high: n });
 const input = z.object({

@@ -29,27 +29,29 @@ function Months({ windows, label }: { windows: Window[]; label: string }) {
   );
 }
 
-function Errors({ e, names = ["Foreshop", "Repeating last month", "Using the long-run average"] }: { e: { engine: number; repeatLastMonth: number; longAverage: number }; names?: string[] }) {
-  return <dl className="errors">{[e.engine, e.repeatLastMonth, e.longAverage].map((n, i) => <div key={names[i]}><dt>{names[i]}</dt><dd>{n.toFixed(1)}%</dd></div>)}</dl>;
+function Errors({ e }: { e: { engine: number; recentAverage: number; repeatLastMonth: number; longAverage: number } }) {
+  const rows: [string, number][] = [["Foreshop", e.engine], ["Average of the last 8 weeks", e.recentAverage], ["Repeating last month", e.repeatLastMonth], ["Long-run average", e.longAverage]];
+  return <dl className="errors">{rows.map(([name, n]) => <div key={name}><dt>{name}</dt><dd>{n.toFixed(1)}%</dd></div>)}</dl>;
 }
 
 export default function Proof() {
   const { bakery, coffee, prices } = accuracy;
   const first = scores.firstRun;
+  const total = Object.entries(scores.scores).filter(([name]) => name.startsWith("rules")).reduce((n, [, x]) => n + x.total, 0);
   return (
     <Plain>
       <h1 className="wide-type">Good with steady shops, unproven on prices</h1>
-      <p className="lead">We hid real months of sales from Foreshop, asked it to predict them, then compared. These are all of the results, including the poor ones. The settings were fixed before the scores were seen and have not been tuned since.</p>
+      <p className="lead">We hid real months of sales from Foreshop, asked it to predict them, then compared. These are all of the results, including the poor ones. The settings were fixed before the scores were seen. One has changed since, and the section on prices says why.</p>
 
       <h2>A bakery in Edinburgh: off by {bakery.monthError.engine}%</h2>
-      <p>Customers here come steadily, and Foreshop beat both simple ways of guessing next month. The real number fell inside the predicted range in all {bakery.windows.length} hidden months.</p>
+      <p>Customers here come steadily. The real number fell inside the predicted range in all {bakery.windows.length} hidden months. A plain average of the last eight weeks came even closer, at {bakery.monthError.recentAverage}%, so nobody needs a simulator to guess an ordinary month. This check only shows that the simulated shop has the right number of people in it before anything is changed.</p>
       <p className="key" aria-hidden="true"><span><i className="band" />Predicted range</span><span><i className="line" />Prediction</span><span><i className="dot" />What really happened</span><span><i className="dot miss" />Outside the range</span></p>
       <Months windows={bakery.windows} label="Bakery: predicted and real customers in each hidden month" />
       <p>Average error for a month of customers:</p>
       <Errors e={bakery.monthError} />
 
       <h2>A coffee machine in Ukraine: off by {coffee.monthError.engine}%</h2>
-      <p>This seller has about ten customers a day and swings widely from month to month. Foreshop did slightly worse than simply using the long-run average, and the real number landed inside its range in {coffee.inRange} of {coffee.windows.length} months. A very small shop should trust the range, not the single number.</p>
+      <p>This seller has about ten customers a day and swings widely from month to month. Foreshop did about as well as the simple guesses and worse than the long-run average, and the real number landed inside its range in {coffee.inRange} of {coffee.windows.length} months. A very small shop should trust the range, not the single number.</p>
       <Months windows={coffee.windows} label="Coffee seller: predicted and real customers in each hidden month" />
       <p>Average error for a month of customers:</p>
       <Errors e={coffee.monthError} />
@@ -62,24 +64,28 @@ export default function Proof() {
           <tbody>{prices.map((p) => <tr key={p.date}><th scope="row">{p.label}</th><td>{pct(p.priceChange)}</td><td>{pct(p.predicted)} <span className="note">({pct(p.low)} to {pct(p.high)})</span></td><td>{pct(p.actual)}</td><td className={p.rightDirection ? "gain" : "loss"}>{p.rightDirection ? "Right" : "Wrong"}</td></tr>)}</tbody>
         </table>
       </div>
-      <p>Two events cannot settle it, because sales at this seller move by about a third between ordinary months. Foreshop starts from published research on food prices instead, where a 1% rise loses about 0.8% of sales, and says so when a change goes beyond what it has checked.</p>
+      <p>Two events cannot settle it, because sales at this seller move by about a third between ordinary months. Foreshop starts from an assumption instead: a 1% price rise loses a typical café about 1.2% of its customers.</p>
+      <p>That number was 0.8 until December 2026. <a href="https://irle.berkeley.edu/wp-content/uploads/2016/11/Are-Local-Minimum-Wages-Absorbed-by-Price-Increases.pdf">Published research</a> puts it near 0.7 when every restaurant in a region raises prices together. One shop that does it alone loses more, because the place next door has not changed. With 0.8, almost every price rise looked like a good idea, which no owner should believe. We found no study that measures a single small shop, so 1.2 is a judgement, every result shows the range around it, and your own results replace it.</p>
 
       <h2>Your own shop is the test that matters</h2>
       <p>When you try a decision for real, enter the customers or sales from before and after. Foreshop shows whether its prediction held, then adjusts how strongly it thinks your customers react to prices. Busy, steady shops teach it more than quiet ones, so one noisy month barely moves it.</p>
 
       <h2>What it leaves out</h2>
       <ul className="plain">
-        <li>Weather, holidays, competitors and advertising.</li>
-        <li>New customers who hear about a lower price. Only people already nearby are simulated.</li>
+        <li>Whether a rival opens, it rains or an ad works. You can say how many customers that brings or costs, and Foreshop shows what follows. It cannot predict the number.</li>
+        <li>New customers from further away who hear about a lower price. Only people already nearby are simulated.</li>
         <li>Slow changes in habits. It compares ordinary weeks, not the first days after a change.</li>
-        <li>Anything outside prices, opening hours, staffing, products and stock.</li>
+        <li>Holidays, staff for part of a day, closing in the middle of a day, and a second location.</li>
       </ul>
 
       <h2>Where AI is used</h2>
       <p>Tested code calculates every number. AI turns a typed question or description into settings, rewrites the explanation and speaks for the customers. An explanation containing a number the code did not produce is thrown away, and everything still works when AI is unavailable.</p>
-      <p>Without AI, built-in rules read questions. On the first try they understood {first.main.right} of {first.main.total} ordinary questions but only {first.messy.right} of {first.messy.total} messy ones. A later review added {first.tricky.total} questions they had misread, such as a discount for students only, and {first.fresh.total} new ones, of which they understood {first.fresh.right} on the first try.</p>
-      <p>They now answer or decline all {first.main.total + first.messy.total + first.tricky.total + first.fresh.total} correctly. They were improved on those same questions, so the first scores are the fairer guide. When a question asks for something the simulator cannot test, Foreshop says so instead of testing something close to it.</p>
       <p>AI requests contain what you type, word for word, along with the shop&apos;s prices, hours and results. Foreshop does not add the shop&apos;s name or your account details. On the free service used here, Google may use them to improve its products.</p>
+
+      <h2>Does it understand the question?</h2>
+      <p>Without AI, built-in rules read what you type. Two sets of 60 questions were written without any knowledge of those rules. On the first set they got {first.blind.right} of {first.blind.total} right. After improvements, they got {first.blind2.right} of {first.blind2.total} on a second set they had never seen.</p>
+      <p>A wrong reading matters more than a missing one. When a word is not understood or a number had to be filled in, Foreshop asks “Do you mean…?” before it tests anything. That caught {first.blind2.caught} of the {first.blind2.wrong} misreadings in the second set.</p>
+      <p>The rules now read or decline all {total} questions we have correctly. They were improved on those same questions, so the first scores are the fairer guide.</p>
 
       <h2>Data and method</h2>
       <p>The bakery and coffee sales are public records released for free use. The bakery file has no prices, so it could only test customer numbers. Every figure on this page can be recreated from the <a href="https://github.com/MightyLjay/Foreshop/blob/main/docs/ACCURACY.md">published code and data</a>.</p>

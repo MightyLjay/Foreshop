@@ -10,6 +10,7 @@ import { verdictOf } from "@/insight";
 import { dayBounds, useShop, type Focus, type Known, type Shop } from "@/state/shop";
 import { Ask } from "./Ask";
 import { Day } from "./Day";
+import { Finder } from "./Finder";
 import { useHeight, useMedia } from "./hooks";
 import { Person } from "./Person";
 import { Receipt } from "./Receipt";
@@ -33,6 +34,9 @@ function viewFor(focus: Focus, hasChange: boolean, narrow: boolean): View {
 /** A saved decision shown to somebody else. */
 export interface Shared { question: string; changes: Change[]; known: Known; when: string }
 
+/** The first decision a visitor sees. It saves wages and loses more in sales, which is easy to see in the queue. */
+const DEMO: { button: string; question: string; changes: Change[] } = { button: "Run it with one barista fewer", question: "Run with one barista fewer", changes: [{ type: "staff", count: 1 }] };
+
 export function Experience({ shop: first, intro = false, report, nav, actions }: { shop: Shop; intro?: boolean; report?: Shared; nav?: React.ReactNode; actions?: React.ReactNode }) {
   const shop = useShop((s) => s.shop);
   const focus = useShop((s) => s.focus);
@@ -40,6 +44,8 @@ export function Experience({ shop: first, intro = false, report, nav, actions }:
   const story = useShop((s) => s.story);
   const outcome = useShop((s) => s.outcome);
   const explanation = useShop((s) => s.explanation);
+  const finding = useShop((s) => s.finding);
+  const changes = useShop((s) => s.changes);
   const moment = useShop((s) => s.moment);
   const touring = useShop((s) => s.touring);
   const tab = useShop((s) => s.tab);
@@ -76,7 +82,7 @@ export function Experience({ shop: first, intro = false, report, nav, actions }:
 
   const looks = useShop((s) => s.looks);
   const view = useMemo(() => ({ ...(welcome ? (narrow ? VIEWS.introPhone : VIEWS.intro) : viewFor(focus, changed !== null, narrow)), asked: looks }), [welcome, focus, changed, narrow, looks]);
-  const hasResult = Boolean(outcome && explanation);
+  const hasResult = Boolean(finding || (outcome && explanation));
   const inset = useMemo(() => (welcome ? { left: 0, right: 0, top: 0, bottom: 0 }
     : narrow ? { left: 0, right: 0, top: 50, bottom: Math.round(deckHeight * 0.96) }
     : { left: 0, right: hasResult ? 388 : 0, top: 56, bottom: Math.min(stacked && hasResult ? 420 : 200, deckHeight + 10) }), [welcome, narrow, stacked, deckHeight, hasResult]);
@@ -84,11 +90,11 @@ export function Experience({ shop: first, intro = false, report, nav, actions }:
   const example = () => {
     setWelcome(false);
     clock.rate = 75;
-    void test("Raise all prices by 10%", [{ type: "price", product: "all", percent: 10 }]);
+    void test(DEMO.question, DEMO.changes);
   };
   const walkIn = (r: Shared) => { setWelcome(false); clock.rate = 75; void test(r.question, r.changes, undefined, r.known); };
   const start = () => { setWelcome(false); look("wide"); clock.time = Math.max(clock.time, dayBounds({ shop, changed, story }).from + 1800); };
-  const receipt = shop && outcome && explanation ? <Receipt business={shop.business} outcome={outcome} explanation={explanation} actions={actions} explore={!report} /> : null;
+  const receipt = finding ? <Finder /> : shop && outcome && explanation ? <Receipt business={shop.business} changes={changes} outcome={outcome} explanation={explanation} actions={actions} explore={!report} /> : null;
 
   return (
     <main className={`street ${hasResult ? "has-result" : ""}`}>
@@ -118,7 +124,7 @@ export function Experience({ shop: first, intro = false, report, nav, actions }:
           <div className="pitch">
             <p>Raise a price, hire someone, stay open later. Foreshop opens a copy of your shop next door, sends the same customers to both, and shows you what changes.</p>
             <div className="row">
-              <button className="btn solid" onClick={example}>Watch a 10% price rise</button>
+              <button className="btn solid" onClick={example}>{DEMO.button}</button>
               <Link className="btn line" href="/new">Build my own shop</Link>
               <button className="btn line" onClick={start}>Look around</button>
             </div>
@@ -128,7 +134,7 @@ export function Experience({ shop: first, intro = false, report, nav, actions }:
 
       {!welcome && (
         <div className={`deck ${report ? "solo" : ""}`} ref={deck}>
-          {narrow && hasResult && <div className="tabs"><span className="seg" role="group" aria-label="Show"><button aria-pressed={tab === "day"} onClick={() => setTab("day")}>The day</button><button aria-pressed={tab === "result"} onClick={() => setTab("result")}>The result</button></span></div>}
+          {narrow && hasResult && <div className="tabs"><span className="seg" role="group" aria-label="Show"><button aria-pressed={tab === "day"} onClick={() => setTab("day")}>The day</button><button aria-pressed={tab === "result"} onClick={() => setTab("result")}>{finding ? "The choices" : "The result"}</button></span></div>}
           {narrow && hasResult && tab === "result" ? <div className="receipt-wrap">{receipt}</div> : <>{!report && <Ask />}<Day /></>}
         </div>
       )}

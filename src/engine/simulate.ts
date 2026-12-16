@@ -1,14 +1,13 @@
 import { DEFAULT_SPREAD, drawAssumptions, drawCustomers, EXPECTED, reachCap, runDay, type Spread } from "./day";
 import { hash } from "./random";
 import { applyChanges } from "./scenario";
-import type { Business, DayTotals, LeaveReason, Scenario } from "./types";
-import { WEEKDAYS } from "./types";
+import { LEAVE_REASONS, WEEKDAYS, type Business, type DayTotals, type LeaveReason, type Scenario } from "./types";
 
 export const WEEKS_AHEAD = 26;
 
 export interface Range { low: number; likely: number; high: number }
 export interface WeekNumbers {
-  profit: number; revenue: number; served: number; gained: number; waitMinutes: number;
+  profit: number; revenue: number; served: number; gained: number; moved: number; waitMinutes: number;
   goodsCost: number; wasteCost: number; wages: number; fixed: number;
   lost: Record<LeaveReason, number>;
 }
@@ -158,23 +157,23 @@ export function range(values: number[]): Range {
 
 function emptyWeek(): WeekNumbers {
   return {
-    profit: 0, revenue: 0, served: 0, gained: 0, waitMinutes: 0, goodsCost: 0, wasteCost: 0, wages: 0, fixed: 0,
-    lost: { price: 0, queue: 0, soldout: 0, closed: 0, missing: 0 },
+    profit: 0, revenue: 0, served: 0, gained: 0, moved: 0, waitMinutes: 0, goodsCost: 0, wasteCost: 0, wages: 0, fixed: 0,
+    lost: Object.fromEntries(LEAVE_REASONS.map((r) => [r, 0])) as Record<LeaveReason, number>,
   };
 }
 
-const SUMS = ["profit", "revenue", "served", "gained", "goodsCost", "wasteCost", "wages", "fixed"] as const;
+const SUMS = ["profit", "revenue", "served", "gained", "moved", "goodsCost", "wasteCost", "wages", "fixed"] as const;
 
 function add(week: WeekNumbers, day: DayTotals, weeks: number) {
   for (const k of SUMS) week[k] += day[k] / weeks;
   week.waitMinutes += day.waitSeconds / 60 / weeks;
-  for (const k of Object.keys(week.lost) as LeaveReason[]) week.lost[k] += day.lost[k] / weeks;
+  for (const k of LEAVE_REASONS) week.lost[k] += day.lost[k] / weeks;
 }
 
 function merge(total: WeekNumbers, week: WeekNumbers, futures: number) {
   for (const k of SUMS) total[k] += week[k] / futures;
   total.waitMinutes += week.waitMinutes / futures;
-  for (const k of Object.keys(total.lost) as LeaveReason[]) total.lost[k] += week.lost[k] / futures;
+  for (const k of LEAVE_REASONS) total.lost[k] += week.lost[k] / futures;
 }
 
 /** Turns total waiting minutes into the average wait of a served customer. */

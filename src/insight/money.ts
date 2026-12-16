@@ -6,6 +6,10 @@ export function money(n: number, currency = "$", sign = false): string {
   return `${n < 0 && !zero ? "−" : sign && !zero ? "+" : ""}${currency}${text}`;
 }
 
+/** A price as it stands on the board. Cents are never rounded away, so $26.40 and $26 stay apart. */
+export const price = (n: number, currency = "$") =>
+  `${currency}${(Math.round(n * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 })}`;
+
 /** Rounded the way a person would say it, so a guess does not look like an exact answer. */
 export function about(n: number): number {
   const size = Math.abs(n);

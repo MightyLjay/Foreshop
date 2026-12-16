@@ -11,8 +11,9 @@ Foreshop is a business flight simulator for small shops. Ask "What if I raise pr
 ## What it does
 
 - **Any shop.** Describe it in a sentence, upload a sales file or start from one of 15 kinds. Sales files are read in the browser and never uploaded.
-- **Four kinds of decisions.** Prices, opening hours, staff, and products and stock. Type a question or use sliders.
-- **Honest answers.** Each test runs 160 possible futures and shows the whole spread, not one number. If a question cannot be tested, it says so.
+- **The decisions owners really face.** Prices and offers, opening hours, staff, products and stock, seats, rent, wages, supplier costs, ads, delivery, and a rival opening nearby. Type a question or use sliders.
+- **Honest answers.** Each test runs 160 possible futures and shows the whole spread, not one number. It also says what has to be true for the decision to pay, such as “as long as you lose fewer than 87 customers a week”.
+- **The best choice.** Ask “What is the best price?” and it tries a range, then recommends one only if nearly every future agrees.
 - **Customers you can talk to.** Click anyone in the street to see what they did in each shop and ask them why.
 - **Reality checks.** Enter what really happened. Foreshop compares it with its prediction and learns how your customers react to prices.
 - **Walk-in reports.** Share a link and anyone can walk into the decision.
@@ -23,7 +24,7 @@ Tested code calculates every number. The simulator follows each customer through
 
 AI reads questions, describes results and speaks for the customers. Its wording is thrown away if it contains a number the simulator did not produce. Without an AI key, built-in rules do all of this.
 
-The simulator was scored against real sales it had not seen. Its average error was 1.4% for a bakery's customers and 26.7% for a coffee machine's sales, where simply repeating last month did slightly better. Both results, and how they were measured, are in [docs/ACCURACY.md](docs/ACCURACY.md).
+The simulator was scored against real sales it had not seen. It was off by 1.4% for a bakery's customers and 26.7% for a coffee machine's sales, and a plain average of the last eight weeks did slightly better on both. So it is no better than arithmetic at guessing an ordinary month. Its job is comparing two versions of the same month, and the accuracy page in the app says how much of that is proven. The numbers and method are in [docs/ACCURACY.md](docs/ACCURACY.md).
 
 ## Built with
 
@@ -36,7 +37,7 @@ TypeScript, Next.js, React, three.js, Postgres and Zod. The 3D people, shopfront
 | `src/ask` | Reads questions and checks every change before it reaches the simulator |
 | `src/scene` | The street in 3D |
 | `src/server` | Accounts, permissions, saved shops, limits and the AI connection |
-| `evals` | 136 questions with the answer each should get |
+| `evals` | 306 questions with the answer each should get |
 
 ## Run it
 

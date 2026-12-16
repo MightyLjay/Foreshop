@@ -130,7 +130,7 @@ describe("the reality check", () => {
       const c = seen(after);
       expect(/support/.test(beliefText(c.belief!)), `${after}`).toBe(/about as expected/.test(c.text));
     }
-    expect(beliefText({ mean: 1.2, spread: 0.2 })).toBe("From your results, a 10% price rise loses about 12% of customers here. Foreshop first assumed 8%.");
+    expect(beliefText({ mean: 0.8, spread: 0.2 })).toBe("From your results, a 10% price rise loses about 8% of customers here. Foreshop first assumed 12%.");
   });
   it("trusts long checks more than short ones", () => {
     const moved = (weeks: number) => Math.abs(seen(800, weeks).belief!.mean - FIRST_BELIEF.mean);
