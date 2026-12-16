@@ -34,6 +34,7 @@ export interface Body {
   seen: boolean;
   actor: Actor | null;
   face: number;
+  /** A member of staff's place behind the counter. −1 for somebody who only walks past. */
   post: number;
 }
 
@@ -170,6 +171,12 @@ function makeBody(seed: number, at: Vec2, goal: Goal, actor: Actor | null): Body
     post: 0,
   };
 }
+
+/** Somebody in the town who has nothing to do with either shop. */
+export const passer = (seed: number): Body => ({
+  ...makeBody(seed, [0, 0], { phase: "away", spot: { at: [0, 0], face: 0 } }, null),
+  post: -1,
+});
 
 function steer(body: Body, goal: Goal, dt: number, rate: number, plan: ShopPlan, jumped: boolean) {
   const key = `${goal.phase}:${goal.spot.at[0].toFixed(2)},${goal.spot.at[1].toFixed(2)}`;

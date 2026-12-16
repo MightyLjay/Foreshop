@@ -18,7 +18,17 @@ const LAMPS = [0, -15.5, 15.5];
 const ROAD = 380;
 
 /** The street both shops stand on: pavement, road, the brick terrace around them and the town beyond. Nothing here depends on what a shop sells, so it is drawn once and left alone. */
-export const Street = memo(function Street({ height, span, shops }: { height: number; span: number; shops: number[] }) {
+export const Street = memo(function Street({
+  height,
+  span,
+  shops,
+  still = false,
+}: {
+  height: number;
+  span: number;
+  shops: number[];
+  still?: boolean;
+}) {
   const brick = useSurface("red_brick", { tint: "#e3dcd6", outdoor: true });
   const paving = useSurface("concrete_pavement_02", { tint: "#d9d4cc" });
   const road = useSurface("asphalt_02", { tint: "#b4b5b6" });
@@ -153,7 +163,7 @@ export const Street = memo(function Street({ height, span, shops }: { height: nu
       {[-LENGTH / 2, LENGTH / 2 - 0.3].map((x) => (
         <mesh key={x} geometry={g.flank} material={brick} position={[x, 0, 0]} receiveShadow />
       ))}
-      <Town top={top} />
+      <Town top={top} still={still} />
       <Windows at={openings} />
       <FrontDoors at={doors} />
       <Pipes at={pipes} top={top} />

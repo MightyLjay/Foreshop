@@ -3,13 +3,15 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { DayResult } from "@/engine";
-import { clock } from "@/state/clock";
+import { clock, moves } from "@/state/clock";
 import type { Actor } from "./crowd";
 import { figureParts, HEIGHT, J, type PartName } from "./figure";
+import { PARK } from "./layout";
 import { asIndoor } from "./lighting";
 import type { Standing } from "./overlay";
 import type { ShopPlan } from "./plan";
-import { makeCrowd, type Body, type Thought } from "./walk";
+import { hides, makeStrollers } from "./traffic";
+import { makeCrowd, passer, type Body, type Thought } from "./walk";
 
 interface Props {
   day: DayResult;
@@ -84,7 +86,6 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
     [thoughts],
   );
   const crowd = useMemo(() => makeCrowd(day, plan, staffCount, open), [day, plan, staffCount, open]);
-  const geometry = shapes();
   const meshes = useRef<Partial<Record<PartName, THREE.InstancedMesh>>>({});
   const order = useRef<(Body | null)[]>([]);
   const ring = useRef<THREE.Group>(null);
@@ -133,28 +134,85 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
           <meshBasicMaterial color="#f0a722" toneMapped={false} />
         </mesh>
       </group>
-      {PARTS.map((name) => (
-        <instancedMesh
-          key={name}
-          args={[geometry[name], undefined, MAX * (PER_PERSON.has(name) ? 2 : 1)]}
-          castShadow={name !== "eyes"}
-          receiveShadow
-          frustumCulled={false}
-          userData={{ who: [] }}
-          ref={(m) => {
-            if (m) meshes.current[name] = m;
-          }}
-        >
-          <meshStandardMaterial
-            ref={(m) => {
-              if (m) asIndoor(m, 1.5);
-            }}
-            vertexColors
-            roughness={ROUGHNESS[name]}
-            side={TWO_SIDED.has(name) ? THREE.DoubleSide : THREE.FrontSide}
-          />
-        </instancedMesh>
-      ))}
+      <Figures meshes={meshes} max={MAX} indoor />
+    </group>
+  );
+}
+
+/** The shapes people are made of, ready to be placed by `draw`. */
+function Figures({
+  meshes,
+  max,
+  indoor = false,
+}: {
+  meshes: { current: Partial<Record<PartName, THREE.InstancedMesh>> };
+  max: number;
+  indoor?: boolean;
+}) {
+  const geometry = shapes();
+  return PARTS.map((name) => (
+    <instancedMesh
+      key={name}
+      args={[geometry[name], undefined, max * (PER_PERSON.has(name) ? 2 : 1)]}
+      castShadow={indoor && name !== "eyes"}
+      receiveShadow={indoor}
+      frustumCulled={false}
+      userData={{ who: [] }}
+      ref={(m) => {
+        if (m) meshes.current[name] = m;
+      }}
+    >
+      <meshStandardMaterial
+        ref={(m) => {
+          if (m && indoor) asIndoor(m, 1.5);
+        }}
+        vertexColors
+        roughness={ROUGHNESS[name]}
+        side={TWO_SIDED.has(name) ? THREE.DoubleSide : THREE.FrontSide}
+      />
+    </instancedMesh>
+  ));
+}
+
+const STROLLERS = 20;
+/** People on the far pavement and in the park. They belong to the town, not to the simulation, so nobody can choose them. */
+export function Passers() {
+  const meshes = useRef<Partial<Record<PartName, THREE.InstancedMesh>>>({});
+  const shade = useRef<THREE.InstancedMesh>(null);
+  const town = useMemo(() => makeStrollers(), []);
+  const bodies = useMemo(() => new Map<number, Body>(), []);
+  useFrame(({ camera }, delta) => {
+    const list = town.step(moves() ? Math.min(delta, 0.1) : 0, clock.time / 3600);
+    const here: Body[] = [];
+    for (const s of list) {
+      if (hides(camera.position, s, 0.3, 1.75)) continue;
+      let body = bodies.get(s.seed);
+      if (!body) {
+        if (bodies.size > 60) bodies.clear();
+        bodies.set(s.seed, (body = passer(s.seed)));
+      }
+      body.x = s.x;
+      body.z = s.z;
+      body.yaw = s.yaw;
+      body.speed = moves() ? s.speed : 0;
+      body.stride = (s.walked / 0.72) * Math.PI;
+      body.sit = s.bench ? 1 : 0;
+      here.push(body);
+    }
+    draw(meshes.current, here, "", performance.now() / 1000, false);
+    const m = shade.current;
+    if (!m) return;
+    m.count = here.length;
+    here.forEach((p, i) => m.setMatrixAt(i, tmp.makeTranslation(p.x, p.z > PARK.front ? 0.05 : 0.012, p.z)));
+    m.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <group>
+      <Figures meshes={meshes} max={STROLLERS} />
+      <instancedMesh ref={shade} args={[undefined, undefined, STROLLERS]} frustumCulled={false} renderOrder={1}>
+        <circleGeometry args={[0.36, 20]} onUpdate={(g) => g.rotateX(-Math.PI / 2)} />
+        <meshBasicMaterial color="#000" transparent opacity={0.28} depthWrite={false} />
+      </instancedMesh>
     </group>
   );
 }
@@ -189,7 +247,7 @@ function draw(
     if (!p) continue;
     const l = p.look,
       s = l.scale,
-      staff = p.actor === null;
+      staff = p.actor === null && p.post >= 0;
     const move = Math.min(1, p.speed / 1.1) * (1 - p.sit);
     const still = 1 - move;
     const swing = Math.sin(p.stride) * 0.5 * move;

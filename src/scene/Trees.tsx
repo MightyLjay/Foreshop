@@ -112,8 +112,8 @@ function drawShade(c: CanvasRenderingContext2D) {
   c.fillRect(0, 0, 64, 64);
 }
 
-/** Lets single copies dissolve into fine dots, so a tree can step aside without popping. */
-function dissolving<T extends THREE.Material>(material: T): T {
+/** Lets single copies dissolve into fine dots, so a tree or a car can step aside without popping. */
+export function dissolving<T extends THREE.Material>(material: T): T {
   material.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float aShow; varying float vShow;")

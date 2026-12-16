@@ -1,18 +1,20 @@
 "use client";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { rng } from "@/engine/random";
-import { clock } from "@/state/clock";
-import { dusk } from "@/state/clock";
+import { clock, dusk } from "@/state/clock";
+import { Birds } from "./Birds";
+import { Parked, Traffic } from "./Cars";
 import { drawTexture, fuse, useRelease, type Piece } from "./materials";
 import { Park } from "./Park";
 import { CELL, drawRooms, ROOMS } from "./rooms";
-import { buildTown, CLOCK_FACE, planCars, planTrees, type Car } from "./layout";
+import { buildTown, CLOCK_FACE, planTrees } from "./layout";
+import { Passers } from "./People";
 import { Trees } from "./Trees";
 
-/** The neighbourhood behind and beside the shops, and the park in front of them. */
-export function Town({ top }: { top: number }) {
+/** The neighbourhood behind and beside the shops, and the park in front of them. With `still`, nobody drives or walks there. */
+export function Town({ top, still }: { top: number; still: boolean }) {
   const g = useRelease(
     useMemo(() => {
       const t = buildTown(top);
@@ -67,7 +69,6 @@ export function Town({ top }: { top: number }) {
     m.lamps.emissiveIntensity = d * 3.4;
   });
   const trees = useMemo(() => planTrees(), []);
-  const cars = useMemo(() => planCars(), []);
   return (
     <group>
       <mesh geometry={g.ground} material={m.ground} receiveShadow />
@@ -78,7 +79,14 @@ export function Town({ top }: { top: number }) {
       <mesh geometry={g.lamps} material={m.lamps} />
       <TownClock />
       <Trees at={trees} />
-      <Cars at={cars} />
+      <Parked />
+      {!still && (
+        <>
+          <Traffic />
+          <Passers />
+          <Birds />
+        </>
+      )}
       <Park />
     </group>
   );
@@ -224,144 +232,6 @@ function TownClock() {
       <mesh geometry={g.ticks} material={m.dark} position={[0, 0, 0.1]} />
       <mesh ref={hour} geometry={g.hour} material={m.dark} position={[0, 0, 0.15]} />
       <mesh ref={minute} geometry={g.minute} material={m.dark} position={[0, 0, 0.2]} />
-    </group>
-  );
-}
-
-/** Outline seen from the side, given some width and soft edges. */
-function slab(points: [number, number][], width: number, bevel: number) {
-  return new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), {
-    depth: width - bevel * 2,
-    bevelEnabled: true,
-    bevelSize: bevel,
-    bevelThickness: bevel,
-    bevelSegments: 2,
-  }).translate(0, 0, -(width - bevel * 2) / 2);
-}
-
-function Cars({ at }: { at: Car[] }) {
-  const g = useRelease(
-    useMemo(() => {
-      const wheel = new THREE.CylinderGeometry(0.32, 0.32, 0.2, 14).rotateX(Math.PI / 2),
-        hub = new THREE.CylinderGeometry(0.18, 0.18, 0.22, 10).rotateX(Math.PI / 2);
-      const wheels = [-1.25, 1.28].flatMap((x) => [-0.74, 0.74].map((z) => [x, z] as const));
-      return {
-        body: fuse([
-          [
-            slab(
-              [
-                [-1.98, 0.34],
-                [1.98, 0.34],
-                [2.0, 0.66],
-                [1.82, 0.78],
-                [0.95, 0.86],
-                [-1.5, 0.88],
-                [-1.94, 0.82],
-              ],
-              1.7,
-              0.1,
-            ),
-            0,
-            0,
-            0,
-          ],
-          [
-            slab(
-              [
-                [-0.94, 1.36],
-                [0.1, 1.36],
-                [0.04, 1.4],
-                [-0.9, 1.4],
-              ],
-              1.28,
-              0.05,
-            ),
-            0,
-            0,
-            0,
-          ],
-        ]),
-        dark: fuse([
-          [
-            slab(
-              [
-                [-1.46, 0.84],
-                [0.92, 0.84],
-                [0.2, 1.34],
-                [-1.02, 1.34],
-              ],
-              1.44,
-              0.07,
-            ),
-            0,
-            0,
-            0,
-          ],
-          ...wheels.map(([x, z]): Piece => [wheel, x, 0.32, z]),
-          [
-            slab(
-              [
-                [-2.02, 0.3],
-                [2.02, 0.3],
-                [2.02, 0.4],
-                [-2.02, 0.4],
-              ],
-              1.72,
-              0.06,
-            ),
-            0,
-            0,
-            0,
-          ],
-        ]),
-        light: fuse([
-          ...wheels.map(([x, z]): Piece => [hub, x, 0.32, z]),
-          ...[-0.62, 0.62].map((z): Piece => [new THREE.BoxGeometry(0.06, 0.13, 0.3), 2.08, 0.66, z]),
-        ]),
-        flat: new THREE.PlaneGeometry(5.4, 2.7).rotateX(-Math.PI / 2).translate(0, 0.03, 0),
-        soft: drawTexture(64, 64, (c) => {
-          for (let i = 0; i < 8; i++) {
-            c.fillStyle = "rgba(0,0,0,.14)";
-            c.fillRect(4 + i * 1.6, 6 + i * 2, 56 - i * 3.2, 52 - i * 4);
-          }
-        }),
-      };
-    }, []),
-  );
-  const m = useRelease(
-    useMemo(
-      () => ({
-        body: new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0.35 }),
-        dark: new THREE.MeshStandardMaterial({ color: "#14181b", roughness: 0.2, metalness: 0.2 }),
-        light: new THREE.MeshStandardMaterial({ color: "#c9cdd0", roughness: 0.35, metalness: 0.6 }),
-        shade: new THREE.MeshBasicMaterial({ map: g.soft, color: "#000", transparent: true, depthWrite: false }),
-      }),
-      [g],
-    ),
-  );
-  const group = useRef<THREE.Group>(null);
-  useEffect(() => {
-    const o = new THREE.Object3D(),
-      c = new THREE.Color();
-    group.current?.children.forEach((child, part) => {
-      const mesh = child as THREE.InstancedMesh;
-      at.forEach((car, i) => {
-        o.position.set(car.x, -0.14, car.z);
-        o.rotation.set(0, car.turn, 0);
-        o.updateMatrix();
-        mesh.setMatrixAt(i, o.matrix);
-        if (part === 0) mesh.setColorAt(i, c.set(car.color));
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.computeBoundingSphere();
-    });
-  }, [at]);
-  return (
-    <group ref={group}>
-      <instancedMesh args={[g.body, m.body, at.length]} />
-      <instancedMesh args={[g.dark, m.dark, at.length]} />
-      <instancedMesh args={[g.light, m.light, at.length]} />
-      <instancedMesh args={[g.flat, m.shade, at.length]} renderOrder={1} />
     </group>
   );
 }

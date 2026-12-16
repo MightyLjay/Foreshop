@@ -125,7 +125,7 @@ export function Scene({ inset, view, still, drive, shutter = "What would you cha
   const span = plans.today.width * 2 + GAP * 2 + 0.1;
   return (
     <Stage view={view} span={span} needs={needs} inset={inset} still={still} drive={drive} {...rest}>
-      <Street height={plans.today.height} span={span} shops={places} />
+      <Street height={plans.today.height} span={span} shops={places} still={still} />
       {/* Each shop waits for its own new models, so the rest of the street stays in view. */}
       <Suspense fallback={null}>
         <group position={[x, 0, 0]}>

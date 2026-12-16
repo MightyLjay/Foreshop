@@ -32,6 +32,9 @@ export function play(on: boolean) {
   clock.playing = on;
 }
 
+/** Whether the town goes on. A pause stops it, but a conversation with one customer does not. */
+export const moves = () => clock.playing || clock.held;
+
 export function advance(seconds: number) {
   if (!clock.playing) return;
   clock.time = Math.min(clock.end, clock.time + seconds * clock.rate);
