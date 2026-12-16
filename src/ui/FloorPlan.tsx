@@ -10,6 +10,8 @@ import { makeCrowd, type Body } from "@/scene/walk";
 import { clock, dusk, tick } from "@/state/clock";
 
 const SIDES = ["today", "change"] as const;
+/** Metres from one end of the two shops to the other, with a little air. */
+const STREET = 18.6;
 /** Pixels kept free above the shops for their labels. */
 const LABEL = 44;
 
@@ -76,10 +78,13 @@ export function FloorPlan({
       const close = view.span < 8,
         roomW = Math.max(120, W - inset.left - inset.right),
         roomH = Math.max(120, H - inset.top - inset.bottom);
+      const scale = Math.min(roomW / Math.min(view.span, STREET), (roomH - LABEL) / (close ? 5 : 12.2));
+      // Never slides further than needed to see the chosen shop, so both stay in view when there is room.
+      const slack = Math.max(0, (STREET - roomW / scale) / 2);
       const want = {
-        x: view.target[0],
+        x: Math.max(-slack, Math.min(slack, view.target[0])),
         z: close ? view.target[2] : -1.8,
-        scale: Math.min(roomW / Math.min(view.span, 18.6), (roomH - LABEL) / (close ? 5 : 12.2)),
+        scale,
         cx: inset.left + roomW / 2,
         cy: inset.top + LABEL + (roomH - LABEL) / 2,
       };

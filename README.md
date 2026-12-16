@@ -8,6 +8,8 @@ Foreshop is a business flight simulator for small shops. Ask "What if I raise pr
 
 ![The same street seen from above, with rooftops, gardens, parked cars and a park](docs/images/neighbourhood.jpg)
 
+![The floor plan of both cafés at noon. One barista fewer leaves twelve people waiting instead of seven](docs/images/floor-plan.jpg)
+
 ## What it does
 
 - **Any shop.** Describe it in a sentence, upload a sales file or start from one of 15 kinds. Sales files are read in the browser and never uploaded.
@@ -17,10 +19,24 @@ Foreshop is a business flight simulator for small shops. Ask "What if I raise pr
 - **Customers you can talk to.** Click anyone in the street to see what they did in each shop and ask them why.
 - **Reality checks.** Enter what really happened. Foreshop compares it with its prediction and learns how your customers react to prices.
 - **Walk-in reports.** Share a link and anyone can walk into the decision.
+- **Any device.** A picture shows at once while the 3D street loads. A floor plan with the same people stands in where 3D cannot run.
 
 ## How it works
 
 Tested code calculates every number. The simulator follows each customer through the day: what they want, how long they will wait, and the price at which they leave. Both shops get the same people, so the difference comes from the decision and not from luck.
+
+```mermaid
+flowchart LR
+  Q["“What if I raise prices 10%?”"] --> C[Checked change]
+  C --> B[Copy of the shop with the change]
+  A[The shop today] --> S1[Day after day, future 1 to 160]
+  B --> S2[Day after day, future 1 to 160]
+  P[The same customers] --> S1
+  P --> S2
+  S1 --> D[Difference in profit]
+  S2 --> D
+  D --> R[Likely result, the whole spread, and what has to be true]
+```
 
 AI reads questions, describes results and speaks for the customers. Its wording is thrown away if it contains a number the simulator did not produce. Without an AI key, built-in rules do all of this.
 
@@ -35,9 +51,10 @@ TypeScript, Next.js, React, three.js, Postgres and Zod. The 3D people, shopfront
 | `src/engine` | The simulator. No dependencies, no screen, no AI |
 | `src/insight` | Turns results into words, sales files into shops, and outcomes into lessons |
 | `src/ask` | Reads questions and checks every change before it reaches the simulator |
-| `src/scene` | The street in 3D |
+| `src/scene` | The street in 3D and as a floor plan. Where people walk is worked out once for both |
 | `src/server` | Accounts, permissions, saved shops, limits and the AI connection |
 | `evals` | 306 questions with the answer each should get |
+| `e2e` | A visitor's path through the finished site in a real browser |
 
 ## Run it
 
@@ -47,7 +64,10 @@ pnpm dev        # the app, at http://localhost:3000
 pnpm test       # all tests
 pnpm evals      # scores how well questions are read
 pnpm accuracy   # scores the simulator against real sales it has not seen
+pnpm build && pnpm e2e   # walks through the finished site in Chrome
 ```
+
+Every push runs all of these checks on GitHub, against a real Postgres server.
 
 No setup is needed. Data is saved in `.data`, and the AI parts use built-in rules. To use a real Postgres database or an AI key, copy `.env.example` to `.env.local` and fill in what you need.
 

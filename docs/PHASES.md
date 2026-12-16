@@ -14,6 +14,9 @@ The log of what was built, what was checked and what is still weak. Each finishe
 | 7. 3D enhancement | Done | `phase-7` |
 | 8. Review and repair | Done | `phase-8` |
 | 9. The neighbourhood | Done | `phase-9` |
+| 10. Answers worth trusting | Done, live AI untested | `phase-10` |
+| 11. The decisions owners really face | Done | `phase-11` |
+| 12. Any device, any visitor | Done | `phase-12` |
 
 ## Phase 0: checks
 
@@ -246,3 +249,31 @@ A review of the whole system found that some answers could not be believed: almo
 **Still weak**
 - How many customers an ad, a rival or delivery brings is chosen by the owner. Foreshop cannot predict it.
 - At most 16 seats are drawn. The simulation counts all of them.
+
+## Phase 12: any device, any visitor
+
+**Built**
+- **Opens at once.** A photo of the street shows while the 3D street loads, and questions can be tested without waiting for it. On a slow phone connection (1.6 Mbps) the headline shows after 0.2 seconds and the page is complete after 3. Before, nothing could be used for 45 seconds.
+- **A floor plan.** The same shops and people from above. It stands in when a browser has no 3D or a download fails, and anyone can choose it.
+- **A guest keeps their decision.** Signing up now saves the decision on screen together with the shop. Before, only the shop was kept.
+- **An account page** to change the password, which signs out every other device, or to delete the account.
+- **Links that explain themselves.** A shared report shows its question and answer in a chat preview.
+- **Security headers,** including a policy that stops scripts from other sites, and pages for errors and wrong addresses.
+- **Checks on every push.** GitHub runs the types, the tests against a real Postgres server, the 306 questions, the build, and a visitor's path in a real browser.
+
+**Found and fixed**
+- People who arrived together stood in the same spot in the line, and the next customer stepped up before the last one had left the till.
+- Pressing "Test it" while another test was running did nothing.
+- A saved decision that was too close to call was shown in red.
+- Several servers starting together could set up the database at the same time.
+- Charts grew too large on tablets, and marks on the timeline could cover each other.
+
+**Checked**
+- Ten pages at four widths, with no accessibility problems found by axe and no sideways scrolling.
+- No 3D, a broken download and a phone without 3D all show the floor plan.
+- The frame rate is the same as before this phase.
+
+**Still weak**
+- The 3D street is still a 7 MB download.
+- A forgotten password cannot be reset until there is an email service.
+

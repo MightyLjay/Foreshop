@@ -35,3 +35,9 @@ Why things are the way they are, newest last. Change one by adding a new entry t
 31. **A choice is recommended only when at least 80% of futures agree.** Otherwise the comparison says there is no safe choice, even when one option has the highest average.
 32. **Costs of ads are not judged.** Nobody can know what an ad brings, so the result says how many extra customers would pay for it.
 33. **The first demo removes a barista.** A 10% price rise is now too close to call, which is honest but a poor first impression. One barista fewer saves wages, loses more in sales, and shows why in the queue.
+34. **A picture first, then the street.** The 3D street is 7 MB. On a slow phone connection that took 45 seconds before anything could be used. Now a photo of the street shows at once, questions can be tested without the 3D, and the street fades in when it is ready.
+35. **One crowd, two drawings.** The floor plan and the 3D street share the code that decides where people walk. The floor plan is therefore a true view of the same day, and it is also what people without 3D get.
+36. **Inline scripts stay allowed in the security policy.** Pages built ahead of time cannot carry a one-time code for each visitor, and building every page on request would slow the first visit. All text from users is escaped by React, and no script from another site can load.
+37. **The server never trusts a saved decision.** A guest's decision is sent as a question and a change, and the server runs the test again before keeping it.
+38. **Deleting an account deletes shops only it owned.** A shop with another owner stays with them.
+39. **Browser tests run without 3D.** They show the floor plan, so they give the same result on a machine without a graphics chip.
