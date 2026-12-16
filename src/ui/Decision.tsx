@@ -8,7 +8,7 @@ import { Share } from "./SavedShop";
 import { When } from "./When";
 
 export interface DecisionView {
-  id: string; question: string; headline: string; chance: number; futures: number; currency: string; likely: number;
+  id: string; question: string; headline: string; chance: number; futures: number; currency: string; verdict: "gain" | "loss" | "unclear";
   when: string; by: string | null; report: string | null; actual: Actual | null; check: Check | null;
 }
 const pct = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(Math.abs(n) < 10 ? 1 : 0)}%`;
@@ -33,7 +33,7 @@ export function Decision({ d, owner }: { d: DecisionView; owner: boolean }) {
     <li>
       <div className="what">
         <h2>{d.question}</h2>
-        <p className={d.likely >= 0 ? "gain" : "loss"}>{d.headline}</p>
+        <p className={d.verdict}>{d.headline}</p>
         <p className="note">Better in {d.chance} of {d.futures} simulated futures. Saved <When at={d.when} />{d.by && ` by ${d.by}`}</p>
       </div>
       <div className="real">

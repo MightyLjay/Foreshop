@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { Belief } from "@/engine";
+import { verdictOf } from "@/insight";
 import { beliefText, checkReality } from "@/insight/reality";
 import { currentUser } from "@/server/auth";
 import { db } from "@/server/db";
@@ -30,7 +31,7 @@ export default async function Page({ params }: PageProps<"/shop/[id]/decisions">
   }
   const views: DecisionView[] = rows.map((r) => ({
     id: r.id, question: r.question, headline: r.explanation.headline, chance: Math.round(r.outcome.chanceBetter * r.outcome.futures), futures: r.outcome.futures, currency: r.business.currency,
-    likely: r.outcome.profitChange.likely, when: r.createdAt.toISOString(), by: r.by, report: owner ? r.report : null, actual: r.actual,
+    verdict: verdictOf(r.outcome), when: r.createdAt.toISOString(), by: r.by, report: owner ? r.report : null, actual: r.actual,
     check: checks.get(r.id) ?? null,
   }));
   const checked = views.filter((v) => v.check), inside = checked.filter((v) => v.check!.inside).length;

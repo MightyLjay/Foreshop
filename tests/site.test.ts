@@ -4,6 +4,7 @@ import sitemap from "@/app/sitemap";
 import { draftFrom } from "@/insight/draft";
 import { kindOf } from "@/insight/kinds";
 import { showsPlan } from "@/state/display";
+import { spreadOut } from "@/ui/apart";
 import { clearLocal, keepTested, moveToAccount, readLocal, readTested, saveLocal } from "@/ui/local";
 
 describe("what search engines may read", () => {
@@ -22,6 +23,17 @@ describe("3D street or floor plan", () => {
     expect(showsPlan({ ...able, chosen: "plan" })).toBe(true);
     expect(showsPlan({ ...able, can3d: false, chosen: "3d" })).toBe(true);
     expect(showsPlan({ ...able, broken: true })).toBe(true);
+  });
+});
+
+describe("marks on the timeline", () => {
+  it("move apart only when they are too close, and stay in order", () => {
+    expect(spreadOut([0.1, 0.5, 0.9], 0.05)).toEqual([0.1, 0.5, 0.9]);
+    const tight = spreadOut([0.3, 0.31, 0.315, 0.9], 0.05);
+    for (let i = 1; i < tight.length; i++) expect(tight[i]! - tight[i - 1]!).toBeGreaterThan(0.05 - 1e-9);
+    expect((tight[0]! + tight[1]! + tight[2]!) / 3).toBeCloseTo((0.3 + 0.31 + 0.315) / 3);
+    expect(spreadOut([0, 0.001], 0.06)).toEqual([0, 0.06]);
+    expect(spreadOut([], 0.05)).toEqual([]);
   });
 });
 

@@ -1,8 +1,10 @@
 "use client";
+import { useEffect, useRef, useState } from "react";
 import { WEEKDAY_NAMES, type Weekday } from "@/engine";
 import { clock, clockLabel, play } from "@/state/clock";
 import { dayBounds, useShop } from "@/state/shop";
 import { useClock } from "./hooks";
+import { spreadOut } from "./apart";
 import { Icon } from "./Icon";
 import { ViewSwitch } from "./StreetView";
 
@@ -18,11 +20,23 @@ export function Day() {
   const focus = useShop((s) => s.focus);
   const { show, look, setWeekday, tour, take, meet } = useShop.getState();
   const { time, playing, held: waiting } = useClock(8);
+  const track = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const shown = story !== null;
+  useEffect(() => {
+    if (!track.current) return;
+    const watch = new ResizeObserver(([e]) => setWidth(e!.contentRect.width));
+    watch.observe(track.current);
+    return () => watch.disconnect();
+  }, [shown]);
   const { from, to } = dayBounds({ shop, changed, story });
   if (!story || !shop) return null;
 
-  const at = (t: number) => `${(Math.min(1, Math.max(0, (t - from) / (to - from))) * 100).toFixed(2)}%`;
+  const part = (t: number) => Math.min(1, Math.max(0, (t - from) / (to - from)));
+  const percent = (p: number) => `${(p * 100).toFixed(2)}%`, at = (t: number) => percent(part(t));
   const moments = story.moments;
+  // Two moments can be minutes apart. Their marks still need room for a finger each.
+  const places = spreadOut(moments.map((m) => part(m.time)), width ? Math.min(0.2, 24 / width) : 0);
   const current = moment === null ? null : moments[moment];
   const ended = time >= to - 1;
   const step = (d: number) => {
@@ -46,13 +60,13 @@ export function Day() {
   return (
     <section className="card day" aria-label="The simulated day">
       <p className={`caption ${current ? `${current.side}-side` : ""}`}><time className="num">{clockLabel(current ? current.time : time)}</time><span aria-live="polite">{caption}</span></p>
-      <div className="track">
+      <div className="track" ref={track}>
         <div className="bar"><i style={{ width: at(time) }} /></div>
         <input type="range" min={from} max={to} step={60} value={Math.min(to, Math.max(from, time))} aria-label="Time of day" aria-valuetext={clockLabel(time)}
           onChange={(e) => { take(); clock.time = +e.target.value; if (moment !== null) show(null); }} />
         <span className="head" style={{ left: at(time) }} />
         {moments.map((m, i) => (
-          <button key={m.time + m.kind + m.side} className={`mark ${m.side}`} style={{ left: at(m.time) }} aria-pressed={moment === i} aria-label={`${clockLabel(m.time)}: ${m.text}`} title={`${clockLabel(m.time)}: ${m.text}`} onClick={() => { take(); show(i); }} />
+          <button key={m.time + m.kind + m.side} className={`mark ${m.side}`} style={{ left: percent(places[i]!) }} aria-pressed={moment === i} aria-label={`${clockLabel(m.time)}: ${m.text}`} title={`${clockLabel(m.time)}: ${m.text}`} onClick={() => { take(); show(i); }} />
         ))}
       </div>
       <div className="controls num">

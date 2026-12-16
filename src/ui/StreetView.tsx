@@ -60,6 +60,9 @@ export function StreetView({ view, inset, still, drive, shutter, onTake, poster 
     return () => clearTimeout(id);
   }, [passing]);
 
+  // Messages keep to the part of the screen that no panel covers.
+  const free = { "--middle": `calc((100% + ${inset.left - inset.right}px) / 2)`, "--wall": `${inset.right}px`, "--floor": `${inset.bottom}px` } as React.CSSProperties;
+
   return (
     <>
       {poster && !covered && (
@@ -74,9 +77,9 @@ export function StreetView({ view, inset, still, drive, shutter, onTake, poster 
           <Guard onFail={fail}><Scene {...shared} drive={drive} paused={plan} onReady={drawn} onTake={onTake} onProgress={setProgress} onSlow={onSlow} onLost={fail} /></Guard>
         </div>
       )}
-      {started && !ready && !plan && <p className="opening"><progress max={100} value={Math.max(4, progress)} aria-label="Loading the 3D street" /><span aria-hidden="true">{poster ? "Opening the street" : "Loading the 3D street"}</span></p>}
+      {started && !ready && !plan && <p className="opening" style={free}><progress max={100} value={Math.max(4, progress)} aria-label="Loading the 3D street" /><span aria-hidden="true">{poster ? "Opening the street" : "Loading the 3D street"}</span></p>}
       {message && (
-        <div className="opening told" role="status">
+        <div className="opening told" role="status" style={free}>
           <span>{message}</span>
           {slow && !plan && <button className="link" onClick={() => choose("plan")}>Use the floor plan</button>}
           <button className="link" onClick={() => setTold(true)}>Close</button>
