@@ -15,6 +15,7 @@ import {
   signName,
   type Draft,
 } from "@/insight/draft";
+import { doubtsAboutShop } from "@/insight/doubts";
 import { KINDS, kindOf } from "@/insight/kinds";
 import { applySales, kindFromProducts } from "@/insight/sales";
 import { shopX, type View } from "@/scene/views";
@@ -171,10 +172,7 @@ export function Builder({
     }
   };
 
-  // The customers entered are the owner's own count. If the staff entered could not have served them, one of the two is off.
-  const days = draft?.open.filter(Boolean).length ?? 0;
-  const perDay = week && days ? week.served / days : null;
-  const tooFew = draft && perDay !== null && perDay < draft.customersPerDay * 0.85 ? Math.round(perDay) : null;
+  const doubts = useMemo(() => (checked?.success ? doubtsAboutShop(checked.data, week) : []), [checked, week]);
 
   const view = useMemo<View>(
     () => ({ target: [shopX(8.4, "today"), 1.95, -2.4], span: narrow ? 9.4 : 10.6, lift: 0.06, turn: 0.08 }),
@@ -275,15 +273,8 @@ export function Builder({
                   An average week: <b>{Math.round(week.served).toLocaleString("en-US")}</b> customers,{" "}
                   <b>{money(week.revenue, draft.currency)}</b> in sales and{" "}
                   <b className={week.profit < 0 ? "loss" : ""}>{money(week.profit, draft.currency)}</b> profit.{" "}
-                  {tooFew === null ? (
-                    "Adjust anything that does not match your shop."
-                  ) : (
-                    <b>
-                      With {draft.staff.count} on shift, only about {tooFew.toLocaleString("en-US")} of your{" "}
-                      {Math.round(draft.customersPerDay).toLocaleString("en-US")} customers a day can be served. Check
-                      the staff, opening hours and serving times.
-                    </b>
-                  )}
+                  {doubts.length === 0 ? "Adjust anything that does not match your shop." : <b>{doubts[0]}</b>}
+                  {doubts.length > 1 && ` ${doubts.length - 1} more to check after this.`}
                 </p>
               ) : (
                 <p className="note">Working out an average week</p>

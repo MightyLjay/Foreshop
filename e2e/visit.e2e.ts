@@ -102,6 +102,20 @@ describe("a shop of your own", () => {
     await page.waitForURL("**/shop/*/decisions");
     expect(await page.locator("main").textContent()).toContain("Raise all prices by 5%");
   });
+  it("asks about numbers that look like a slip, then compares the right ones", async () => {
+    await page.getByRole("button", { name: "Enter what happened" }).click();
+    await page.getByLabel("Full weeks since the change").fill("1");
+    await page.getByLabel("Usual customers a week before").fill("3640");
+    await page.getByLabel("Average customers a week since").fill("3500");
+    await page.getByText("These look like a whole month").waitFor();
+    await page.getByRole("button", { name: "Compare with the prediction" }).click();
+    await page.getByRole("button", { name: "These are right, compare" }).waitFor();
+    await page.getByLabel("Usual customers a week before").fill("840");
+    await page.getByLabel("Average customers a week since").fill("800");
+    await page.getByRole("button", { name: "Compare with the prediction" }).click();
+    await page.locator(".real figcaption").waitFor();
+    expect(await page.locator(".real figcaption").textContent()).toMatch(/Customers changed by −4\.8% over 1 week/);
+  });
   it("shares a report that opens without an account", async () => {
     await page.goto(page.url().replace(/\/decisions$/, ""));
     await ask("Hire one more person");

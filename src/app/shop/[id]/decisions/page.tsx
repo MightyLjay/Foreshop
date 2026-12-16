@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import type { Belief } from "@/engine";
+import type { Belief, Business, Outcome } from "@/engine";
 import { verdictOf } from "@/insight";
+import type { Usual } from "@/insight/doubts";
 import { beliefText, checkReality } from "@/insight/reality";
 import { currentUser } from "@/server/auth";
 import { db } from "@/server/db";
@@ -10,6 +11,18 @@ import { listDecisions, listPeople, shopFor } from "@/server/shops";
 import { Decision, type DecisionView } from "@/ui/Decision";
 import { Plain } from "@/ui/Plain";
 import { SharedWith } from "@/ui/SharedWith";
+
+/** What a normal week was when the decision was saved, so numbers typed in later can be checked for slips. */
+const usualWeek = (b: Business, o: Outcome, saved: Date): Usual => ({
+  customers: o.before.served,
+  sales: o.before.revenue,
+  openDays: b.open.filter(Boolean).length,
+  change: {
+    customers: 1 + o.servedChange.likely / Math.max(1, o.before.served),
+    sales: 1 + o.revenueChange.likely / Math.max(1, o.before.revenue),
+  },
+  weeksSaved: Math.floor((Date.now() - saved.getTime()) / (7 * 864e5)),
+});
 
 export const metadata: Metadata = { title: "Decisions | Foreshop" };
 export default async function Page({ params }: PageProps<"/shop/[id]/decisions">) {
@@ -44,6 +57,7 @@ export default async function Page({ params }: PageProps<"/shop/[id]/decisions">
     report: owner ? r.report : null,
     actual: r.actual,
     check: checks.get(r.id) ?? null,
+    usual: usualWeek(r.business, r.outcome, r.createdAt),
   }));
   const checked = views.filter((v) => v.check),
     inside = checked.filter((v) => v.check!.inside).length;

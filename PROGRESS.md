@@ -7,7 +7,7 @@ Phases 0 to 12 are on `main`. Phase 13 happens on the branch `feature/phase-13`.
 Phase 13: five improvements
 
 - [x] The 3D street is a smaller download
-- [ ] Unlikely numbers are pointed out before they are used
+- [x] Unlikely numbers are pointed out before they are used
 - [ ] New, unseen ways of asking questions are understood
 - [ ] The town moves
 - [ ] More of a shop's seats are drawn

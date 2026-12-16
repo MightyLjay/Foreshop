@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { doubtAboutResult, type Usual } from "@/insight/doubts";
 import type { Actual, Check } from "@/insight/reality";
 import { Choice, Num } from "./fields";
 import { call } from "./local";
@@ -20,6 +21,7 @@ export interface DecisionView {
   report: string | null;
   actual: Actual | null;
   check: Check | null;
+  usual: Usual;
 }
 const pct = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(Math.abs(n) < 10 ? 1 : 0)}%`;
 
@@ -204,15 +206,19 @@ function Reality({
   const [after, setAfter] = useState<number | null>(d.actual?.after ?? null);
   const [weeks, setWeeks] = useState<number | null>(d.actual?.weeks ?? 4);
   const unit = measure === "customers" ? "customers" : "sales";
-  // A jump this big is more often a slip of the keyboard than a real result.
-  const odd =
-    before && after && (after / before > 1.8 || after / before < 0.2) ? Math.round((after / before - 1) * 100) : null;
+  const doubt =
+    before && after && weeks ? doubtAboutResult({ measure, before, after, weeks }, d.usual, d.currency) : null;
+  // Numbers that look wrong are only used once the owner has seen the question about them.
+  const [asked, setAsked] = useState<string | null>(null);
+  const confirming = doubt !== null && asked === doubt;
   return (
     <form
       className="reality"
       onSubmit={(e) => {
         e.preventDefault();
-        if (before && after && weeks) onSave({ measure, before, after, weeks });
+        if (!before || !after || !weeks) return;
+        if (doubt && !confirming) setAsked(doubt);
+        else onSave({ measure, before, after, weeks });
       }}
     >
       <div className="pairs">
@@ -250,17 +256,12 @@ function Reality({
           onChange={setAfter}
         />
       </div>
-      {odd !== null ? (
-        <p className="note bad" role="status">
-          That is a change of {odd > 0 ? "+" : "−"}
-          {Math.abs(odd)}%. Check that both numbers are for one week and have the right number of zeros.
-        </p>
-      ) : (
-        <p className="note">Leave out holiday weeks and weeks when something else changed.</p>
-      )}
+      <p className={doubt ? "note bad" : "note"} role="status">
+        {doubt ?? "Leave out holiday weeks and weeks when something else changed."}
+      </p>
       <div className="actions">
         <button className="btn solid small" disabled={busy || !before || !after || !weeks}>
-          {busy ? "Comparing" : "Compare with the prediction"}
+          {busy ? "Comparing" : confirming ? "These are right, compare" : "Compare with the prediction"}
         </button>
         <button type="button" className="btn plain small" onClick={onCancel}>
           Cancel
