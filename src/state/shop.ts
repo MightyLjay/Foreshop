@@ -33,9 +33,14 @@ interface State {
   picked: Picked | null;
   /** True while the key moments play one after another. */
   touring: boolean;
+  /** The visitor has taken charge of the view or the day, so no tour starts by itself until the next test. */
+  taken: boolean;
+  /** Counts requests to look somewhere, so asking for the same place again goes back to it. */
+  looks: number;
   /** Which half a phone shows below the street. */
   tab: "day" | "result";
   tour: (on: boolean) => void;
+  take: () => void;
   /** Introduces a customer without needing to click on them in the street. */
   meet: () => void;
   setTab: (t: "day" | "result") => void;
@@ -77,11 +82,11 @@ let metIn: DayStory | null = null;
 
 export const useShop = create<State>((set, get) => ({
   shop: null, question: "", changes: [], changed: null, story: null, outcome: null, explanation: null,
-  weekday: undefined, busy: false, error: null, focus: "today", moment: null, picked: null, touring: false, tab: "day",
+  weekday: undefined, busy: false, error: null, focus: "today", moment: null, picked: null, touring: false, taken: false, looks: 0, tab: "day",
 
   open: async (shop) => {
     const mine = ++ticket;
-    set({ shop, question: "", changes: [], changed: null, outcome: null, explanation: null, story: null, picked: null, moment: null, touring: false, tab: "day", focus: "today", error: null, weekday: undefined, busy: false });
+    set({ shop, question: "", changes: [], changed: null, outcome: null, explanation: null, story: null, picked: null, moment: null, touring: false, taken: false, tab: "day", focus: "today", error: null, weekday: undefined, busy: false });
     const story = await playDay(shop.business, []);
     if (mine !== ticket) return;
     set({ story });
@@ -100,7 +105,7 @@ export const useShop = create<State>((set, get) => ({
     const { shop } = get();
     if (!shop) return;
     const mine = ++ticket;
-    set({ busy: true, error: null, picked: null, touring: false, tab: "day" });
+    set({ busy: true, error: null, picked: null, touring: false, taken: false, tab: "day" });
     try {
       const changed = applyChanges(shop.business, changes);
       const story = await playDay(shop.business, changes, weekday);
@@ -138,15 +143,16 @@ export const useShop = create<State>((set, get) => ({
     clock.time = m.time - 45;
     clock.rate = 15;
     play(true);
-    set({ moment, focus: m.side, picked: null });
+    set({ moment, focus: m.side, looks: get().looks + 1, picked: null });
   },
 
-  look: (focus) => set({ focus }),
+  look: (focus) => set({ focus, looks: get().looks + 1 }),
   pick: (picked) => {
     if (picked?.kind === "customer") hold(); else release();
     set(picked ? { picked, touring: false } : { picked });
   },
   tour: (touring) => set({ touring }),
+  take: () => { if (!get().taken || get().touring) set({ touring: false, taken: true }); },
   meet: () => {
     const { story, changed, focus, picked } = get();
     if (!story) return;
@@ -157,7 +163,7 @@ export const useShop = create<State>((set, get) => ({
     met.add(meetingKey(m));
     if (clock.time < m.visit.arrive + 5 || clock.time >= m.visit.leave) goTo(m.visit);
     hold();
-    set({ picked: { kind: "customer", side: m.side, visit: m.visit, twin: changed ? m.twin : undefined, follow: true }, focus: m.side, moment: null, touring: false });
+    set({ picked: { kind: "customer", side: m.side, visit: m.visit, twin: changed ? m.twin : undefined, follow: true }, focus: m.side, looks: get().looks + 1, moment: null, touring: false, taken: false });
   },
   setTab: (tab) => set({ tab }),
 }));

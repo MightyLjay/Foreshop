@@ -1,39 +1,48 @@
 "use client";
 import { useFrame } from "@react-three/fiber";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import * as THREE from "three";
-import { rng } from "@/engine/random";
 import { clock } from "@/state/clock";
 import { Bicycle, glow, Tree } from "./Dressing";
 import { asOutdoor, dusk } from "./lighting";
-import { box, drawTexture, fuse, outdoorPaint, useSurface, type Piece } from "./materials";
+import { box, drawTexture, fuse, outdoorPaint, useRelease, useSurface, type Piece } from "./materials";
 import { Props } from "./Models";
 import type { Prop } from "./plan";
+import { CELL, drawRooms, ROOMS } from "./rooms";
+import { BLOCK, COLUMNS, HOUSE, PARK } from "./layout";
+import { Town } from "./Town";
 
 const LENGTH = 64;
 const LAMPS = [0, -15.5, 15.5];
-const STACKS = [-27, 14.2, 27];
+/** The road runs on past the houses in both directions. */
+const ROAD = 380;
 
-/** The street both shops stand on: pavement, road and the brick terrace around them. */
-export function Street({ height, span, shops }: { height: number; span: number; shops: number[] }) {
+/** The street both shops stand on: pavement, road, the brick terrace around them and the town beyond. Nothing here depends on what a shop sells, so it is drawn once and left alone. */
+export const Street = memo(function Street({ height, span, shops }: { height: number; span: number; shops: number[] }) {
   const brick = useSurface("red_brick", { tint: "#e3dcd6", outdoor: true });
   const paving = useSurface("concrete_pavement_02", { tint: "#d9d4cc" });
-  const road = useSurface("asphalt_02", { tint: "#8c8f93" });
+  const road = useSurface("asphalt_02", { tint: "#b4b5b6" });
   const stone = outdoorPaint("#cdc6ba", 0.85);
   const wing = (LENGTH - span) / 2;
   const upper = 5.2;
   const base = height + 0.2;
   const top = base + upper;
   const g = useMemo(() => ({
-    pavement: box(LENGTH, 0.16, 3.6), kerb: box(LENGTH, 0.17, 0.16, 0.02), road: box(LENGTH, 0.1, 9), far: box(LENGTH, 0.16, 90),
+    // Side streets interrupt the pavement between blocks.
+    pavement: fuse(COLUMNS.map((c): Piece => [box(LENGTH + 4.2, 0.16, 3.6), c * BLOCK.across, 0, 0])), kerb: fuse(COLUMNS.map((c): Piece => [box(LENGTH + 4.2, 0.17, 0.16, 0.02), c * BLOCK.across, 0, 0])),
+    road: box(ROAD, 0.1, 9), far: box(ROAD, 0.16, PARK.front - 12.7), edge: box(ROAD, 0.17, 0.16, 0.02),
+    paint: fuse([
+      ...Array.from({ length: 45 }, (_, i): Piece => [new THREE.PlaneGeometry(2.2, 0.12).rotateX(-Math.PI / 2), -132 + i * 6, 0, 8.2]),
+      // Zebra crossings at the corners.
+      ...[-29.5, 29.5].flatMap((x) => Array.from({ length: 8 }, (_, i): Piece => [new THREE.PlaneGeometry(2.6, 0.56).rotateX(-Math.PI / 2), x, 0, 4.25 + i * 1.13])),
+    ]),
+    // Side walls of the terrace, up to the ridge.
+    flank: new THREE.ExtrudeGeometry(new THREE.Shape([[0, 0], [HOUSE.depth, 0], [HOUSE.depth, top - 0.15], [HOUSE.depth / 2 + 0.17, top + 2.2], [0.34, top - 0.15], [0.34, top + 0.6], [0, top + 0.6]].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.3, bevelEnabled: false }).rotateY(Math.PI / 2),
     upper: box(span, upper, 0.35), wing: box(wing, height + 0.2 + upper, 0.35), course: box(LENGTH, 0.14, 0.2, 0.02),
     // Cornice with a row of small blocks under it.
     cornice: fuse([[box(LENGTH, 0.14, 0.56, 0.02), 0, top + 0.13, 0.08], [box(LENGTH, 0.16, 0.34, 0.02), 0, top - 0.02, 0.0], ...Array.from({ length: Math.floor(LENGTH / 0.42) }, (_, i): Piece => [box(0.13, 0.13, 0.16), -LENGTH / 2 + 0.2 + i * 0.42, top - 0.01, 0.2])]),
-    // The wall runs up past the gutter and hides the roof, so the sky above stays clear for the headline.
+    // The wall runs up past the gutter and hides most of the roof from the pavement.
     parapet: box(LENGTH, 0.42, 0.3), coping: box(LENGTH, 0.07, 0.42, 0.02),
-    stacks: fuse(STACKS.map((x): Piece => [box(1.5, 2, 0.8), x, 0, 0])),
-    caps: fuse(STACKS.map((x): Piece => [box(1.66, 0.14, 0.96, 0.02), x, 0, 0])),
-    pots: fuse(STACKS.flatMap((x) => [-0.45, 0, 0.45].map((d): Piece => [new THREE.CylinderGeometry(0.11, 0.14, 0.5, 12), x + d, 0, 0]))),
   }), [span, wing, height, top]);
 
   const windows = useMemo(() => {
@@ -52,7 +61,7 @@ export function Street({ height, span, shops }: { height: number; span: number; 
     ...ground.filter((x) => !doors.includes(x)).map((x): [number, number] => [x, 0.95]),
   ], [windows, ground, doors, base]);
   const pipes = useMemo(() => [-1, 1].flatMap((s) => [span / 2 + 0.32, span / 2 + 12.6].map((x) => s * x)), [span]);
-  const gaps = useMemo<[number, number][]>(() => shops.length < 2 ? [] : [[0, Math.abs((shops[1] ?? 0) - (shops[0] ?? 0)) - 8.55]], [shops]);
+  const pier = useRelease(useMemo(() => (shops.length < 2 ? null : box(Math.abs((shops[1] ?? 0) - (shops[0] ?? 0)) - 8.55, base, 0.34)), [shops, base]));
   const furniture = useMemo<Prop[]>(() => [
     ...LAMPS.map((x): Prop => ({ model: "street_lamp_01", at: [x, 0, 3.05], turn: Math.PI / 2 })),
     ...shops.flatMap((x): Prop[] => [{ model: "planter_box_01", at: [x + 3.6, 0, 0.52] }, { model: "potted_plant_02", at: [x + 3.6, 0.12, 0.52], scale: 0.62 }]),
@@ -64,7 +73,9 @@ export function Street({ height, span, shops }: { height: number; span: number; 
       <mesh geometry={g.pavement} material={paving} position={[0, -0.08, 1.8]} receiveShadow />
       <mesh geometry={g.kerb} material={stone} position={[0, -0.085, 3.66]} receiveShadow castShadow />
       <mesh geometry={g.road} material={road} position={[0, -0.2, 8.2]} receiveShadow />
-      <mesh geometry={g.far} material={paving} position={[0, -0.08, 57.7]} receiveShadow />
+      <mesh geometry={g.paint} material={outdoorPaint("#d8d4c8", 0.9)} position={[0, -0.142, 0]} receiveShadow />
+      <mesh geometry={g.edge} material={stone} position={[0, -0.085, 12.74]} receiveShadow />
+      <mesh geometry={g.far} material={paving} position={[0, -0.08, (12.7 + PARK.front) / 2]} receiveShadow />
 
       <mesh geometry={g.upper} material={brick} position={[0, base + upper / 2, -0.16]} castShadow receiveShadow />
       {[-1, 1].map((s) => <mesh key={s} geometry={g.wing} material={brick} position={[s * (span / 2 + wing / 2), top / 2, -0.16]} castShadow receiveShadow />)}
@@ -72,9 +83,8 @@ export function Street({ height, span, shops }: { height: number; span: number; 
       <mesh geometry={g.cornice} material={stone} castShadow receiveShadow />
       <mesh geometry={g.parapet} material={brick} position={[0, top + 0.41, -0.18]} castShadow receiveShadow />
       <mesh geometry={g.coping} material={stone} position={[0, top + 0.65, -0.18]} castShadow receiveShadow />
-      <mesh geometry={g.stacks} material={brick} position={[0, top + 0.6, -2.6]} castShadow receiveShadow />
-      <mesh geometry={g.caps} material={stone} position={[0, top + 1.64, -2.6]} castShadow />
-      <mesh geometry={g.pots} material={outdoorPaint("#a5603f", 0.85)} position={[0, top + 1.94, -2.6]} castShadow />
+      {[-LENGTH / 2, LENGTH / 2 - 0.3].map((x) => <mesh key={x} geometry={g.flank} material={brick} position={[x, 0, 0]} receiveShadow />)}
+      <Town top={top} />
       <Windows at={openings} />
       <FrontDoors at={doors} />
       <Pipes at={pipes} top={top} />
@@ -83,43 +93,11 @@ export function Street({ height, span, shops }: { height: number; span: number; 
       <Tree at={[-11.6, 0, 2.5]} seed={3} /><Tree at={[11.6, 0, 2.5]} seed={8} size={1.06} />
       <Tree at={[-21, 0, 2.5]} seed={5} size={1.1} /><Tree at={[21, 0, 2.5]} seed={2} />
       <Bicycle at={[-span / 2 - 3.1, 0.02, 0.28]} turn={0.04} />
-      {/* Brick piers close the gaps beside and between the shops. */}
-      {gaps.map(([x, w]) => <mesh key={x} geometry={box(w, base, 0.34)} material={brick} position={[x, base / 2, -0.1]} castShadow receiveShadow />)}
+      {/* A brick pier closes the gap between the shops. */}
+      {pier && <mesh geometry={pier} material={brick} position={[0, base / 2, -0.1]} castShadow receiveShadow />}
     </group>
   );
-}
-
-const ROOMS = 8, CELL = { w: 160, h: 256 };
-const LIT = [1, 4, 6];
-/** Eight rooms seen through a window, on one sheet. The second sheet holds only what glows in the evening. */
-function drawRooms(c: CanvasRenderingContext2D, glowing: boolean) {
-  const next = rng(71);
-  for (let i = 0; i < ROOMS; i++) {
-    const { w, h } = CELL, x0 = i * w, lit = LIT.includes(i);
-    c.save(); c.translate(x0, 0); c.beginPath(); c.rect(0, 0, w, h); c.clip();
-    if (glowing) {
-      c.fillStyle = "#000"; c.fillRect(0, 0, w, h);
-      if (lit) { const g = c.createRadialGradient(w * 0.5, h * 0.42, 6, w * 0.5, h * 0.45, h * 0.62); g.addColorStop(0, "#ffd9a0"); g.addColorStop(0.5, "#b67a3d"); g.addColorStop(1, "#4b2c14"); c.fillStyle = g; c.fillRect(0, 0, w, h); }
-    } else {
-      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#1a2125"); g.addColorStop(1, "#2b3134"); c.fillStyle = g; c.fillRect(0, 0, w, h);
-      // A suggestion of the far wall: a picture and a doorway.
-      c.fillStyle = "#353c3e"; c.fillRect(w * 0.3, h * 0.3, w * 0.2, h * 0.22); c.fillStyle = "#11171a"; c.fillRect(w * 0.6, h * 0.25, w * 0.2, h * 0.75);
-    }
-    const cloth = ["#d8d0bf", "#b9c0b4", "#cfc4ae", "#a9b2b8", "#d9c9b4", "#c2b7a6", "#dcd6c8", "#b7a892"][i]!;
-    const tone = (a: number) => (glowing ? (lit ? `rgba(${170 + a * 60},${105 + a * 50},${55 + a * 30},.92)` : "#000") : shade(cloth, 0.62 + a * 0.38));
-    const drape = (from: number, to: number) => { for (let x = from; x < to; x += 2) { c.fillStyle = tone(0.5 + 0.5 * Math.sin(x * 0.55 + i)); c.fillRect(x, 0, 2, h); } };
-    if (i % 4 === 0) { drape(0, w * 0.26); drape(w * 0.74, w); }
-    if (i % 4 === 1) { drape(0, w * 0.2); drape(w * 0.8, w); }
-    if (i % 4 === 2) { const end = h * (0.34 + next() * 0.3); c.fillStyle = tone(0.75); c.fillRect(0, 0, w, end); c.fillStyle = tone(0.2); c.fillRect(0, end - 7, w, 5); }
-    if (i % 4 === 3) for (let y = 0; y < h * 0.62; y += 9) { c.fillStyle = tone(0.9); c.fillRect(0, y, w, 6); c.fillStyle = tone(0.1); c.fillRect(0, y + 6, w, 3); }
-    if (i === 5) {
-      c.fillStyle = glowing ? "#000" : "#8a4f34"; c.fillRect(w * 0.4, h * 0.88, w * 0.2, h * 0.12);
-      c.strokeStyle = glowing ? "#000" : "#3f6149"; c.lineWidth = 7; for (let k = -3; k <= 3; k++) { c.beginPath(); c.moveTo(w * 0.5, h * 0.89); c.quadraticCurveTo(w * 0.5 + k * 9, h * 0.75, w * 0.5 + k * 17, h * (0.7 + Math.abs(k) * 0.035)); c.stroke(); }
-    }
-    c.restore();
-  }
-}
-function shade(hex: string, k: number) { const c = new THREE.Color(hex).convertLinearToSRGB(); return `rgb(${Math.round(c.r * k * 255)},${Math.round(c.g * k * 255)},${Math.round(c.b * k * 255)})`; }
+});
 
 /** Every sash window on the terrace, fused into four draws: rooms, stone, timber and glass. */
 function Windows({ at }: { at: [number, number][] }) {

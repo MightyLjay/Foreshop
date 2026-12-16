@@ -26,3 +26,5 @@ Why things are the way they are, newest last. Change one by adding a new entry t
 22. **Refuse instead of approximating.** When a question includes a condition the simulator cannot honour, such as "on weekends only" for a price, it says so. A wrong test that looks right is worse than no test.
 23. **Learning compares with the prediction.** A reality check measures how far the real result was from the simulated one, not from a formula. Queues and sold-out shelves are already in the simulation.
 24. **Small shops only.** At most 1,000 customers a day. Beyond that a shop is run differently, and tests would be slow for everyone.
+25. **Build only what the camera can see.** The camera always looks from the park towards the shops, so the backs of distant houses are left out. The whole town is a handful of merged shapes and costs almost nothing per frame.
+26. **The visitor holds the camera.** Once someone turns or zooms the view, nothing moves it until they ask to see something else.

@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Scene, shopX } from "@/scene/Scene";
 import type { View } from "@/scene/Stage";
-import { useLoaded } from "@/scene/Stage";
+import { useDownloaded } from "@/scene/Stage";
 import { clock } from "@/state/clock";
 import type { Change } from "@/engine";
 import { verdictOf } from "@/insight";
@@ -18,8 +18,8 @@ import { When } from "./When";
 
 const WIDTH = 8.4;
 const VIEWS = {
-  intro: { target: [0, 5.45, -2], span: 36, lift: 0.06, turn: -0.17 } satisfies View,
-  introPhone: { target: [0, 4.6, -2], span: 21, lift: 0.05, turn: -0.12 } satisfies View,
+  intro: { target: [0, 7.9, -2], span: 37, tall: 25.5, lift: 0.06, turn: -0.17 } satisfies View,
+  introPhone: { target: [0, 5.6, -2], span: 21, lift: 0.05, turn: -0.12 } satisfies View,
   wide: { target: [0, 1.95, -2], span: 20.6, lift: 0.045, seconds: 2 } satisfies View,
 };
 function viewFor(focus: Focus, hasChange: boolean, narrow: boolean): View {
@@ -43,20 +43,24 @@ export function Experience({ shop: first, intro = false, report, nav, actions }:
   const moment = useShop((s) => s.moment);
   const touring = useShop((s) => s.touring);
   const tab = useShop((s) => s.tab);
-  const { open, test, show, look, tour, setTab } = useShop.getState();
+  const { open, test, show, look, tour, take, setTab } = useShop.getState();
   const [welcome, setWelcome] = useState(intro || report !== undefined);
   const narrow = useMedia("(max-width: 900px)");
+  // Beside the result the two lower panels stack, as in globals.css.
+  const stacked = useMedia("(max-width: 1240px)");
   const still = useMedia("(prefers-reduced-motion: reduce)");
-  const { ready, progress } = useLoaded();
+  const progress = useDownloaded();
+  const [ready, setReady] = useState(false);
+  const drawn = useCallback(() => setReady(true), []);
   const deck = useRef<HTMLDivElement>(null);
   const deckHeight = useHeight(deck, welcome);
 
   useEffect(() => { void open(first); }, [first, open]);
 
-  // After a test, let both shops open, then walk through what went differently.
+  // After a test, let both shops open, then walk through what went differently, unless the visitor is already looking around.
   useEffect(() => {
     if (!outcome || !story?.moments.length || still) return;
-    const id = setTimeout(() => { if (useShop.getState().moment === null && !useShop.getState().picked) { tour(true); show(0); } }, 5200);
+    const id = setTimeout(() => { const s = useShop.getState(); if (s.moment === null && !s.picked && !s.taken) { tour(true); show(0); } }, 5200);
     return () => clearTimeout(id);
   }, [outcome, story, still, show, tour]);
 
@@ -70,11 +74,12 @@ export function Experience({ shop: first, intro = false, report, nav, actions }:
     return () => clearTimeout(id);
   }, [touring, moment, show, look, tour]);
 
-  const view = useMemo(() => (welcome ? (narrow ? VIEWS.introPhone : VIEWS.intro) : viewFor(focus, changed !== null, narrow)), [welcome, focus, changed, narrow]);
+  const looks = useShop((s) => s.looks);
+  const view = useMemo(() => ({ ...(welcome ? (narrow ? VIEWS.introPhone : VIEWS.intro) : viewFor(focus, changed !== null, narrow)), asked: looks }), [welcome, focus, changed, narrow, looks]);
   const hasResult = Boolean(outcome && explanation);
   const inset = useMemo(() => (welcome ? { left: 0, right: 0, top: 0, bottom: 0 }
     : narrow ? { left: 0, right: 0, top: 50, bottom: Math.round(deckHeight * 0.96) }
-    : { left: 0, right: hasResult ? 388 : 0, top: 56, bottom: Math.min(200, deckHeight + 10) }), [welcome, narrow, deckHeight, hasResult]);
+    : { left: 0, right: hasResult ? 388 : 0, top: 56, bottom: Math.min(stacked && hasResult ? 420 : 200, deckHeight + 10) }), [welcome, narrow, stacked, deckHeight, hasResult]);
 
   const example = () => {
     setWelcome(false);
@@ -87,7 +92,7 @@ export function Experience({ shop: first, intro = false, report, nav, actions }:
 
   return (
     <main className={`street ${hasResult ? "has-result" : ""}`}>
-      <Scene view={view} inset={inset} still={still} drive={!welcome} shutter={report?.question} />
+      <Scene view={view} inset={inset} still={still} onReady={drawn} onTake={take} drive={!welcome} shutter={report?.question} />
       {!welcome && <Tags />}
       <header className="top">
         <Link href="/" className="logo">Foreshop</Link>
@@ -129,7 +134,7 @@ export function Experience({ shop: first, intro = false, report, nav, actions }:
       )}
       {!narrow && receipt && <div className="receipt-wrap">{receipt}</div>}
       <Person />
-      <div className={`loading ${ready && shop ? "done" : ""}`} role="status" aria-label="Opening the street"><span className="logo">Foreshop</span><progress max={100} value={Math.max(4, progress)} /></div>
+      <div className={`loading ${ready ? "done" : ""}`} role="status" aria-label="Opening the street"><span className="logo">Foreshop</span><progress max={100} value={Math.max(4, progress)} /></div>
     </main>
   );
 }

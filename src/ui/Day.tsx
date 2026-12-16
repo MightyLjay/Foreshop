@@ -15,7 +15,7 @@ export function Day() {
   const changed = useShop((s) => s.changed);
   const moment = useShop((s) => s.moment);
   const focus = useShop((s) => s.focus);
-  const { show, look, setWeekday, tour, meet } = useShop.getState();
+  const { show, look, setWeekday, tour, take, meet } = useShop.getState();
   const { time, playing, held: waiting } = useClock(8);
   const { from, to } = dayBounds({ shop, changed, story });
   if (!story || !shop) return null;
@@ -24,14 +24,13 @@ export function Day() {
   const moments = story.moments;
   const current = moment === null ? null : moments[moment];
   const ended = time >= to - 1;
-  const stop = () => tour(false);
   const step = (d: number) => {
-    stop();
+    take();
     const next = moment === null ? (d > 0 ? moments.findIndex((m) => m.time > clock.time) : moments.findLastIndex((m) => m.time < clock.time)) : moment + d;
     if (next >= 0 && next < moments.length) show(next);
   };
   const toggle = () => {
-    stop();
+    take();
     if (ended) clock.time = from;
     play(ended || !clock.playing);
   };
@@ -49,10 +48,10 @@ export function Day() {
       <div className="track">
         <div className="bar"><i style={{ width: at(time) }} /></div>
         <input type="range" min={from} max={to} step={60} value={Math.min(to, Math.max(from, time))} aria-label="Time of day" aria-valuetext={clockLabel(time)}
-          onChange={(e) => { stop(); clock.time = +e.target.value; if (moment !== null) show(null); }} />
+          onChange={(e) => { take(); clock.time = +e.target.value; if (moment !== null) show(null); }} />
         <span className="head" style={{ left: at(time) }} />
         {moments.map((m, i) => (
-          <button key={m.time + m.kind + m.side} className={`mark ${m.side}`} style={{ left: at(m.time) }} aria-pressed={moment === i} aria-label={`${clockLabel(m.time)}: ${m.text}`} title={`${clockLabel(m.time)}: ${m.text}`} onClick={() => { stop(); show(i); }} />
+          <button key={m.time + m.kind + m.side} className={`mark ${m.side}`} style={{ left: at(m.time) }} aria-pressed={moment === i} aria-label={`${clockLabel(m.time)}: ${m.text}`} title={`${clockLabel(m.time)}: ${m.text}`} onClick={() => { take(); show(i); }} />
         ))}
       </div>
       <div className="controls num">
@@ -62,16 +61,16 @@ export function Day() {
           <button className="icon" onClick={() => step(1)} aria-label="Next key moment"><Icon name="next" /></button>
         </>}
         <span className="now">{clockLabel(time)}</span>
-        {moments.length > 0 && <button className="btn plain small" onClick={() => (touring ? stop() : (tour(true), show(0)))}>{touring ? "Stop the tour" : "Show key moments"}</button>}
+        {moments.length > 0 && <button className="btn plain small" onClick={() => (touring ? take() : (tour(true), show(0)))}>{touring ? "Stop the tour" : "Show key moments"}</button>}
         {story.before.visits.length + story.after.visits.length > 0 && <button id="meet" className="btn plain small" onClick={meet}>Meet a customer</button>}
         <span className="gap" />
         {changed && <span className="seg" role="group" aria-label="Look at">
-          <button className="green" aria-pressed={focus === "today"} onClick={() => { stop(); look("today"); }}>Today</button>
-          <button aria-pressed={focus === "wide"} onClick={() => { stop(); look("wide"); }}>Both</button>
-          <button className="blue" aria-pressed={focus === "change"} onClick={() => { stop(); look("change"); }}>With change</button>
+          <button className="green" aria-pressed={focus === "today"} onClick={() => { take(); look("today"); }}>Today</button>
+          <button aria-pressed={focus === "wide"} onClick={() => { take(); look("wide"); }}>Both</button>
+          <button className="blue" aria-pressed={focus === "change"} onClick={() => { take(); look("change"); }}>With change</button>
         </span>}
-        <label><span className="sr">Speed</span><select value={speed} onChange={(e) => { stop(); clock.rate = SPEEDS.find((s) => s[0] === e.target.value)?.[1] ?? 75; if (moment !== null) show(null); }}>{SPEEDS.map(([n]) => <option key={n}>{n}</option>)}</select></label>
-        <label><span className="sr">Day of the week</span><select value={story.weekday} onChange={(e) => { stop(); void setWeekday(+e.target.value as Weekday); }}>{open.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => <option key={d} value={d}>{WEEKDAY_NAMES[d as Weekday]}</option>)}</select></label>
+        <label><span className="sr">Speed</span><select value={speed} onChange={(e) => { take(); clock.rate = SPEEDS.find((s) => s[0] === e.target.value)?.[1] ?? 75; if (moment !== null) show(null); }}>{SPEEDS.map(([n]) => <option key={n}>{n}</option>)}</select></label>
+        <label><span className="sr">Day of the week</span><select value={story.weekday} onChange={(e) => { take(); void setWeekday(+e.target.value as Weekday); }}>{open.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => <option key={d} value={d}>{WEEKDAY_NAMES[d as Weekday]}</option>)}</select></label>
       </div>
     </section>
   );

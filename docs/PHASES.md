@@ -12,6 +12,8 @@ The log of what was built, what was checked and what is still weak. Each finishe
 | 5. Any business from parts | Done, live AI untested | `phase-6` |
 | 6. Accounts, reality check and walk-in reports | Done | `phase-6` |
 | 7. 3D enhancement | Done | `phase-7` |
+| 8. Review and repair | Done | `phase-8` |
+| 9. The neighbourhood | Done | `phase-9` |
 
 ## Phase 0: checks
 
@@ -120,7 +122,7 @@ They share a tag because saving a built shop needs accounts.
 
 **Still weak**
 - Below 60 frames a second on integrated graphics.
-- The far side of the street is empty. The camera limits keep it out of view.
+- The far side of the street is empty. The camera limits keep it out of view. (Solved in phase 9.)
 
 ## Phase 8: review and repair
 
@@ -169,3 +171,32 @@ Two independent reviews read the whole code base, one for security and one for c
 - A real AI model has still not been tried, because that needs a key.
 - Price predictions rest on two real price changes, and one of them went the other way.
 - Built-in rules will still misread some wordings nobody has thought of. The change being tested is always shown in plain words above the result.
+
+## Phase 9: the neighbourhood
+
+Zooming out used to show a thin wall with floating chimneys, an empty sky and the edge of the ground.
+
+**Built**
+- **The shops' own row** has a slate roof with chimneys, dormers and skylights, side walls and back gardens.
+- **The town** has rows of houses, side streets, sheds, gardens, parked cars, a church and a town hall. Its clock shows the simulated time.
+- **A park** lies across the road, with paths, flower beds, hedges, benches and lamps. Trees that would stand in front of the shops fade away.
+- **The sky** is painted and follows the time of day, with clouds, hills and haze. House windows light up at dusk.
+
+**Found and fixed while checking**
+- Between 900 and 1240 pixels wide, the panels under the result were squashed and a button stuck out. They now stack.
+- The loading cover lifted, came back and lifted again more than ten times. Files arrived one after another, and the street was rebuilt for each. Everything is now downloaded at once and the cover lifts once, when the first complete picture is on screen.
+- A view the visitor had turned or zoomed was taken away by the guided tour or by a panel changing height. It now stays until they choose another, and pressing "Both" again returns to the start.
+- The street was redrawn on every edit, and each time left two shapes behind in graphics memory.
+- The opening headline crossed the new roofs. The opening view now leaves clear sky behind it.
+
+**Checked**
+- 180 tests, all passing. New ones cover the layout: no two houses overlap, no tree stands in a house or on the main road, and the view of the shops stays clear.
+- The real site at 1896, 1440, 992 and 390 pixels wide, zoomed right out and turned both ways, at midday and at closing time, with and without reduced motion.
+- The automatic accessibility check found no problems on any page.
+- Full window (1896 by 988) on an AMD Radeon integrated chip, production build: 57 to 60 frames a second. The version before, measured the same day, gave 56 to 60.
+- The first complete picture appears after 5 to 6.5 seconds on that computer.
+
+**Still weak**
+- Nothing is built behind the camera, so the view cannot turn all the way round.
+- Cars are parked. Nothing moves in the town except people near the shops.
+- The scene has not been tried on a real phone, only at phone size on a computer.

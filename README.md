@@ -6,6 +6,8 @@ Foreshop is a business flight simulator for small shops. Ask "What if I raise pr
 
 ![Two versions of the same café side by side, one with today's prices and one with prices raised by 10%](docs/images/street.jpg)
 
+![The same street seen from above, with rooftops, gardens, parked cars and a park](docs/images/neighbourhood.jpg)
+
 ## What it does
 
 - **Any shop.** Describe it in a sentence, upload a sales file or start from one of 15 kinds. Sales files are read in the browser and never uploaded.

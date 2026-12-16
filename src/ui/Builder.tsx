@@ -8,7 +8,7 @@ import { changeCurrency, changeKind, CURRENCIES, draftFrom, draftFromText, draft
 import { KINDS, kindOf } from "@/insight/kinds";
 import { applySales, kindFromProducts } from "@/insight/sales";
 import { Scene, shopX } from "@/scene/Scene";
-import { useLoaded, type View } from "@/scene/Stage";
+import { useDownloaded, type View } from "@/scene/Stage";
 import { clock } from "@/state/clock";
 import { useShop } from "@/state/shop";
 import { buildShop } from "@/state/sim";
@@ -42,7 +42,9 @@ export function Builder({ editing, signedIn, ai }: { editing?: { id: string | nu
   const [week, setWeek] = useState<WeekNumbers | null>(null);
   const narrow = useMedia("(max-width: 900px)");
   const still = useMedia("(prefers-reduced-motion: reduce)");
-  const { ready, progress } = useLoaded();
+  const progress = useDownloaded();
+  const [ready, setReady] = useState(false);
+  const drawn = useCallback(() => setReady(true), []);
   const shop = useShop((s) => s.shop);
   const local = editing && editing.id === null;
 
@@ -106,7 +108,7 @@ export function Builder({ editing, signedIn, ai }: { editing?: { id: string | nu
 
   return (
     <main className="street building">
-      <Scene view={view} inset={inset} still={still} drive />
+      <Scene view={view} inset={inset} still={still} onReady={drawn} drive />
       <section className="builder" aria-label="Build a shop">
         <header><Link href="/" className="logo">Foreshop</Link>{draft && !editing && <button className="link" onClick={() => choose(null)}>Start again</button>}</header>
         {importing ? (
@@ -149,7 +151,7 @@ export function Builder({ editing, signedIn, ai }: { editing?: { id: string | nu
           </>
         )}
       </section>
-      <div className={`loading ${ready && shop ? "done" : ""}`} role="status" aria-label="Opening the street"><span className="logo">Foreshop</span><progress max={100} value={Math.max(4, progress)} /></div>
+      <div className={`loading ${ready ? "done" : ""}`} role="status" aria-label="Opening the street"><span className="logo">Foreshop</span><progress max={100} value={Math.max(4, progress)} /></div>
     </main>
   );
 }

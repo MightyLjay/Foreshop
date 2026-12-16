@@ -1,11 +1,12 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { Suspense, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { twinOf, type Business, type Side } from "@/engine";
 import { clock } from "@/state/clock";
 import { goTo, useShop, type Focus } from "@/state/shop";
 import type { Actor } from "./crowd";
+import { needsOf } from "./Fetch";
 import { BUBBLES, chosen, overlay, thoughts, type Standing } from "./overlay";
 import { buildPlan, type ShopStyle } from "./plan";
 import { Front, Shop } from "./Shop";
@@ -63,12 +64,12 @@ const FOUND = { today: (at: Standing | null) => { chosen.today = at; }, change: 
 function Follow({ width }: { width: number }) {
   const s = useRef<{ who: object | null; focus: Focus; at: { x: number; z: number } | null; last: { x: number; z: number }; still: number; missing: number }>({ who: null, focus: "wide", at: null, last: { x: 0, z: 0 }, still: 0, missing: 0 });
   useFrame((_, dt) => {
-    const { picked, focus, look } = useShop.getState();
+    const { picked, focus, taken, look } = useShop.getState();
     const f = s.current;
     if (picked?.kind !== "customer" || !picked.follow) { f.who = null; return; }
     if (f.who !== picked) Object.assign(f, { who: picked, focus, at: null, still: 0, missing: 0 });
-    // Choosing another view by hand ends the following.
-    if (focus !== f.focus) return;
+    // Choosing another view, or turning this one, ends the following.
+    if (focus !== f.focus || taken) return;
     const now = chosen[picked.side];
     if (now?.id !== picked.visit.customer.id) {
       // With every seat taken they had already gone, so go back to when they came in.
@@ -87,7 +88,7 @@ function Follow({ width }: { width: number }) {
   return null;
 }
 
-export function Scene({ inset, view, still, drive, shutter = "What would you change?" }: { inset: Insets; view: View; still: boolean; drive: boolean; shutter?: string }) {
+export function Scene({ inset, view, still, drive, onReady, onTake, shutter = "What would you change?" }: { inset: Insets; view: View; still: boolean; drive: boolean; onReady?: () => void; onTake?: () => void; shutter?: string }) {
   const lines = useMemo(() => paintLines(shutter), [shutter]);
   const shop = useShop((s) => s.shop);
   const changed = useShop((s) => s.changed);
@@ -101,9 +102,11 @@ export function Scene({ inset, view, still, drive, shutter = "What would you cha
   const here = useMemo(() => plan(shop?.business, shop?.style), [shop]);
   const next = useMemo(() => plan(changed ?? shop?.business, shop?.style), [shop, changed]);
   const plans = here && next ? { today: here, change: next } : null;
+  const needs = useMemo(() => needsOf([here, next].filter((p) => p !== null)), [here, next]);
+  const x = shopX(here?.width ?? 8, "today");
+  const places = useMemo(() => [x, -x], [x]);
   if (!shop || !plans) return null;
 
-  const x = shopX(plans.today.width, "today");
   const span = plans.today.width * 2 + GAP * 2 + 0.1;
   const choose = (side: Side) => (who: Actor | number, at: [number, number]) => {
     if (!story) return;
@@ -115,17 +118,18 @@ export function Scene({ inset, view, still, drive, shutter = "What would you cha
   const pickedOn = (side: Side) => (picked?.side !== side ? null : picked.kind === "staff" ? -1 - picked.index : picked.visit.customer.id);
 
   return (
-    <Stage view={view} span={span} inset={inset} still={still} drive={drive}>
-      <Street height={plans.today.height} span={span} shops={[x, -x]} />
-      <group position={[x, 0, 0]}>
+    <Stage view={view} span={span} needs={needs} onReady={onReady} onTake={onTake} inset={inset} still={still} drive={drive}>
+      <Street height={plans.today.height} span={span} shops={places} />
+      {/* Each shop waits for its own new models, so the rest of the street stays in view. */}
+      <Suspense fallback={null}><group position={[x, 0, 0]}>
         <Shop side="today" business={shop.business} before={shop.business} plan={plans.today} day={story?.before ?? null} weekday={story?.weekday ?? 1} onPick={choose("today")} thoughts={thoughts.today} pickedId={pickedOn("today")} found={FOUND.today} />
-      </group>
-      <group position={[-x, 0, 0]}>
+      </group></Suspense>
+      <Suspense fallback={null}><group position={[-x, 0, 0]}>
         {changed
           ? <Shop side="change" business={changed} before={shop.business} plan={plans.change} day={story?.after ?? null} weekday={story?.weekday ?? 1} onPick={choose("change")} thoughts={thoughts.change} pickedId={pickedOn("change")} found={FOUND.change} />
           : <Front plan={plans.change} side="change" name={shop.business.name} hours={null} />}
         <Shutter plan={plans.change} open={changed !== null} lines={lines} still={still} />
-      </group>
+      </group></Suspense>
       <Follow width={plans.today.width} />
       <Pins width={plans.today.width} height={plans.today.height} />
     </Stage>

@@ -3,14 +3,14 @@ import { Environment, OrbitControls, PerformanceMonitor, useProgress } from "@re
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import type { OrbitControls as Controls } from "three-stdlib";
 import { advance, clock } from "@/state/clock";
+import { Drawn, Fetch, fetchAll, LIGHT, type Needs } from "./Fetch";
 import { dusk, setIndoorRotation, setIndoorSky } from "./lighting";
-
-const SKY = "/assets/skies/qwantani_late_afternoon_puresky.hdr";
+import { Sky } from "./Sky";
 
 /** Sun position, colour and strength for a time of day. The street faces south. */
 export function daylight(hour: number) {
@@ -22,9 +22,11 @@ export function daylight(hour: number) {
   return {
     position: new THREE.Vector3(Math.sin(swing) * Math.cos(elevation), Math.sin(elevation), Math.cos(swing) * Math.cos(elevation)).multiplyScalar(30),
     color: new THREE.Color("#ff9a52").lerp(new THREE.Color("#fff1dc"), THREE.MathUtils.smoothstep(up, 0.1, 0.75)),
-    sun: day * 3.7, sky: 0.07 + day * 0.5, indoor: 0.05 + day * 0.4, background: 0.09 + day * 1.1,
+    sun: day * 3.7, sky: 0.07 + day * 0.5, indoor: 0.05 + day * 0.4,
   };
 }
+
+const sunAt = (hour: number) => daylight(hour).position;
 
 function Daylight({ span }: { span: number }) {
   const light = useRef<THREE.DirectionalLight>(null);
@@ -50,7 +52,6 @@ function Daylight({ span }: { span: number }) {
     light.current.intensity = d.sun;
     if (night.current) night.current.intensity = dusk(hour) * 1.7;
     scene.environmentIntensity = d.sky;
-    scene.backgroundIntensity = d.background;
     setIndoorSky(scene.environment, d.indoor);
     setIndoorRotation(scene.environmentRotation);
   });
@@ -67,11 +68,12 @@ function Daylight({ span }: { span: number }) {
 }
 
 /**
- * The photographed sky contains the real sun, which is thousands of times brighter than the rest
+ * Light from a photographed sky. What you see overhead is painted in Sky.tsx, so it can follow the clock.
+ * The photo contains the real sun, which is thousands of times brighter than the rest
  * and would sparkle on every edge. Our own sun casts the light, so the photo's is capped.
  */
-function Sky() {
-  const texture = useLoader(HDRLoader, SKY);
+function Skylight() {
+  const texture = useLoader(HDRLoader, LIGHT);
   const sky = useMemo(() => {
     const data = texture.image.data as unknown as Uint16Array;
     const cap = THREE.DataUtils.toHalfFloat(1.6);
@@ -81,7 +83,7 @@ function Sky() {
     return texture;
   }, [texture]);
   // Turned so the photographed sun is behind the viewer, where our own sun is.
-  return <Environment map={sky} background environmentRotation={[0, -0.94, 0]} backgroundRotation={[0, -0.94, 0]} />;
+  return <Environment map={sky} environmentRotation={[0, -0.94, 0]} />;
 }
 
 function Ticker() {
@@ -97,9 +99,13 @@ export interface View {
   target: [number, number, number];
   /** Metres of shop front that must fit across. */
   span: number;
+  /** Metres that must fit from top to bottom, for views that share the screen with a headline. */
+  tall?: number;
   /** Radians round to the right and up. */
   turn?: number; lift?: number;
   seconds?: number;
+  /** Changes when the same view is asked for again. */
+  asked?: number;
 }
 /** Screen edges covered by panels, in pixels. */
 export interface Insets { left: number; right: number; top: number; bottom: number }
@@ -108,24 +114,27 @@ const FOV = 30;
 
 function placeCamera(view: View, size: { width: number; height: number }, inset: Insets) {
   const free = Math.max(160, size.width - inset.left - inset.right);
-  const distance = view.span / (2 * Math.tan((FOV * Math.PI) / 360) * (free / size.height));
+  const distance = Math.max(view.span / (free / size.height), view.tall ?? 0) / (2 * Math.tan((FOV * Math.PI) / 360));
   const turn = view.turn ?? 0, lift = view.lift ?? 0.05;
   const t = new THREE.Vector3(...view.target);
   return { target: t, position: new THREE.Vector3(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(distance).add(t) };
 }
 
 /** Moves the camera smoothly to a requested view, then hands control back to the visitor. */
-function CameraRig({ view, inset, still, drive }: { view: View; inset: Insets; still: boolean; drive: boolean }) {
+function CameraRig({ view, inset, still, drive, onTake }: { view: View; inset: Insets; still: boolean; drive: boolean; onTake?: () => void }) {
   const controls = useRef<Controls>(null);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const size = useThree((s) => s.size);
   const move = useRef<{ from: THREE.Vector3; fromTarget: THREE.Vector3; to: ReturnType<typeof placeCamera>; start: number; seconds: number } | null>(null);
   const offset = useRef<{ x: number; y: number } | null>(null);
   const first = useRef(true);
+  /** The view the visitor turned or zoomed away from. Until another is asked for, the camera stays where they put it. */
+  const left = useRef<View | null>(null);
 
   useEffect(() => {
     const c = controls.current;
-    if (!c) return;
+    if (!c || left.current === view) return;
+    left.current = null;
     const to = placeCamera(view, size, inset);
     const seconds = still || first.current ? 0 : (view.seconds ?? 1.6);
     if (seconds === 0) {
@@ -159,13 +168,21 @@ function CameraRig({ view, inset, still, drive }: { view: View; inset: Insets; s
     <OrbitControls
       ref={controls} enabled={drive} enablePan={false} enableDamping dampingFactor={0.08} minDistance={2.2} maxDistance={110}
       minPolarAngle={Math.PI * 0.3} maxPolarAngle={Math.PI * 0.505} minAzimuthAngle={-0.95} maxAzimuthAngle={0.95} zoomSpeed={0.6} rotateSpeed={0.5}
-      onStart={() => { move.current = null; }}
+      onStart={() => { move.current = null; left.current = view; onTake?.(); }}
     />
   );
 }
 
-export function Stage({ children, view, span, inset = NONE, still = false, drive = true, free = false }: {
+const NOTHING: Needs = { surfaces: [], models: [] };
+
+export function Stage({ children, view, span, needs = NOTHING, onReady, onTake, inset = NONE, still = false, drive = true, free = false }: {
   children: React.ReactNode; view: View; span: number; inset?: Insets;
+  /** Files to download before anything is built. */
+  needs?: Needs;
+  /** Called once, when the first complete picture is on screen. */
+  onReady?: () => void;
+  /** Called when the visitor turns or zooms the view. */
+  onTake?: () => void;
   /** Jump between views instead of flying, for people who prefer less motion. */
   still?: boolean;
   /** Whether the visitor can turn and zoom. */
@@ -175,9 +192,12 @@ export function Stage({ children, view, span, inset = NONE, still = false, drive
 }) {
   // Detail never changes. Only the pixel density does, so a slower graphics chip stays smooth.
   const [sharpness, setSharpness] = useState(() => (typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio)));
+  const [fetched, setFetched] = useState(false);
+  const done = useCallback(() => setFetched(true), []);
+  useEffect(() => { fetchAll(needs); }, [needs]);
   return (
     <Canvas
-      shadows="percentage" dpr={sharpness} camera={{ fov: FOV, near: 0.3, far: 260, position: [0, 5, 40] }}
+      shadows="percentage" dpr={sharpness} camera={{ fov: FOV, near: 0.3, far: 900, position: [0, 5, 40] }}
       onCreated={({ gl }) => { gl.info.autoReset = false; }}
       gl={{ antialias: false, powerPreference: "high-performance", toneMapping: THREE.NoToneMapping }}
       aria-label="3D view of the shop street" role="img"
@@ -186,8 +206,10 @@ export function Stage({ children, view, span, inset = NONE, still = false, drive
         bounds={() => [32, 56]} flipflops={4} factor={1}
         onChange={({ factor }) => setSharpness(Math.round((0.75 + factor * (Math.min(2, window.devicePixelRatio) - 0.75)) * 8) / 8)}
       />
-      <Suspense fallback={null}>
-        <Sky />
+      {!fetched && <Suspense fallback={null}><Fetch needs={needs} onDone={done} /></Suspense>}
+      {fetched && <Suspense fallback={null}>
+        <Skylight />
+        <Sky still={still} sun={sunAt} />
         <Daylight span={span} />
         {children}
         <Ticker />
@@ -198,13 +220,12 @@ export function Stage({ children, view, span, inset = NONE, still = false, drive
           <Vignette offset={0.28} darkness={0.42} />
           <SMAA />
         </EffectComposer>
-      </Suspense>
-      {!free && <CameraRig view={view} inset={inset} still={still} drive={drive} />}
+        <Drawn call={onReady} />
+      </Suspense>}
+      {!free && <CameraRig onTake={onTake} view={view} inset={inset} still={still} drive={drive} />}
     </Canvas>
   );
 }
 
-export function useLoaded(): { ready: boolean; progress: number } {
-  const { active, progress } = useProgress();
-  return { ready: !active && progress >= 100, progress };
-}
+/** Share of the downloads that have arrived, in percent. */
+export function useDownloaded(): number { return useProgress((s) => s.progress); }

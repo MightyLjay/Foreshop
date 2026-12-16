@@ -13,10 +13,10 @@ const TILE: Record<string, number> = {
 
 export interface SurfaceOptions { tint?: string; roughness?: number; normal?: number; indoor?: boolean; outdoor?: boolean; painted?: boolean }
 
+export const surfaceFiles = (id: string) => ["color", "normal", "arm"].map((n) => `/assets/textures/${id}/${n}.webp`);
 /** Real scanned surface. Pair it with geometry from `box` or `plane`, whose UVs are in metres. */
 export function useSurface(id: string, o: SurfaceOptions = {}): THREE.MeshStandardMaterial {
-  const dir = `/assets/textures/${id}`;
-  const [color, normal, arm] = useTexture([`${dir}/color.webp`, `${dir}/normal.webp`, `${dir}/arm.webp`]) as [THREE.Texture, THREE.Texture, THREE.Texture];
+  const [color, normal, arm] = useTexture(surfaceFiles(id)) as [THREE.Texture, THREE.Texture, THREE.Texture];
   const surface = useMemo(() => {
     const repeat = 1 / (TILE[id] ?? 2);
     const own = [color, normal, arm].map((t, i) => {
