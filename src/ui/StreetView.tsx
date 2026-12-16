@@ -22,6 +22,9 @@ class Guard extends Component<{ onFail: () => void; children: React.ReactNode },
   }
 }
 
+/** Room for a headline above the floor plan and a line of text below it. In 3D the sky and the road leave that room. */
+const BEHIND_WORDS: Insets = { left: 0, right: 0, top: 190, bottom: 130 };
+
 /** The street behind every panel: in 3D where possible, and as a floor plan until then or instead. */
 export function StreetView({
   view,
@@ -103,7 +106,7 @@ export function StreetView({
           <img src="/street-wide.webp" alt="" fetchPriority="high" />
         </picture>
       )}
-      {!poster && !covered && <FloorPlan {...shared} labels={!in3d} />}
+      {!poster && !covered && <FloorPlan {...shared} inset={quiet ? BEHIND_WORDS : inset} labels={!in3d} />}
       {started && !display.broken && (
         <div className={`scene ${in3d ? "in" : ""}`} inert={!in3d}>
           <Guard onFail={fail}>

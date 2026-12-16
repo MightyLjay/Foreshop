@@ -109,7 +109,9 @@ describe("a shop of your own", () => {
     const link = await page.getByLabel("Link to share").inputValue();
     const guest = await newPage();
     await guest.goto(link);
-    expect(await guest.title()).toContain("Foreshop");
+    expect(await guest.title()).toContain("Hire one more person");
+    const picture = await guest.locator('meta[property="og:image"]').first().getAttribute("content");
+    expect((await fetch(SITE + new URL(picture!).pathname)).status).toBe(200);
     await guest.getByRole("button", { name: "Walk in" }).click();
     await guest.locator(".receipt h2").first().waitFor();
     await guest.context().close();
