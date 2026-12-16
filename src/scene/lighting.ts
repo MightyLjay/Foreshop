@@ -8,7 +8,11 @@ import * as THREE from "three";
 const indoor = new Set<WeakRef<THREE.MeshStandardMaterial>>();
 const known = new WeakSet<THREE.Material>();
 function* indoors() {
-  for (const ref of indoor) { const m = ref.deref(); if (m) yield m; else indoor.delete(ref); }
+  for (const ref of indoor) {
+    const m = ref.deref();
+    if (m) yield m;
+    else indoor.delete(ref);
+  }
 }
 let level = 0.2;
 let sky: THREE.Texture | null = null;
@@ -16,7 +20,10 @@ let sky: THREE.Texture | null = null;
 export function asIndoor<T extends THREE.Material>(material: T, share = 1): T {
   if (material instanceof THREE.MeshStandardMaterial) {
     material.userData.skyShare = share;
-    if (!known.has(material)) { known.add(material); indoor.add(new WeakRef<THREE.MeshStandardMaterial>(material)); }
+    if (!known.has(material)) {
+      known.add(material);
+      indoor.add(new WeakRef<THREE.MeshStandardMaterial>(material));
+    }
     apply(material);
   }
   return material;
@@ -32,7 +39,10 @@ export function indoorCopy(material: THREE.Material): THREE.Material {
 
 function apply(m: THREE.MeshStandardMaterial) {
   if (!sky) return;
-  if (m.envMap !== sky) { m.envMap = sky; m.needsUpdate = true; }
+  if (m.envMap !== sky) {
+    m.envMap = sky;
+    m.needsUpdate = true;
+  }
   m.envMapIntensity = level * ((m.userData.skyShare as number | undefined) ?? 1);
 }
 

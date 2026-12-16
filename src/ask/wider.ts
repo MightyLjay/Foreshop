@@ -1,6 +1,19 @@
 import { staffOn, TWO_FOR_ONE_PULL, type Business, type Change, type Weekday } from "@/engine";
 import type { Goal } from "@/insight/find";
-import { amountIn, bareAmount, daysIn, DOWN, NUM, num, percentIn, PART_OF_DAY, productsIn, STAFF, timesIn, UP } from "./words";
+import {
+  amountIn,
+  bareAmount,
+  daysIn,
+  DOWN,
+  NUM,
+  num,
+  percentIn,
+  PART_OF_DAY,
+  productsIn,
+  STAFF,
+  timesIn,
+  UP,
+} from "./words";
 
 /**
  * Decisions beyond the price board: offers, running costs, seats, delivery, advertising and things
@@ -11,9 +24,16 @@ type Read = Change[] | string | null;
 
 /** Typical shares of a small shop's customers. They are guesses, so every result that uses one says so. */
 const GROUPS: [RegExp, group: string, share: number][] = [
-  [/\bstudents?\b/, "students", 0.15], [/\b(?:seniors?|pensioners?|elderly|retired)\b/, "seniors", 0.15], [/\b(?:kids|children)\b/, "children", 0.1],
-  [/\blocals\b/, "locals", 0.4], [/\bmembers?\b/, "members", 0.3], [/\b(?:regulars|loyal customers)\b/, "regulars", 0.4], [/\btourists?\b/, "tourists", 0.15],
-  [/\bfamilies\b/, "families", 0.15], [/\b(?:nurses|key workers|teachers)\b/, "key workers", 0.05], [/\b(?:first[- ]time|new) (?:customers|visitors)\b/, "new customers", 0.1],
+  [/\bstudents?\b/, "students", 0.15],
+  [/\b(?:seniors?|pensioners?|elderly|retired)\b/, "seniors", 0.15],
+  [/\b(?:kids|children)\b/, "children", 0.1],
+  [/\blocals\b/, "locals", 0.4],
+  [/\bmembers?\b/, "members", 0.3],
+  [/\b(?:regulars|loyal customers)\b/, "regulars", 0.4],
+  [/\btourists?\b/, "tourists", 0.15],
+  [/\bfamilies\b/, "families", 0.15],
+  [/\b(?:nurses|key workers|teachers)\b/, "key workers", 0.05],
+  [/\b(?:first[- ]time|new) (?:customers|visitors)\b/, "new customers", 0.1],
 ];
 const PERIOD = /\b(?:a|per|each|every|\/)\s*(day|week|month|year)\b|\b(daily|weekly|monthly|yearly|annual(?:ly)?)\b/;
 type Period = "day" | "week" | "month" | "year";
@@ -36,13 +56,20 @@ function direction(t: string): 1 | -1 | 0 {
 }
 
 /** "Who are 30% of my customers" says how big a group is. It is not the discount. */
-const SHARE = /(?:\(|,|\bwho (?:are|make up)\b|\babout\b|\broughly\b|\baround\b|\s)*(\d+(?:\.\d+)?)\s*(?:%|percent|per cent)\s+of\s+(?:my |our |the |all )*(?:customers|people|visitors|clients)\)?/;
+const SHARE =
+  /(?:\(|,|\bwho (?:are|make up)\b|\babout\b|\broughly\b|\baround\b|\s)*(\d+(?:\.\d+)?)\s*(?:%|percent|per cent)\s+of\s+(?:my |our |the |all )*(?:customers|people|visitors|clients)\)?/;
 
 function offers(t: string, b: Business): Read {
-  if (new RegExp(`\\b(?:for|give|to)\\s+(?:the |my |our |all )*${STAFF}\\b`).test(t) && /\b(?:off|discount|free)\b/.test(t)) return "Foreshop simulates customers, so it cannot test a staff discount.";
-  const stated = t.match(SHARE), text = stated ? t.replace(stated[0], " ") : t;
+  if (
+    new RegExp(`\\b(?:for|give|to)\\s+(?:the |my |our |all )*${STAFF}\\b`).test(t) &&
+    /\b(?:off|discount|free)\b/.test(t)
+  )
+    return "Foreshop simulates customers, so it cannot test a staff discount.";
+  const stated = t.match(SHARE),
+    text = stated ? t.replace(stated[0], " ") : t;
   const groups = GROUPS.filter(([r]) => r.test(text));
-  const days = daysIn(text), happy = /\bhappy hours?\b/.test(text);
+  const days = daysIn(text),
+    happy = /\bhappy hours?\b/.test(text);
   const times = timesIn(text, b);
   const found = productsIn(text, b);
   const products = found.length ? found.map((p) => p.id) : ["all"];
@@ -51,28 +78,57 @@ function offers(t: string, b: Business): Read {
   if (/\btwo for one\b/.test(text)) {
     return products.map((product) => ({ type: "offer", product, percent: TWO_FOR_ONE_PULL, ...when, twoForOne: true }));
   }
-  if (/\b(?:3|three) for (?:2|two)\b|\bbuy (?:2|two)\b.*\bfree\b/.test(text)) return "Of the deals on several items, Foreshop can only test two for one. Try “two for one on croissants”.";
+  if (/\b(?:3|three) for (?:2|two)\b|\bbuy (?:2|two)\b.*\bfree\b/.test(text))
+    return "Of the deals on several items, Foreshop can only test two for one. Try “two for one on croissants”.";
 
-  const every = text.match(/\b(?:every|each)\s+(\d+|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|twelfth)(?:st|nd|rd|th)?\b(?=.*\bfree\b)/);
+  const every = text.match(
+    /\b(?:every|each)\s+(\d+|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|twelfth)(?:st|nd|rd|th)?\b(?=.*\bfree\b)/,
+  );
   if (every || /\b(?:loyalty|stamp|punch|points|rewards?)\s?(?:cards?|programm?e?s?|schemes?|apps?)\b/.test(text)) {
-    const words = ["", "", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "", "twelfth"];
+    const words = [
+      "",
+      "",
+      "second",
+      "third",
+      "fourth",
+      "fifth",
+      "sixth",
+      "seventh",
+      "eighth",
+      "ninth",
+      "tenth",
+      "",
+      "twelfth",
+    ];
     const n = every ? Number(every[1]) || Math.max(2, words.indexOf(every[1]!)) : 10;
     if (n < 2 || n > 50) return "How many purchases earn a free one? For example “every 10th coffee free”.";
     const share = stated ? Number(stated[1]) / 100 : 0.4;
-    return products.map((product) => ({ type: "offer", product, percent: -cents(100 / n), group: "loyalty", share, ...(stated ? {} : { guessed: true }) }));
+    return products.map((product) => ({
+      type: "offer",
+      product,
+      percent: -cents(100 / n),
+      group: "loyalty",
+      share,
+      ...(stated ? {} : { guessed: true }),
+    }));
   }
 
   const special = happy || groups.length > 0 || days.length > 0 || times !== null || PART_OF_DAY.test(text);
-  const aboutPrice = happy || /\bpric\w*|\bcharg\w*|\bdiscount\w*|\bcheap\w*|\bexpensive\b|\boff\b|\bsale\b|%|\bhalf price\b|\bfree\b/.test(text);
+  const aboutPrice =
+    happy ||
+    /\bpric\w*|\bcharg\w*|\bdiscount\w*|\bcheap\w*|\bexpensive\b|\boff\b|\bsale\b|%|\bhalf price\b|\bfree\b/.test(text);
   if (!special || !aboutPrice || /\b(?:open\w*|clos\w*|shut|stay|staff)\b/.test(text)) return null;
-  if (days.length && days.every((d) => !b.open[d])) return "The shop is closed then. Open it on that day first, or pick another one.";
-  if (happy && !times) return "What time does the happy hour start and end? For example “happy hour 20% off from 3 to 5 pm”.";
+  if (days.length && days.every((d) => !b.open[d]))
+    return "The shop is closed then. Open it on that day first, or pick another one.";
+  if (happy && !times)
+    return "What time does the happy hour start and end? For example “happy hour 20% off from 3 to 5 pm”.";
   if (!days.length && !groups.length && !times) return "Between which times? For example “10% off from 2 to 4 pm”.";
   if (/\bfree\b/.test(text)) return "Foreshop cannot test giving things away. Try a price cut, such as “50% off”.";
 
   let percent = percentIn(text);
   // In "happy hour from 3 to 5" the numbers are times, not money.
-  const amount = times && !/[$€£₱¥₹]|\b(?:cents?|dollars?|euros?|pounds?|pesos?|bucks?)\b/.test(text) ? NaN : amountIn(text);
+  const amount =
+    times && !/[$€£₱¥₹]|\b(?:cents?|dollars?|euros?|pounds?|pesos?|bucks?)\b/.test(text) ? NaN : amountIn(text);
   if (!Number.isFinite(percent) && Number.isFinite(amount)) {
     const p = found.length === 1 ? found[0]! : null;
     if (!p) return "How much is that in percent? For example “10% off”.";
@@ -87,44 +143,74 @@ function offers(t: string, b: Business): Read {
   return priced(percent < 0 ? percent : way * percent);
 
   function priced(percent: number): Change[] {
-    const who = groups.length ? groups.map(([, group, share]) => ({ group, share: stated ? Number(stated[1]) / 100 : share, ...(stated ? {} : { guessed: true }) })) : [{}];
+    const who = groups.length
+      ? groups.map(([, group, share]) => ({
+          group,
+          share: stated ? Number(stated[1]) / 100 : share,
+          ...(stated ? {} : { guessed: true }),
+        }))
+      : [{}];
     return who.flatMap((w) => products.map((product) => ({ type: "offer" as const, product, percent, ...when, ...w })));
   }
 }
 
 /** Rent, pay and supplier prices. They change what the shop pays, not what customers do. */
 function costs(t: string, b: Business): Read {
-  const pct = percentIn(t), amount = Number.isFinite(pct) ? amountIn(t) : bareAmount(t), way = direction(t);
+  const pct = percentIn(t),
+    amount = Number.isFinite(pct) ? amountIn(t) : bareAmount(t),
+    way = direction(t);
 
   const selling = /\b(?:add|sell\w*|offer|launch|introduc\w*|serv\w*|bak\w*|bottled)\b/.test(t);
-  const bill = selling ? undefined : t.match(/\b(rent|bills?|electricity|energy|heating|water|internet|insurance|tax(?:es)?|vat|loan)\b/)?.[1];
+  const bill = selling
+    ? undefined
+    : t.match(/\b(rent|bills?|electricity|energy|heating|water|internet|insurance|tax(?:es)?|vat|loan)\b/)?.[1];
   if (bill) {
     const isRent = /^(?:rent|bills?)$/.test(bill);
-    if (/\b(?:to|at|is|be|becomes?)\s+[$€£₱¥₹]?\s*\d/.test(t) && Number.isFinite(amount) && !/\bby\b|\bmore\b|\bless\b/.test(t)) return `By how much does it change? For example “${bill} goes up by ${b.currency}200 a month”.`;
-    if (Number.isFinite(amount)) return [{ type: "rent", perWeek: cents((way || 1) * amount * WEEKS[periodIn(t) ?? "month"]) }];
-    if (isRent && Number.isFinite(pct) && way) return [{ type: "rent", perWeek: cents((b.fixedCostPerDay * 7 * way * Math.abs(pct)) / 100) }];
+    if (
+      /\b(?:to|at|is|be|becomes?)\s+[$€£₱¥₹]?\s*\d/.test(t) &&
+      Number.isFinite(amount) &&
+      !/\bby\b|\bmore\b|\bless\b/.test(t)
+    )
+      return `By how much does it change? For example “${bill} goes up by ${b.currency}200 a month”.`;
+    if (Number.isFinite(amount))
+      return [{ type: "rent", perWeek: cents((way || 1) * amount * WEEKS[periodIn(t) ?? "month"]) }];
+    if (isRent && Number.isFinite(pct) && way)
+      return [{ type: "rent", perWeek: cents((b.fixedCostPerDay * 7 * way * Math.abs(pct)) / 100) }];
     return `How much more or less is that a month? For example “${bill} goes up by ${b.currency}200 a month”.`;
   }
 
-  if (/\b(?:wages?|salar(?:y|ies)|pay rise|hourly rate|hourly pay)\b/.test(t) || new RegExp(`\\b(?:pay|paying|paid)\\s+(?:the |my |our |each |every |all )*${STAFF}`).test(t)) {
+  if (
+    /\b(?:wages?|salar(?:y|ies)|pay rise|hourly rate|hourly pay)\b/.test(t) ||
+    new RegExp(`\\b(?:pay|paying|paid)\\s+(?:the |my |our |each |every |all )*${STAFF}`).test(t)
+  ) {
     const now = b.staff.wagePerHour;
     const cut = way < 0 || /\bless\b/.test(t) ? -1 : 1;
     if (Number.isFinite(pct)) return [{ type: "wage", perHour: cents(now * (1 + (cut * Math.abs(pct)) / 100)) }];
-    if (!Number.isFinite(amount)) return `How much an hour? For example “pay ${b.currency}${Math.ceil(now) + 1} an hour” or “raise wages by 5%”.`;
+    if (!Number.isFinite(amount))
+      return `How much an hour? For example “pay ${b.currency}${Math.ceil(now) + 1} an hour” or “raise wages by 5%”.`;
     const step = /\b(?:more|less|extra|rise of|raise of|by)\b/.test(t);
     const perHour = cents(step ? now + cut * amount : amount);
-    if (/\bminimum\b/.test(t) && perHour <= now) return `You already pay ${b.currency}${now} an hour, so that changes nothing.`;
+    if (/\bminimum\b/.test(t) && perHour <= now)
+      return `You already pay ${b.currency}${now} an hour, so that changes nothing.`;
     if (perHour > now * 5 || perHour < now / 5) return `Is that an hour? Today it is ${b.currency}${now} an hour.`;
     return [{ type: "wage", perHour }];
   }
 
   const supply = /\b(?:suppliers?|ingredients?|wholesale\w*|raw materials?)\b/.test(t);
-  const toBuy = /\bcost(?:s|ing)?\s+(?:me|us)\b|\bcosts?\s+(?:go|goes|going|went|rise|rises|increase|increases|up|down|fall|falls|drop|drops)\b|\b(?:more|less)\b.*\bto (?:buy|make|get)\b/.test(t);
+  const toBuy =
+    /\bcost(?:s|ing)?\s+(?:me|us)\b|\bcosts?\s+(?:go|goes|going|went|rise|rises|increase|increases|up|down|fall|falls|drop|drops)\b|\b(?:more|less)\b.*\bto (?:buy|make|get)\b/.test(
+      t,
+    );
   if (supply || toBuy) {
     const found = productsIn(t.replace(/\bcoffee beans?\b/, "coffee"), b);
-    if (!supply && !found.length && !/\b(?:everything|all|goods|stock|my costs?|our costs?)\b/.test(t)) return "Which of your products does that affect, and by how much? For example “croissants cost me 10% more to make”.";
+    if (!supply && !found.length && !/\b(?:everything|all|goods|stock|my costs?|our costs?)\b/.test(t))
+      return "Which of your products does that affect, and by how much? For example “croissants cost me 10% more to make”.";
     if (!Number.isFinite(pct) || !way) return "By how many percent? For example “my supplier raises prices by 10%”.";
-    return (found.length ? found.map((p) => p.id) : ["all"]).map((product) => ({ type: "unitCost", product, percent: way * Math.abs(pct) }));
+    return (found.length ? found.map((p) => p.id) : ["all"]).map((product) => ({
+      type: "unitCost",
+      product,
+      percent: way * Math.abs(pct),
+    }));
   }
   return null;
 }
@@ -137,69 +223,136 @@ function room(t: string, b: Business): Read {
   const n = num(t.match(new RegExp(`\\b(${NUM})\\s+(?:\\w+\\s+){0,2}(?:seats?|tables?|chairs?|stools?)\\b`))?.[1]);
   if (/\bdoubl/.test(t)) return [{ type: "seats", count: b.seats * 2 }];
   if (!Number.isFinite(n)) return "How many? For example “add 10 seats”. Foreshop counts two seats for every table.";
-  const fewer = /\b(?:remov\w*|fewer|less|take (?:out|away)|lose|get rid)\b/.test(t), more = /\b(?:add\w*|more|extra|another|put in|buy|get)\b/.test(t);
+  const fewer = /\b(?:remov\w*|fewer|less|take (?:out|away)|lose|get rid)\b/.test(t),
+    more = /\b(?:add\w*|more|extra|another|put in|buy|get)\b/.test(t);
   const count = Math.max(0, fewer ? b.seats - n * per : more ? b.seats + n * per : n * per);
   return count === b.seats ? "That is how many seats you have now." : [{ type: "seats", count }];
 }
 
-const TOOL = /\b(?:machines?|ovens?|equipment|kiosks?|dishwashers?|grinders?|self[- ]?(?:service|checkouts?)|checkouts?|order screens?|printers?)\b/;
+const TOOL =
+  /\b(?:machines?|ovens?|equipment|kiosks?|dishwashers?|grinders?|self[- ]?(?:service|checkouts?)|checkouts?|order screens?|printers?)\b/;
 function speed(t: string, b: Business): Read {
   const faster = /\b(?:faster|quicker|speed\w*|twice as fast)\b/.test(t);
   if (!TOOL.test(t) && !faster) return null;
   if (!TOOL.test(t) && !/\b(?:serv\w*|work|orders?|us|checkout|prepar\w*)\b/.test(t)) return null;
   const pct = /\b(?:twice|two times) as (?:fast|quick)\b|\bhalf the time\b/.test(t) ? 50 : percentIn(t);
-  const price = t.match(MONEY)?.[1] ?? t.match(/\b(?:for|costs?|costing|at|priced)\s+(\d{2,}(?:\.\d+)?)\b(?!\s*(?:%|percent))/)?.[1];
+  const price =
+    t.match(MONEY)?.[1] ??
+    t.match(/\b(?:for|costs?|costing|at|priced)\s+(\d{2,}(?:\.\d+)?)\b(?!\s*(?:%|percent))/)?.[1];
   const tool = t.match(TOOL)?.[0] ?? "machine";
-  if (!Number.isFinite(pct)) return `How much faster would it make your service? For example “a ${b.currency}3,000 ${tool} that is 30% faster”.`;
-  return [...(price ? [{ type: "spend" as const, amount: Number(price), per: "once" as const, on: `a new ${tool}` }] : []), { type: "speed", percent: Math.abs(pct) }];
+  if (!Number.isFinite(pct))
+    return `How much faster would it make your service? For example “a ${b.currency}3,000 ${tool} that is 30% faster”.`;
+  return [
+    ...(price ? [{ type: "spend" as const, amount: Number(price), per: "once" as const, on: `a new ${tool}` }] : []),
+    { type: "speed", percent: Math.abs(pct) },
+  ];
 }
 
-const ADS = /\b(?:ads?|adverts?|advertis\w*|marketing|flyers?|leaflets?|posters?|billboards?|campaigns?|influencers?|social media)\b/;
+const ADS =
+  /\b(?:ads?|adverts?|advertis\w*|marketing|flyers?|leaflets?|posters?|billboards?|campaigns?|influencers?|social media)\b/;
 /** Money spent on something, and people who come or stay away. */
 function outside(t: string, b: Business): Read {
   const ads = ADS.test(t);
-  const pct = percentIn(t), period = periodIn(t), once = /\b(?:one[- ]time|once|one[- ]off|single)\b/.test(t), amount = ads && (period || once) ? bareAmount(t.replace(/\bone[- ](?:time|off)\b/g, "")) : Number(t.match(MONEY)?.[1] ?? NaN);
-  const crowd = /\b(?:customers?|people|visitors?|footfall|foot traffic|clients?|trade|business)\b/.test(t) && !/\b(?:hir\w*|staff|team|shift|employ\w*)\b/.test(t);
+  const pct = percentIn(t),
+    period = periodIn(t),
+    once = /\b(?:one[- ]time|once|one[- ]off|single)\b/.test(t),
+    amount =
+      ads && (period || once)
+        ? bareAmount(t.replace(/\bone[- ](?:time|off)\b/g, ""))
+        : Number(t.match(MONEY)?.[1] ?? NaN);
+  const crowd =
+    /\b(?:customers?|people|visitors?|footfall|foot traffic|clients?|trade|business)\b/.test(t) &&
+    !/\b(?:hir\w*|staff|team|shift|employ\w*)\b/.test(t);
 
-  const rival = /\b(?:rivals?|competitors?|competition|starbucks|another (?:\w+ )?(?:shop|store|caf[eé]|bakery|salon|place)|(?:new|big|large|discount) (?:\w+ )?(?:shop|store|caf[eé]|bakery|salon|supermarket|place|chain)|supermarket|chain store)\b/.test(t);
-  if (rival && /\b(?:opens?|opening|opened|moves?|next door|nearby|across|street|corner|close by|takes?|steals?)\b/.test(t) && !/\b(?:i|we) (?:open|buy|move)\b/.test(t) ) {
-    return [{ type: "visitors", percent: -(Number.isFinite(pct) ? Math.abs(pct) : 15), because: "rival", ...(Number.isFinite(pct) ? {} : { guessed: true }) }];
+  const rival =
+    /\b(?:rivals?|competitors?|competition|starbucks|another (?:\w+ )?(?:shop|store|caf[eé]|bakery|salon|place)|(?:new|big|large|discount) (?:\w+ )?(?:shop|store|caf[eé]|bakery|salon|supermarket|place|chain)|supermarket|chain store)\b/.test(
+      t,
+    );
+  if (
+    rival &&
+    /\b(?:opens?|opening|opened|moves?|next door|nearby|across|street|corner|close by|takes?|steals?)\b/.test(t) &&
+    !/\b(?:i|we) (?:open|buy|move)\b/.test(t)
+  ) {
+    return [
+      {
+        type: "visitors",
+        percent: -(Number.isFinite(pct) ? Math.abs(pct) : 15),
+        because: "rival",
+        ...(Number.isFinite(pct) ? {} : { guessed: true }),
+      },
+    ];
   }
-  if (/\b(?:rain\w*|pour(?:s|ing|ed)|wet weather|freezing|storm\w*|snow\w*|typhoons?|bad weather|cold weather|heat ?waves?)\b/.test(t)) {
-    return [{ type: "visitors", percent: -(Number.isFinite(pct) ? Math.abs(pct) : 10), because: "weather", ...(Number.isFinite(pct) ? {} : { guessed: true }) }];
+  if (
+    /\b(?:rain\w*|pour(?:s|ing|ed)|wet weather|freezing|storm\w*|snow\w*|typhoons?|bad weather|cold weather|heat ?waves?)\b/.test(
+      t,
+    )
+  ) {
+    return [
+      {
+        type: "visitors",
+        percent: -(Number.isFinite(pct) ? Math.abs(pct) : 10),
+        because: "weather",
+        ...(Number.isFinite(pct) ? {} : { guessed: true }),
+      },
+    ];
   }
 
-  const lift: Change[] = crowd && Number.isFinite(pct) ? [{ type: "visitors", percent: (direction(t) || (ads ? 1 : 0)) * Math.abs(pct), because: ads ? "ads" : "other" }] : [];
-  if (lift[0]?.type === "visitors" && lift[0].percent === 0) return `Would ${pct}% more or ${pct}% fewer customers come?`;
+  const lift: Change[] =
+    crowd && Number.isFinite(pct)
+      ? [{ type: "visitors", percent: (direction(t) || (ads ? 1 : 0)) * Math.abs(pct), because: ads ? "ads" : "other" }]
+      : [];
+  if (lift[0]?.type === "visitors" && lift[0].percent === 0)
+    return `Would ${pct}% more or ${pct}% fewer customers come?`;
   if (ads) {
     const on = t.match(/\b(?:instagram|facebook|google|tiktok|radio|newspaper)\b/)?.[0];
     const label = on ? `${on[0]!.toUpperCase()}${on.slice(1)} ads` : "ads";
-    if (!Number.isFinite(amount)) return lift.length ? lift : `What would the ads cost? For example “spend ${b.currency}50 a week on ${label}”. Foreshop then shows how many extra customers you need.`;
+    if (!Number.isFinite(amount))
+      return lift.length
+        ? lift
+        : `What would the ads cost? For example “spend ${b.currency}50 a week on ${label}”. Foreshop then shows how many extra customers you need.`;
     if (!period && !once) return `Is that ${b.currency}${amount} a week, a month or once?`;
     return [spend(label), ...lift];
   }
   if (lift.length && !Number.isFinite(amount)) return lift;
-  const on = t.match(/\b(?:spend|spending|pay|paying|invest\w*)\b.*?\b(?:on|for|in)\s+(?:a |an |the |some |new |better )*([a-z][a-z ]{1,28}?)(?=\s+(?:every|each|per|a (?:week|month|day|year)|that|which|to)\b|[.?!,]|$)/)?.[1];
+  const on = t.match(
+    /\b(?:spend|spending|pay|paying|invest\w*)\b.*?\b(?:on|for|in)\s+(?:a |an |the |some |new |better )*([a-z][a-z ]{1,28}?)(?=\s+(?:every|each|per|a (?:week|month|day|year)|that|which|to)\b|[.?!,]|$)/,
+  )?.[1];
   if (on && Number.isFinite(amount) && period) return [spend(on), ...lift];
   return null;
 
   function spend(label: string): Change {
     if (!period) return { type: "spend", amount, per: "once", on: label };
-    return period === "month" ? { type: "spend", amount, per: "month", on: label } : { type: "spend", amount: cents(amount * WEEKS[period ?? "week"]), per: "week", on: label };
+    return period === "month"
+      ? { type: "spend", amount, per: "month", on: label }
+      : { type: "spend", amount: cents(amount * WEEKS[period ?? "week"]), per: "week", on: label };
   }
 }
 
-const DELIVERY = /\b(?:deliver(?:y|ies|ing|oo)?|uber ?eats|door ?dash|grab ?food|(?:on|join|use) grab|food ?panda|just eat|glovo|takeaway apps?)\b/;
+const DELIVERY =
+  /\b(?:deliver(?:y|ies|ing|oo)?|uber ?eats|door ?dash|grab ?food|(?:on|join|use) grab|food ?panda|just eat|glovo|takeaway apps?)\b/;
 function delivery(t: string): Read {
   if (!DELIVERY.test(t) || /\bsuppliers?\b/.test(t)) return null;
-  const fee = t.match(/(\d+(?:\.\d+)?)\s*(?:%|percent)\s*(?:\w+\s+)?(?:commission|fees?|cut|share)\b/) ?? t.match(/\b(?:commission|fees?|cut|keeps?|takes?|charges?)\s+(?:of |is |at |me |us )?(\d+(?:\.\d+)?)/);
+  const fee =
+    t.match(/(\d+(?:\.\d+)?)\s*(?:%|percent)\s*(?:\w+\s+)?(?:commission|fees?|cut|share)\b/) ??
+    t.match(/\b(?:commission|fees?|cut|keeps?|takes?|charges?)\s+(?:of |is |at |me |us )?(\d+(?:\.\d+)?)/);
   const orders = t.match(/(\d+(?:\.\d+)?)\s*(?:%|percent)\s*(?:more|extra|new)?\s*(?:orders|customers|sales)\b/);
-  return [{ type: "delivery", orders: orders ? Number(orders[1]) : 10, fee: fee ? Number(fee[1]) : 30, ...(fee && orders ? {} : { guessed: true }) }];
+  return [
+    {
+      type: "delivery",
+      orders: orders ? Number(orders[1]) : 10,
+      fee: fee ? Number(fee[1]) : 30,
+      ...(fee && orders ? {} : { guessed: true }),
+    },
+  ];
 }
 
 /** Turns "three baristas" into a change for single days. */
 export function staffForDays(b: Business, days: Weekday[], changes: Change[]): Change[] {
-  return changes.flatMap((c): Change[] => (c.type === "staff" && days.some((d) => staffOn(b, d) !== c.count) ? [{ type: "staffOn", days, count: c.count }] : []));
+  return changes.flatMap((c): Change[] =>
+    c.type === "staff" && days.some((d) => staffOn(b, d) !== c.count)
+      ? [{ type: "staffOn", days, count: c.count }]
+      : [],
+  );
 }
 
 /** Tries every reader in turn. The first one that recognises its subject answers. */
@@ -213,12 +366,34 @@ export function readWider(t: string, b: Business): Read {
 
 /** Questions that ask for the best choice instead of naming one. Foreshop answers these by trying many. */
 export function readGoal(t: string, b: Business): Goal | null {
-  if (/\b(?:best|right|ideal|optimal|perfect|highest)\s+pric\w*\b|\b(?:what|how much)\s+(?:should|could|can)\s+(?:i|we)\s+(?:charge|ask|sell)\b|\bwhat price\b|\bhow much should\b.*\bcost\b/.test(t) && !/\d/.test(t)) {
+  if (
+    /\b(?:best|right|ideal|optimal|perfect|highest)\s+pric\w*\b|\b(?:what|how much)\s+(?:should|could|can)\s+(?:i|we)\s+(?:charge|ask|sell)\b|\bwhat price\b|\bhow much should\b.*\bcost\b/.test(
+      t,
+    ) &&
+    !/\d/.test(t)
+  ) {
     const found = productsIn(t, b);
     return { find: "price", product: found.length === 1 ? found[0]!.id : "all" };
   }
-  if (new RegExp(`\\bhow many (?:\\w+ )?${STAFF}\\b|\\b(?:best|right|ideal) (?:number|amount) of (?:\\w+ )?${STAFF}`).test(t) && !/\bcustomers?\b/.test(t)) return { find: "staff" };
-  if (/\b(?:best|right|ideal) (?:opening |closing )?(?:hours|times?)\b|\b(?:when|what time|what hours) should (?:i|we) (?:open|close|be open)\b/.test(t)) return { find: "hours" };
-  if (/\b(?:make|earn|bring in) (?:more|extra) (?:money|profit|cash)\b|\b(?:increase|improve|boost|grow|raise|lift|maximi[sz]e) (?:my |our |the )*(?:profits?|earnings|margins?|sales|revenue|income)\b|\bmore (?:profit|profitable)\b|\bwhat should (?:i|we) (?:do|change|try|improve)\b|\bbest (?:thing|change|idea|move|decision)\b|\bwhat would help\b/.test(t) && !/\d/.test(t)) return { find: "anything" };
+  if (
+    new RegExp(
+      `\\bhow many (?:\\w+ )?${STAFF}\\b|\\b(?:best|right|ideal) (?:number|amount) of (?:\\w+ )?${STAFF}`,
+    ).test(t) &&
+    !/\bcustomers?\b/.test(t)
+  )
+    return { find: "staff" };
+  if (
+    /\b(?:best|right|ideal) (?:opening |closing )?(?:hours|times?)\b|\b(?:when|what time|what hours) should (?:i|we) (?:open|close|be open)\b/.test(
+      t,
+    )
+  )
+    return { find: "hours" };
+  if (
+    /\b(?:make|earn|bring in) (?:more|extra) (?:money|profit|cash)\b|\b(?:increase|improve|boost|grow|raise|lift|maximi[sz]e) (?:my |our |the )*(?:profits?|earnings|margins?|sales|revenue|income)\b|\bmore (?:profit|profitable)\b|\bwhat should (?:i|we) (?:do|change|try|improve)\b|\bbest (?:thing|change|idea|move|decision)\b|\bwhat would help\b/.test(
+      t,
+    ) &&
+    !/\d/.test(t)
+  )
+    return { find: "anything" };
   return null;
 }

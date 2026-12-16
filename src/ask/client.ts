@@ -5,9 +5,16 @@ import { parseQuestion, type Reading } from "./parse";
 
 async function post<T>(url: string, body: unknown): Promise<T | null> {
   try {
-    const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
     return r.ok ? ((await r.json()) as T) : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /** Reads a question. The server uses AI when it can. If the server cannot be reached, the rules run right here. */
@@ -17,7 +24,11 @@ export const askQuestion = async (text: string, b: Business): Promise<Reading> =
 /** A better-worded explanation, or null to keep the one already shown. */
 export async function explainBetter(b: Business, changes: Change[], o: Outcome): Promise<Explanation | null> {
   const { before, after, profitChange, revenueChange, servedChange, chanceBetter, futures } = o;
-  const e = await post<Explanation>("/api/ai/explain", { business: b, changes, outcome: { before, after, profitChange, revenueChange, servedChange, chanceBetter, futures } });
+  const e = await post<Explanation>("/api/ai/explain", {
+    business: b,
+    changes,
+    outcome: { before, after, profitChange, revenueChange, servedChange, chanceBetter, futures },
+  });
   return e?.source === "model" ? e : null;
 }
 

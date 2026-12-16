@@ -1,9 +1,7 @@
 /** 0 = Sunday … 6 = Saturday, matching Date.getDay(). */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
-export const WEEKDAY_NAMES = [
-  "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
-] as const;
+export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
 export interface Product {
   id: string;
@@ -87,7 +85,18 @@ export type Change =
   | { type: "stock"; product: string; percent: number }
   | { type: "addProduct"; name: string; price: number; unitCost: number }
   | { type: "removeProduct"; product: string }
-  | { type: "offer"; product: string; percent: number; days?: Weekday[]; from?: number; to?: number; group?: string; share?: number; twoForOne?: boolean; guessed?: boolean }
+  | {
+      type: "offer";
+      product: string;
+      percent: number;
+      days?: Weekday[];
+      from?: number;
+      to?: number;
+      group?: string;
+      share?: number;
+      twoForOne?: boolean;
+      guessed?: boolean;
+    }
   | { type: "staffOn"; days: Weekday[]; count: number }
   | { type: "visitors"; percent: number; because: VisitorCause; guessed?: boolean }
   | { type: "spend"; amount: number; per: "week" | "month" | "once"; on: string }

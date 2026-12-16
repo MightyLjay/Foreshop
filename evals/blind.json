@@ -1,62 +1,271 @@
 [
-  {"shop": "cafe", "ask": "put the flat white up 10%", "want": [{"type": "price", "product": "flat-white", "percent": 10}]},
-  {"shop": "cafe", "ask": "what if filter coffee was 3.50", "want": [{"type": "priceTo", "product": "filter-coffee", "price": 3.5}]},
-  {"shop": "cafe", "ask": "sandwiches up by 50 cents", "want": [{"type": "priceTo", "product": "sandwich", "price": 8}]},
-  {"shop": "cafe", "ask": "all our coffee 5% dearer?", "want": [{"type": "price", "product": "flat-white", "percent": 5}, {"type": "price", "product": "filter-coffee", "percent": 5}]},
-  {"shop": "cafe", "ask": "just one barista on mondays", "want": [{"type": "staffOn", "days": [1], "count": 1}]},
-  {"shop": "cafe", "ask": "saturdays are mad so i want 3 people in on saturday", "want": [{"type": "staffOn", "days": [6], "count": 3}]},
-  {"shop": "cafe", "ask": "open at 7 instead of 8", "want": [{"type": "hours", "days": [1, 2, 3, 4, 5, 6], "from": 7, "to": 17}]},
-  {"shop": "cafe", "ask": "close at 4 on fridays", "want": [{"type": "hours", "days": [5], "from": 8, "to": 16}]},
-  {"shop": "cafe", "ask": "make 22 more sandwiches a day", "want": [{"type": "stock", "product": "sandwich", "percent": 50}]},
-  {"shop": "cafe", "ask": "add a brownie at 3.50", "want": [{"type": "addProduct", "name": "Brownie", "price": 3.5, "unitCost": 0}]},
-  {"shop": "cafe", "ask": "stop selling sandwiches", "want": [{"type": "removeProduct", "product": "sandwich"}]},
-  {"shop": "cafe", "ask": "happy hour 3 to 5 on weekdays, 20% off cake", "want": [{"type": "offer", "product": "cake-slice", "percent": -20, "days": [1, 2, 3, 4, 5], "from": 15, "to": 17}]},
-  {"shop": "cafe", "ask": "how about 10% off for students", "want": [{"type": "offer", "product": "all", "percent": -10, "group": "students", "share": 0.15}]},
-  {"shop": "cafe", "ask": "two for one croissants", "want": [{"type": "offer", "product": "croissant", "percent": -25, "twoForOne": true}]},
-  {"shop": "cafe", "ask": "a loyalty card where every 8th coffee is free", "want": [{"type": "offer", "product": "flat-white", "percent": -12.5, "group": "loyalty", "share": 0.4}, {"type": "offer", "product": "filter-coffee", "percent": -12.5, "group": "loyalty", "share": 0.4}]},
-  {"shop": "cafe", "ask": "landlord wants 100 more a week for rent", "want": [{"type": "rent", "perWeek": 100}]},
-  {"shop": "cafe", "ask": "what if i paid the baristas 16 an hour", "want": [{"type": "wage", "perHour": 16}]},
-  {"shop": "cafe", "ask": "coffee beans are costing me 10% more now", "want": [{"type": "unitCost", "product": "flat-white", "percent": 10}, {"type": "unitCost", "product": "filter-coffee", "percent": 10}]},
-  {"shop": "cafe", "ask": "i'm thinking of spending 50 a week on instagram ads", "want": [{"type": "spend", "amount": 50, "per": "week"}]},
-  {"shop": "cafe", "ask": "a new coffee shop is opening next door", "want": [{"type": "visitors", "percent": -15, "because": "rival"}]},
-  {"shop": "cafe", "ask": "it's been pouring all week, probably 20% fewer people coming in", "want": [{"type": "visitors", "percent": -20, "because": "weather"}]},
-  {"shop": "cafe", "ask": "new espresso machine that makes drinks 20% faster", "want": [{"type": "speed", "percent": 20}]},
-  {"shop": "cafe", "ask": "i want to start delivery", "want": [{"type": "delivery", "orders": 10, "fee": 30}]},
-  {"shop": "cafe", "ask": "what if i got 20% more orders through a delivery app that keeps 25% of each sale", "want": [{"type": "delivery", "orders": 20, "fee": 25}]},
-  {"shop": "cafe", "ask": "flat white to 4.50 and a third person on saturdays", "want": [{"type": "priceTo", "product": "flat-white", "price": 4.5}, {"type": "staffOn", "days": [6], "count": 3}]},
-  {"shop": "cafe", "ask": "shut on mondays and bake 35 fewer croissants", "want": [{"type": "close", "days": [1]}, {"type": "stock", "product": "croissant", "percent": -50}]},
-  {"shop": "cafe", "ask": "students 10% off and put 100 a month into ads", "want": [{"type": "offer", "product": "all", "percent": -10, "group": "students", "share": 0.15}, {"type": "spend", "amount": 100, "per": "month"}]},
-  {"shop": "cafe", "ask": "stay open till 6 on fridays and put in one more table", "want": [{"type": "hours", "days": [5], "from": 8, "to": 18}, {"type": "seats", "count": 20}]},
-  {"shop": "cafe", "ask": "another cafe just opened on our street, so i'm cutting tea by 10% and cake by 5%", "want": [{"type": "visitors", "percent": -15, "because": "rival"}, {"type": "price", "product": "tea", "percent": -10}, {"type": "price", "product": "cake-slice", "percent": -5}]},
-  {"shop": "cafe", "ask": "buy a quicker machine, 15% faster, and add a table", "want": [{"type": "speed", "percent": 15}, {"type": "seats", "count": 20}]},
-  {"shop": "cafe", "ask": "open sundays 10 to 3 with 2 people on", "want": [{"type": "hours", "days": [0], "from": 10, "to": 15}]},
-  {"shop": "cafe", "ask": "can i open a second cafe in the mall", "want": null},
-  {"shop": "cafe", "ask": "raise my prices", "want": null},
-  {"shop": "cafe", "ask": "who is the prime minister", "want": null},
-  {"shop": "cafe", "ask": "make the cafe better", "want": null},
-  {"shop": "grocery", "ask": "bread up 5%", "want": [{"type": "price", "product": "fresh-bread", "percent": 5}]},
-  {"shop": "grocery", "ask": "milk 2.60 and snacks 3.20", "want": [{"type": "priceTo", "product": "milk", "price": 2.6}, {"type": "priceTo", "product": "snacks", "price": 3.2}]},
-  {"shop": "grocery", "ask": "open till 9 every night and hire one more cashier", "want": [{"type": "hours", "days": [0, 1, 2, 3, 4, 5, 6], "from": 7, "to": 21}, {"type": "staff", "count": 3}]},
-  {"shop": "grocery", "ask": "close on sundays", "want": [{"type": "close", "days": [0]}]},
-  {"shop": "grocery", "ask": "only 1 cashier on mondays and tuesdays", "want": [{"type": "staffOn", "days": [1, 2], "count": 1}]},
-  {"shop": "grocery", "ask": "20 more ready meals each day", "want": [{"type": "stock", "product": "ready-meal", "percent": 20}]},
-  {"shop": "grocery", "ask": "start selling bottled water for 1.20", "want": [{"type": "addProduct", "name": "Bottled Water", "price": 1.2, "unitCost": 0}]},
-  {"shop": "grocery", "ask": "happy hour 5 to 7pm, fresh bread 30% off", "want": [{"type": "offer", "product": "fresh-bread", "percent": -30, "from": 17, "to": 19}]},
-  {"shop": "grocery", "ask": "bread two for one on weekends, plus 10% off for pensioners", "want": [{"type": "offer", "product": "fresh-bread", "percent": -25, "days": [0, 6], "twoForOne": true}, {"type": "offer", "product": "all", "percent": -10, "group": "seniors", "share": 0.15}]},
-  {"shop": "grocery", "ask": "the rent is going up 250 a month", "want": [{"type": "rent", "perWeek": 57.54}]},
-  {"shop": "grocery", "ask": "80 a week on local radio ads", "want": [{"type": "spend", "amount": 80, "per": "week"}]},
-  {"shop": "grocery", "ask": "a big supermarket is opening round the corner", "want": [{"type": "visitors", "percent": -15, "because": "rival"}]},
-  {"shop": "grocery", "ask": "can i open another shop across town", "want": null},
-  {"shop": "grocery", "ask": "cut prices a bit", "want": null},
-  {"shop": "grocery", "ask": "what's a good name for my cat", "want": null},
-  {"shop": "salon", "ask": "haircut 38 and colour 85", "want": [{"type": "priceTo", "product": "haircut", "price": 38}, {"type": "priceTo", "product": "colour", "price": 85}]},
-  {"shop": "salon", "ask": "wash and style 10% cheaper", "want": [{"type": "price", "product": "wash-and-style", "percent": -10}]},
-  {"shop": "salon", "ask": "pay stylists 21 an hour and open mondays 10 to 4", "want": [{"type": "wage", "perHour": 21}, {"type": "hours", "days": [1], "from": 10, "to": 16}]},
-  {"shop": "salon", "ask": "member card, 15% off for members", "want": [{"type": "offer", "product": "all", "percent": -15, "group": "members", "share": 0.3}]},
-  {"shop": "salon", "ask": "stay open late on thursdays till 8", "want": [{"type": "hours", "days": [4], "from": 9, "to": 20}]},
-  {"shop": "salon", "ask": "add a kids haircut at 18", "want": [{"type": "addProduct", "name": "Kids Haircut", "price": 18, "unitCost": 0}]},
-  {"shop": "salon", "ask": "150 a month on facebook ads", "want": [{"type": "spend", "amount": 150, "per": "month"}]},
-  {"shop": "salon", "ask": "open a second salon in the next town", "want": null},
-  {"shop": "salon", "ask": "make more money", "want": null},
-  {"shop": "salon", "ask": "lower the price of a cut", "want": null}
+  {
+    "shop": "cafe",
+    "ask": "put the flat white up 10%",
+    "want": [{ "type": "price", "product": "flat-white", "percent": 10 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "what if filter coffee was 3.50",
+    "want": [{ "type": "priceTo", "product": "filter-coffee", "price": 3.5 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "sandwiches up by 50 cents",
+    "want": [{ "type": "priceTo", "product": "sandwich", "price": 8 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "all our coffee 5% dearer?",
+    "want": [
+      { "type": "price", "product": "flat-white", "percent": 5 },
+      { "type": "price", "product": "filter-coffee", "percent": 5 }
+    ]
+  },
+  { "shop": "cafe", "ask": "just one barista on mondays", "want": [{ "type": "staffOn", "days": [1], "count": 1 }] },
+  {
+    "shop": "cafe",
+    "ask": "saturdays are mad so i want 3 people in on saturday",
+    "want": [{ "type": "staffOn", "days": [6], "count": 3 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "open at 7 instead of 8",
+    "want": [{ "type": "hours", "days": [1, 2, 3, 4, 5, 6], "from": 7, "to": 17 }]
+  },
+  { "shop": "cafe", "ask": "close at 4 on fridays", "want": [{ "type": "hours", "days": [5], "from": 8, "to": 16 }] },
+  {
+    "shop": "cafe",
+    "ask": "make 22 more sandwiches a day",
+    "want": [{ "type": "stock", "product": "sandwich", "percent": 50 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "add a brownie at 3.50",
+    "want": [{ "type": "addProduct", "name": "Brownie", "price": 3.5, "unitCost": 0 }]
+  },
+  { "shop": "cafe", "ask": "stop selling sandwiches", "want": [{ "type": "removeProduct", "product": "sandwich" }] },
+  {
+    "shop": "cafe",
+    "ask": "happy hour 3 to 5 on weekdays, 20% off cake",
+    "want": [
+      { "type": "offer", "product": "cake-slice", "percent": -20, "days": [1, 2, 3, 4, 5], "from": 15, "to": 17 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "how about 10% off for students",
+    "want": [{ "type": "offer", "product": "all", "percent": -10, "group": "students", "share": 0.15 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "two for one croissants",
+    "want": [{ "type": "offer", "product": "croissant", "percent": -25, "twoForOne": true }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "a loyalty card where every 8th coffee is free",
+    "want": [
+      { "type": "offer", "product": "flat-white", "percent": -12.5, "group": "loyalty", "share": 0.4 },
+      { "type": "offer", "product": "filter-coffee", "percent": -12.5, "group": "loyalty", "share": 0.4 }
+    ]
+  },
+  { "shop": "cafe", "ask": "landlord wants 100 more a week for rent", "want": [{ "type": "rent", "perWeek": 100 }] },
+  { "shop": "cafe", "ask": "what if i paid the baristas 16 an hour", "want": [{ "type": "wage", "perHour": 16 }] },
+  {
+    "shop": "cafe",
+    "ask": "coffee beans are costing me 10% more now",
+    "want": [
+      { "type": "unitCost", "product": "flat-white", "percent": 10 },
+      { "type": "unitCost", "product": "filter-coffee", "percent": 10 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "i'm thinking of spending 50 a week on instagram ads",
+    "want": [{ "type": "spend", "amount": 50, "per": "week" }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "a new coffee shop is opening next door",
+    "want": [{ "type": "visitors", "percent": -15, "because": "rival" }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "it's been pouring all week, probably 20% fewer people coming in",
+    "want": [{ "type": "visitors", "percent": -20, "because": "weather" }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "new espresso machine that makes drinks 20% faster",
+    "want": [{ "type": "speed", "percent": 20 }]
+  },
+  { "shop": "cafe", "ask": "i want to start delivery", "want": [{ "type": "delivery", "orders": 10, "fee": 30 }] },
+  {
+    "shop": "cafe",
+    "ask": "what if i got 20% more orders through a delivery app that keeps 25% of each sale",
+    "want": [{ "type": "delivery", "orders": 20, "fee": 25 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "flat white to 4.50 and a third person on saturdays",
+    "want": [
+      { "type": "priceTo", "product": "flat-white", "price": 4.5 },
+      { "type": "staffOn", "days": [6], "count": 3 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "shut on mondays and bake 35 fewer croissants",
+    "want": [
+      { "type": "close", "days": [1] },
+      { "type": "stock", "product": "croissant", "percent": -50 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "students 10% off and put 100 a month into ads",
+    "want": [
+      { "type": "offer", "product": "all", "percent": -10, "group": "students", "share": 0.15 },
+      { "type": "spend", "amount": 100, "per": "month" }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "stay open till 6 on fridays and put in one more table",
+    "want": [
+      { "type": "hours", "days": [5], "from": 8, "to": 18 },
+      { "type": "seats", "count": 20 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "another cafe just opened on our street, so i'm cutting tea by 10% and cake by 5%",
+    "want": [
+      { "type": "visitors", "percent": -15, "because": "rival" },
+      { "type": "price", "product": "tea", "percent": -10 },
+      { "type": "price", "product": "cake-slice", "percent": -5 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "buy a quicker machine, 15% faster, and add a table",
+    "want": [
+      { "type": "speed", "percent": 15 },
+      { "type": "seats", "count": 20 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "open sundays 10 to 3 with 2 people on",
+    "want": [{ "type": "hours", "days": [0], "from": 10, "to": 15 }]
+  },
+  { "shop": "cafe", "ask": "can i open a second cafe in the mall", "want": null },
+  { "shop": "cafe", "ask": "raise my prices", "want": null },
+  { "shop": "cafe", "ask": "who is the prime minister", "want": null },
+  { "shop": "cafe", "ask": "make the cafe better", "want": null },
+  { "shop": "grocery", "ask": "bread up 5%", "want": [{ "type": "price", "product": "fresh-bread", "percent": 5 }] },
+  {
+    "shop": "grocery",
+    "ask": "milk 2.60 and snacks 3.20",
+    "want": [
+      { "type": "priceTo", "product": "milk", "price": 2.6 },
+      { "type": "priceTo", "product": "snacks", "price": 3.2 }
+    ]
+  },
+  {
+    "shop": "grocery",
+    "ask": "open till 9 every night and hire one more cashier",
+    "want": [
+      { "type": "hours", "days": [0, 1, 2, 3, 4, 5, 6], "from": 7, "to": 21 },
+      { "type": "staff", "count": 3 }
+    ]
+  },
+  { "shop": "grocery", "ask": "close on sundays", "want": [{ "type": "close", "days": [0] }] },
+  {
+    "shop": "grocery",
+    "ask": "only 1 cashier on mondays and tuesdays",
+    "want": [{ "type": "staffOn", "days": [1, 2], "count": 1 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "20 more ready meals each day",
+    "want": [{ "type": "stock", "product": "ready-meal", "percent": 20 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "start selling bottled water for 1.20",
+    "want": [{ "type": "addProduct", "name": "Bottled Water", "price": 1.2, "unitCost": 0 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "happy hour 5 to 7pm, fresh bread 30% off",
+    "want": [{ "type": "offer", "product": "fresh-bread", "percent": -30, "from": 17, "to": 19 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "bread two for one on weekends, plus 10% off for pensioners",
+    "want": [
+      { "type": "offer", "product": "fresh-bread", "percent": -25, "days": [0, 6], "twoForOne": true },
+      { "type": "offer", "product": "all", "percent": -10, "group": "seniors", "share": 0.15 }
+    ]
+  },
+  { "shop": "grocery", "ask": "the rent is going up 250 a month", "want": [{ "type": "rent", "perWeek": 57.54 }] },
+  {
+    "shop": "grocery",
+    "ask": "80 a week on local radio ads",
+    "want": [{ "type": "spend", "amount": 80, "per": "week" }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "a big supermarket is opening round the corner",
+    "want": [{ "type": "visitors", "percent": -15, "because": "rival" }]
+  },
+  { "shop": "grocery", "ask": "can i open another shop across town", "want": null },
+  { "shop": "grocery", "ask": "cut prices a bit", "want": null },
+  { "shop": "grocery", "ask": "what's a good name for my cat", "want": null },
+  {
+    "shop": "salon",
+    "ask": "haircut 38 and colour 85",
+    "want": [
+      { "type": "priceTo", "product": "haircut", "price": 38 },
+      { "type": "priceTo", "product": "colour", "price": 85 }
+    ]
+  },
+  {
+    "shop": "salon",
+    "ask": "wash and style 10% cheaper",
+    "want": [{ "type": "price", "product": "wash-and-style", "percent": -10 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "pay stylists 21 an hour and open mondays 10 to 4",
+    "want": [
+      { "type": "wage", "perHour": 21 },
+      { "type": "hours", "days": [1], "from": 10, "to": 16 }
+    ]
+  },
+  {
+    "shop": "salon",
+    "ask": "member card, 15% off for members",
+    "want": [{ "type": "offer", "product": "all", "percent": -15, "group": "members", "share": 0.3 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "stay open late on thursdays till 8",
+    "want": [{ "type": "hours", "days": [4], "from": 9, "to": 20 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "add a kids haircut at 18",
+    "want": [{ "type": "addProduct", "name": "Kids Haircut", "price": 18, "unitCost": 0 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "150 a month on facebook ads",
+    "want": [{ "type": "spend", "amount": 150, "per": "month" }]
+  },
+  { "shop": "salon", "ask": "open a second salon in the next town", "want": null },
+  { "shop": "salon", "ask": "make more money", "want": null },
+  { "shop": "salon", "ask": "lower the price of a cut", "want": null }
 ]

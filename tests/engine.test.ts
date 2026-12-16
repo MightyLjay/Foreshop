@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyChanges, calibrate, drawCustomers, expectedServed, learnPriceSensitivity, runDay, SAMPLES, simulate, simulateInTurns, WEEKDAYS,
-  type Business, type Change, type Scenario, type Weekday,
+  applyChanges,
+  calibrate,
+  drawCustomers,
+  expectedServed,
+  learnPriceSensitivity,
+  runDay,
+  SAMPLES,
+  simulate,
+  simulateInTurns,
+  WEEKDAYS,
+  type Business,
+  type Change,
+  type Scenario,
+  type Weekday,
 } from "@/engine";
 
 const cafe = SAMPLES.cafe!;
@@ -22,19 +34,34 @@ describe("the simulator", () => {
 
   it("does not modify the original business", () => {
     const copy = structuredClone(cafe);
-    applyChanges(cafe, [{ type: "price", product: "all", percent: 50 }, { type: "close", days: [1] }, { type: "staff", count: 5 }]);
+    applyChanges(cafe, [
+      { type: "price", product: "all", percent: 50 },
+      { type: "close", days: [1] },
+      { type: "staff", count: 5 },
+    ]);
     expect(cafe).toEqual(copy);
   });
 
   it("sends the same people to both shops", () => {
     const people = drawCustomers(cafe, 2, 11);
     const before = runDay(cafe, cafe, 2, people, undefined, true);
-    const after = runDay(applyChanges(cafe, [{ type: "price", product: "all", percent: 25 }]), cafe, 2, people, undefined, true);
+    const after = runDay(
+      applyChanges(cafe, [{ type: "price", product: "all", percent: 25 }]),
+      cafe,
+      2,
+      people,
+      undefined,
+      true,
+    );
     const bought = new Set(before.visits.filter((v) => v.bought).map((v) => v.customer.id));
     // Shorter queues can win back someone who would have given up, but a price rise attracts nobody new.
     expect(after.gained).toBe(0);
     expect(after.served).toBeLessThan(before.served);
-    expect(after.visits.every((v) => bought.has(v.customer.id) || !v.bought || before.visits.some((b) => b.customer.id === v.customer.id))).toBe(true);
+    expect(
+      after.visits.every(
+        (v) => bought.has(v.customer.id) || !v.bought || before.visits.some((b) => b.customer.id === v.customer.id),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -78,8 +105,18 @@ describe("decisions move results in the right direction", () => {
   });
 
   it("matches the price sensitivity it was given", () => {
-    const roomy = { ...cafe, staff: { ...cafe.staff, count: 12 }, switchChance: 0, itemsPerVisit: 1, products: cafe.products.map((p) => ({ ...p, dailyStock: null })) };
-    const r = simulate(roomy, test([{ type: "price", product: "all", percent: 10 }]), { futures: 60, weeks: 2, spread: { demand: 0, price: 0.0001, patience: 0, unseen: 0 } });
+    const roomy = {
+      ...cafe,
+      staff: { ...cafe.staff, count: 12 },
+      switchChance: 0,
+      itemsPerVisit: 1,
+      products: cafe.products.map((p) => ({ ...p, dailyStock: null })),
+    };
+    const r = simulate(roomy, test([{ type: "price", product: "all", percent: 10 }]), {
+      futures: 60,
+      weeks: 2,
+      spread: { demand: 0, price: 0.0001, patience: 0, unseen: 0 },
+    });
     expect(Math.abs(r.after.served / r.before.served - Math.exp(-0.1 * cafe.priceSensitivity))).toBeLessThan(0.01);
   });
 
@@ -111,22 +148,30 @@ describe("decisions move results in the right direction", () => {
 
 describe("stays sensible with extreme input", () => {
   const extremes: Change[][] = [
-    [{ type: "price", product: "all", percent: -100 }], [{ type: "price", product: "all", percent: 5000 }],
-    [{ type: "staff", count: 0 }], [{ type: "staff", count: 999 }], [{ type: "stock", product: "all", percent: -100 }],
-    [{ type: "close", days: [0, 1, 2, 3, 4, 5, 6] as Weekday[] }], [{ type: "hours", days: [1], from: 23, to: 2 }],
+    [{ type: "price", product: "all", percent: -100 }],
+    [{ type: "price", product: "all", percent: 5000 }],
+    [{ type: "staff", count: 0 }],
+    [{ type: "staff", count: 999 }],
+    [{ type: "stock", product: "all", percent: -100 }],
+    [{ type: "close", days: [0, 1, 2, 3, 4, 5, 6] as Weekday[] }],
+    [{ type: "hours", days: [1], from: 23, to: 2 }],
     [{ type: "addProduct", name: "  ", price: 0, unitCost: 0 }],
     ...[cafe.products.map((p): Change => ({ type: "removeProduct", product: p.id }))],
   ];
   it.each(extremes.map((c, i) => [i, c] as const))("case %i gives finite numbers", (_, changes) => {
     const r = simulate(cafe, test([...changes]), { futures: 6, weeks: 1 });
-    for (const v of [...Object.values(r.profitChange), r.after.revenue, r.after.waitMinutes, r.chanceBetter]) expect(Number.isFinite(v)).toBe(true);
+    for (const v of [...Object.values(r.profitChange), r.after.revenue, r.after.waitMinutes, r.chanceBetter])
+      expect(Number.isFinite(v)).toBe(true);
   });
 });
 
 describe("a shop that cannot keep up", () => {
   it("does not invent an endless crowd to reach an impossible number", () => {
     const one: Business = { ...cafe, staff: { ...cafe.staff, count: 1 }, demand: cafe.demand.map(() => 150) };
-    const b = calibrate(one, WEEKDAYS.map((d) => (cafe.open[d] ? 2000 : 0)));
+    const b = calibrate(
+      one,
+      WEEKDAYS.map((d) => (cafe.open[d] ? 2000 : 0)),
+    );
     for (const n of b.demand) expect(n).toBeLessThanOrEqual(150 * 1.5 + 1);
     expect(Math.max(...expectedServed(b))).toBeLessThan(2000);
   });

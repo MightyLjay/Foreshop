@@ -13,5 +13,9 @@ export default async function Page({ params }: PageProps<"/shop/[id]">) {
   const found = await shopFor(await db(), user.id, id).catch(() => null);
   if (!found) notFound();
   const { shop, role } = found;
-  return <SavedShop shop={{ id, name: shop.name, business: shop.business, style: shop.style, role, belief: shop.priceBelief }} />;
+  return (
+    <SavedShop
+      shop={{ id, name: shop.name, business: shop.business, style: shop.style, role, belief: shop.priceBelief }}
+    />
+  );
 }

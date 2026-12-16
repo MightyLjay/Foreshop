@@ -1,7 +1,12 @@
 /** Amounts people can read at a glance: no cents above 100, always a real minus sign. */
 export function money(n: number, currency = "$", sign = false): string {
   const size = Math.abs(n);
-  const text = size >= 100 ? Math.round(size).toLocaleString("en-US") : size >= 20 ? String(Math.round(size)) : size.toFixed(2).replace(/\.00$/, "");
+  const text =
+    size >= 100
+      ? Math.round(size).toLocaleString("en-US")
+      : size >= 20
+        ? String(Math.round(size))
+        : size.toFixed(2).replace(/\.00$/, "");
   const zero = text === "0";
   return `${n < 0 && !zero ? "−" : sign && !zero ? "+" : ""}${currency}${text}`;
 }

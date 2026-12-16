@@ -17,4 +17,5 @@ export const COLORS = {
   tins: ["#e9e4d8", "#b3473c", "#34566b", "#d4a03c", "#4c6b4f", "#3a3d40"],
   flowers: ["#d9546a", "#f2d15c", "#efe9f2", "#a86bb0", "#e88a4f", "#f3b7c3"],
 } as const;
-export const pick = (list: readonly string[], i: number) => list[((i * 7) % list.length + list.length) % list.length]!;
+export const pick = (list: readonly string[], i: number) =>
+  list[(((i * 7) % list.length) + list.length) % list.length]!;

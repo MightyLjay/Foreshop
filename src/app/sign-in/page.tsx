@@ -9,5 +9,9 @@ export default async function Page({ searchParams }: PageProps<"/sign-in">) {
   const { next, keep } = await searchParams;
   const user = await currentUser();
   if (keep !== "1" && user) redirect("/shops");
-  return <Plain narrow><SignIn next={typeof next === "string" ? next : null} keep={keep === "1"} known={user !== null} /></Plain>;
+  return (
+    <Plain narrow>
+      <SignIn next={typeof next === "string" ? next : null} keep={keep === "1"} known={user !== null} />
+    </Plain>
+  );
 }

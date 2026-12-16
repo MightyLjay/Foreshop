@@ -12,8 +12,13 @@ const input = z.object({
 });
 export const POST = route(input, async ({ name, email, password }, request) => {
   const d = await db();
-  if (!(await allow(d, `sign-up:${visitorKey(request)}`, 10))) throw new Refused(429, "Too many new accounts from here today. Try again tomorrow.");
-  const [user] = await d.insert(users).values({ name, email, password: await hashPassword(password) }).onConflictDoNothing().returning({ id: users.id });
+  if (!(await allow(d, `sign-up:${visitorKey(request)}`, 10)))
+    throw new Refused(429, "Too many new accounts from here today. Try again tomorrow.");
+  const [user] = await d
+    .insert(users)
+    .values({ name, email, password: await hashPassword(password) })
+    .onConflictDoNothing()
+    .returning({ id: users.id });
   if (!user) throw new Refused(409, "There is already an account with that email. Sign in instead.");
   await signInAs(user.id);
 });

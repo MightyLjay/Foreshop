@@ -1,7 +1,12 @@
 import { z } from "zod";
 
 export class Refused extends Error {
-  constructor(readonly status: number, message: string) { super(message); }
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 const MAX_BODY = 400_000;
 
@@ -12,12 +17,16 @@ async function readBody(request: Request): Promise<string> {
   const reader = request.body?.getReader();
   if (!reader) return "";
   const decoder = new TextDecoder();
-  let size = 0, text = "";
+  let size = 0,
+    text = "";
   for (;;) {
     const { done, value } = await reader.read();
     if (done) return text + decoder.decode();
     size += value.byteLength;
-    if (size > MAX_BODY) { await reader.cancel().catch(() => {}); throw tooBig(); }
+    if (size > MAX_BODY) {
+      await reader.cancel().catch(() => {});
+      throw tooBig();
+    }
     text += decoder.decode(value, { stream: true });
   }
 }
@@ -27,11 +36,18 @@ function sameSite(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return true;
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  try { return new URL(origin).host === host; } catch { return false; }
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
 }
 
 /** Wraps a route: checks the sender, the size and the shape of the request, and keeps error details private. */
-export function route<T, P = Record<string, never>>(schema: z.ZodType<T> | null, run: (input: T, request: Request, params: P) => Promise<unknown>) {
+export function route<T, P = Record<string, never>>(
+  schema: z.ZodType<T> | null,
+  run: (input: T, request: Request, params: P) => Promise<unknown>,
+) {
   return async (request: Request, context: { params: Promise<P> }): Promise<Response> => {
     try {
       let input = undefined as T;
@@ -39,9 +55,14 @@ export function route<T, P = Record<string, never>>(schema: z.ZodType<T> | null,
       if (schema) {
         const body = await readBody(request);
         let json: unknown;
-        try { json = JSON.parse(body); } catch { throw new Refused(400, "The request could not be read"); }
+        try {
+          json = JSON.parse(body);
+        } catch {
+          throw new Refused(400, "The request could not be read");
+        }
         const parsed = schema.safeParse(json);
-        if (!parsed.success) throw new Refused(400, parsed.error.issues[0]?.message ?? "Some details are missing or not valid");
+        if (!parsed.success)
+          throw new Refused(400, parsed.error.issues[0]?.message ?? "Some details are missing or not valid");
         input = parsed.data;
       }
       const out = await run(input, request, (await context?.params) ?? ({} as P));

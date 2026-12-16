@@ -15,16 +15,37 @@ export function Tags() {
     const day = side === "today" ? story?.before : story?.after;
     const t = day ? tally(day, time) : null;
     return (
-      <div className={`tag ${side}`} ref={(el) => { overlay.tags[side] = el; }} style={side === "change" && !changed ? { display: "none" } : undefined}>
+      <div
+        className={`tag ${side}`}
+        ref={(el) => {
+          overlay.tags[side] = el;
+        }}
+        style={side === "change" && !changed ? { display: "none" } : undefined}
+      >
         <b>{side === "today" ? "Today" : "With your change"}</b>
-        {t && <span className="num">{t.served} served, {money(t.sales, currency)}</span>}
+        {t && (
+          <span className="num">
+            {t.served} served, {money(t.sales, currency)}
+          </span>
+        )}
       </div>
     );
   };
   return (
     <div className="pins" aria-hidden="true">
-      {plate("today")}{plate("change")}
-      {(["today", "change"] as const).flatMap((side) => Array.from({ length: BUBBLES }, (_, i) => <div key={side + i} className="bubble" ref={(el) => { overlay.bubbles[side][i] = el; }} />))}
+      {plate("today")}
+      {plate("change")}
+      {(["today", "change"] as const).flatMap((side) =>
+        Array.from({ length: BUBBLES }, (_, i) => (
+          <div
+            key={side + i}
+            className="bubble"
+            ref={(el) => {
+              overlay.bubbles[side][i] = el;
+            }}
+          />
+        )),
+      )}
     </div>
   );
 }

@@ -8,13 +8,19 @@ export interface View {
   /** Metres that must fit from top to bottom, for views that share the screen with a headline. */
   tall?: number;
   /** Radians round to the right and up. */
-  turn?: number; lift?: number;
+  turn?: number;
+  lift?: number;
   seconds?: number;
   /** Changes when the same view is asked for again. */
   asked?: number;
 }
 /** Screen edges covered by panels, in pixels. */
-export interface Insets { left: number; right: number; top: number; bottom: number }
+export interface Insets {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
 
 /** Green is the shop as it is today, blue is the one with the change. */
 export const PAINT: Record<Side, string> = { today: "#1d4a3c", change: "#1f3fae" };

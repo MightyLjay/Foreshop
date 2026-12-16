@@ -11,14 +11,34 @@ const Scene = dynamic(() => import("@/scene/Scene").then((m) => m.Scene), { ssr:
 /** If anything in the 3D street fails, the rest of the page goes on with the floor plan. */
 class Guard extends Component<{ onFail: () => void; children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch() { this.props.onFail(); }
-  render() { return this.state.failed ? null : this.props.children; }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onFail();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
 /** The street behind every panel: in 3D where possible, and as a floor plan until then or instead. */
-export function StreetView({ view, inset, still, drive, shutter, onTake, poster = false, quiet = false }: {
-  view: View; inset: Insets; still: boolean; drive: boolean; shutter?: string; onTake?: () => void;
+export function StreetView({
+  view,
+  inset,
+  still,
+  drive,
+  shutter,
+  onTake,
+  poster = false,
+  quiet = false,
+}: {
+  view: View;
+  inset: Insets;
+  still: boolean;
+  drive: boolean;
+  shutter?: string;
+  onTake?: () => void;
   /** Shows a photo of the street instead of the floor plan. Used behind the first headline. */
   poster?: boolean;
   /** Keeps messages about the view off the screen. */
@@ -31,7 +51,10 @@ export function StreetView({ view, inset, still, drive, shutter, onTake, poster 
   const [slow, setSlow] = useState(false);
   const [told, setTold] = useState(false);
   const { set, choose, ready } = display;
-  useEffect(() => { detectDisplay(); return () => set({ ready: false }); }, [set]);
+  useEffect(() => {
+    detectDisplay();
+    return () => set({ ready: false });
+  }, [set]);
   const fail = useCallback(() => set({ broken: true }), [set]);
   const drawn = useCallback(() => set({ ready: true }), [set]);
   const onSlow = useCallback(() => setSlow(true), []);
@@ -47,11 +70,16 @@ export function StreetView({ view, inset, still, drive, shutter, onTake, poster 
   const [started, setStarted] = useState(false);
   if (!started && display.can3d && !plan) setStarted(true);
   const shared = { view, inset, still, ...(shutter ? { shutter } : {}) };
-  const message = quiet || told ? null
-    : display.can3d === false ? "This browser cannot show the 3D street, so you see the floor plan."
-    : display.broken ? "The 3D street stopped working, so you see the floor plan."
-    : slow && !plan ? "The 3D street is slow on this device."
-    : null;
+  const message =
+    quiet || told
+      ? null
+      : display.can3d === false
+        ? "This browser cannot show the 3D street, so you see the floor plan."
+        : display.broken
+          ? "The 3D street stopped working, so you see the floor plan."
+          : slow && !plan
+            ? "The 3D street is slow on this device."
+            : null;
   // Good to know once. Only the slow street needs an answer, so only that stays.
   const passing = message !== null && !(slow && !plan);
   useEffect(() => {
@@ -61,7 +89,11 @@ export function StreetView({ view, inset, still, drive, shutter, onTake, poster 
   }, [passing]);
 
   // Messages keep to the part of the screen that no panel covers.
-  const free = { "--middle": `calc((100% + ${inset.left - inset.right}px) / 2)`, "--wall": `${inset.right}px`, "--floor": `${inset.bottom}px` } as React.CSSProperties;
+  const free = {
+    "--middle": `calc((100% + ${inset.left - inset.right}px) / 2)`,
+    "--wall": `${inset.right}px`,
+    "--floor": `${inset.bottom}px`,
+  } as React.CSSProperties;
 
   return (
     <>
@@ -74,15 +106,37 @@ export function StreetView({ view, inset, still, drive, shutter, onTake, poster 
       {!poster && !covered && <FloorPlan {...shared} labels={!in3d} />}
       {started && !display.broken && (
         <div className={`scene ${in3d ? "in" : ""}`} inert={!in3d}>
-          <Guard onFail={fail}><Scene {...shared} drive={drive} paused={plan} onReady={drawn} onTake={onTake} onProgress={setProgress} onSlow={onSlow} onLost={fail} /></Guard>
+          <Guard onFail={fail}>
+            <Scene
+              {...shared}
+              drive={drive}
+              paused={plan}
+              onReady={drawn}
+              onTake={onTake}
+              onProgress={setProgress}
+              onSlow={onSlow}
+              onLost={fail}
+            />
+          </Guard>
         </div>
       )}
-      {started && !ready && !plan && <p className="opening" style={free}><progress max={100} value={Math.max(4, progress)} aria-label="Loading the 3D street" /><span aria-hidden="true">{poster ? "Opening the street" : "Loading the 3D street"}</span></p>}
+      {started && !ready && !plan && (
+        <p className="opening" style={free}>
+          <progress max={100} value={Math.max(4, progress)} aria-label="Loading the 3D street" />
+          <span aria-hidden="true">{poster ? "Opening the street" : "Loading the 3D street"}</span>
+        </p>
+      )}
       {message && (
         <div className="opening told" role="status" style={free}>
           <span>{message}</span>
-          {slow && !plan && <button className="link" onClick={() => choose("plan")}>Use the floor plan</button>}
-          <button className="link" onClick={() => setTold(true)}>Close</button>
+          {slow && !plan && (
+            <button className="link" onClick={() => choose("plan")}>
+              Use the floor plan
+            </button>
+          )}
+          <button className="link" onClick={() => setTold(true)}>
+            Close
+          </button>
         </div>
       )}
     </>
@@ -95,5 +149,9 @@ export function ViewSwitch() {
   if (display.can3d !== true || display.broken) return null;
   const plan = showsPlan(display);
   if (!plan && !display.ready) return null;
-  return <button className="btn plain small" onClick={() => display.choose(plan ? "3d" : "plan")}>{plan ? "3D street" : "Floor plan"}</button>;
+  return (
+    <button className="btn plain small" onClick={() => display.choose(plan ? "3d" : "plan")}>
+      {plan ? "3D street" : "Floor plan"}
+    </button>
+  );
 }

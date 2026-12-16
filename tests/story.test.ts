@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { applyChanges, longestQueue, SAMPLES, simulate, soldOutAt, tally, twinOf, typicalDay, type Change } from "@/engine";
+import {
+  applyChanges,
+  longestQueue,
+  SAMPLES,
+  simulate,
+  soldOutAt,
+  tally,
+  twinOf,
+  typicalDay,
+  type Change,
+} from "@/engine";
 import { meetingKey, nextToMeet, STAY } from "@/insight/meet";
 
 const cafe = SAMPLES.cafe!;
@@ -7,7 +17,11 @@ const day = (changes: Change[], weekday?: 1 | 5 | 6) => typicalDay(cafe, changes
 
 describe("the day the shops act out", () => {
   it("is close to the average result, not a fluke", () => {
-    for (const changes of [[{ type: "price", product: "all", percent: 10 }], [{ type: "staff", count: 3 }], [{ type: "stock", product: "croissant", percent: 50 }]] as Change[][]) {
+    for (const changes of [
+      [{ type: "price", product: "all", percent: 10 }],
+      [{ type: "staff", count: 3 }],
+      [{ type: "stock", product: "croissant", percent: 50 }],
+    ] as Change[][]) {
       const s = day(changes, 5);
       const average = simulate(cafe, { title: "", changes }, { futures: 60 });
       const shown = s.after.served - s.before.served;
@@ -54,7 +68,11 @@ describe("key moments", () => {
   });
 
   it("reports extra opening hours", () => {
-    expect(day([{ type: "hours", days: [1, 2, 3, 4, 5, 6], from: 8, to: 20 }], 5).moments.some((m) => m.kind === "extraHours")).toBe(true);
+    expect(
+      day([{ type: "hours", days: [1, 2, 3, 4, 5, 6], from: 8, to: 20 }], 5).moments.some(
+        (m) => m.kind === "extraHours",
+      ),
+    ).toBe(true);
   });
 });
 

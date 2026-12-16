@@ -1,7 +1,11 @@
 import { WEEKDAYS, type Business, type Change, type Offer, type OpenHours, type Product } from "./types";
 
 export const slug = (name: string) =>
-  name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
 const round = (n: number) => Math.round(n * 100) / 100;
 const crew = (n: number) => Math.max(1, Math.min(MAX_STAFF, Math.round(n)));
@@ -74,12 +78,16 @@ export function applyChanges(business: Business, changes: Change[]): Business {
         break;
       case "offer": {
         const offer: Offer = { product: c.product, percent: c.percent };
-        for (const key of ["days", "from", "to", "group", "share", "twoForOne"] as const) if (c[key] !== undefined) Object.assign(offer, { [key]: c[key] });
+        for (const key of ["days", "from", "to", "group", "share", "twoForOne"] as const)
+          if (c[key] !== undefined) Object.assign(offer, { [key]: c[key] });
         next.offers = [...(next.offers ?? []), offer];
         break;
       }
       case "visitors":
-        next.visitors = { change: (1 + (next.visitors?.change ?? 0)) * (1 + c.percent / 100) - 1, guessed: Boolean(c.guessed || next.visitors?.guessed) };
+        next.visitors = {
+          change: (1 + (next.visitors?.change ?? 0)) * (1 + c.percent / 100) - 1,
+          guessed: Boolean(c.guessed || next.visitors?.guessed),
+        };
         break;
       case "spend":
         // A single payment is not part of an ordinary week. The result says how long it takes to earn back.

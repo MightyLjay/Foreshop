@@ -14,7 +14,8 @@ function send(job: Job): Promise<Answer> {
     worker.onmessage = (e: MessageEvent<Answer>) => {
       const w = waiting.get(e.data.id);
       waiting.delete(e.data.id);
-      if (e.data.kind === "error") w?.fail(new Error(e.data.message)); else w?.done(e.data);
+      if (e.data.kind === "error") w?.fail(new Error(e.data.message));
+      else w?.done(e.data);
     };
     worker.onerror = () => {
       for (const w of waiting.values()) w.fail(new Error("The simulation stopped unexpectedly"));
@@ -22,7 +23,10 @@ function send(job: Job): Promise<Answer> {
       worker = null;
     };
   }
-  return new Promise((done, fail) => { waiting.set(job.id, { done, fail }); worker?.postMessage(job); });
+  return new Promise((done, fail) => {
+    waiting.set(job.id, { done, fail });
+    worker?.postMessage(job);
+  });
 }
 
 export async function playDay(business: Business, changes: Change[], weekday?: Weekday): Promise<DayStory> {
@@ -42,7 +46,11 @@ export async function runTest(business: Business, changes: Change[], belief?: Be
   return a.outcome;
 }
 /** A quicker test for comparing many choices. */
-export async function tryOption(business: Business, changes: Change[], belief?: Belief | null): Promise<NonNullable<Option["result"]>> {
+export async function tryOption(
+  business: Business,
+  changes: Change[],
+  belief?: Belief | null,
+): Promise<NonNullable<Option["result"]>> {
   const a = await send({ id: next++, kind: "try", business, changes, belief });
   if (a.kind !== "try") throw new Error("Unexpected answer");
   return a.result;

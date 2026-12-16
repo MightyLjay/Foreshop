@@ -13,7 +13,10 @@ const POLICY = [
   "font-src 'self' data:",
   `connect-src 'self' data: blob:${dev ? " ws:" : ""}`,
   "worker-src 'self' blob:",
-  "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
 ].join("; ");
 
 const config: NextConfig = {
@@ -22,16 +25,18 @@ const config: NextConfig = {
   devIndicators: false,
   experimental: { agentUpgrade: false },
   serverExternalPackages: ["@electric-sql/pglite", "postgres"],
-  headers: async () => [{
-    source: "/:path*",
-    headers: [
-      { key: "Content-Security-Policy", value: POLICY },
-      { key: "X-Content-Type-Options", value: "nosniff" },
-      { key: "X-Frame-Options", value: "DENY" },
-      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-    ],
-  }],
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "Content-Security-Policy", value: POLICY },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+      ],
+    },
+  ],
   turbopack: { root: import.meta.dirname },
 };
 export default config;

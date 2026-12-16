@@ -7,7 +7,8 @@ export const SERVER = process.env.TEST_DATABASE_URL;
 /** Makes an empty database on the test server, so test files never see each other's data. */
 export async function emptyDatabase(): Promise<string> {
   const { default: postgres } = await import("postgres");
-  const admin = postgres(SERVER!, { max: 1 }), name = `foreshop_${randomBytes(6).toString("hex")}`;
+  const admin = postgres(SERVER!, { max: 1 }),
+    name = `foreshop_${randomBytes(6).toString("hex")}`;
   await admin.unsafe(`create database ${name}`);
   await admin.end();
   const url = new URL(SERVER!);

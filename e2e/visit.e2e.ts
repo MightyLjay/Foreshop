@@ -9,37 +9,55 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
  * Walks through the built site the way a visitor would, in a real browser. 3D is switched off, so the
  * floor plan is shown and the tests run the same on a machine without a graphics chip.
  */
-const PORT = Number(process.env.E2E_PORT ?? 3299), SITE = `http://localhost:${PORT}`;
+const PORT = Number(process.env.E2E_PORT ?? 3299),
+  SITE = `http://localhost:${PORT}`;
 const PASSWORD = "a long test password";
 const email = `visitor-${Date.now()}@example.test`;
 let server: ChildProcess, browser: Browser, page: Page;
 const problems: string[] = [];
 
 const newPage = async () => {
-  const p = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" })).newPage();
+  const p = await (
+    await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" })
+  ).newPage();
   p.setDefaultTimeout(30_000);
   p.on("pageerror", (e) => problems.push(e.message));
   // Refused requests are part of some tests. Anything else in the console is a fault, also a blocked script.
-  p.on("console", (m) => { if (m.type() === "error" && !/status of 4\d\d/.test(m.text())) problems.push(m.text()); });
+  p.on("console", (m) => {
+    if (m.type() === "error" && !/status of 4\d\d/.test(m.text())) problems.push(m.text());
+  });
   return p;
 };
-const ask = async (question: string) => { await page.fill("#question", question); await page.getByRole("button", { name: "Test it", exact: true }).click(); };
+const ask = async (question: string) => {
+  await page.fill("#question", question);
+  await page.getByRole("button", { name: "Test it", exact: true }).click();
+};
 const headline = () => page.locator(".receipt h2").first();
 
 beforeAll(async () => {
   const next = path.join("node_modules", "next", "dist", "bin", "next");
   server = spawn(process.execPath, [next, "start", "-p", String(PORT)], {
-    env: { ...process.env, GEMINI_API_KEY: "", DATA_FOLDER: mkdtempSync(path.join(tmpdir(), "foreshop-")) }, stdio: "inherit",
+    env: { ...process.env, GEMINI_API_KEY: "", DATA_FOLDER: mkdtempSync(path.join(tmpdir(), "foreshop-")) },
+    stdio: "inherit",
   });
   for (let i = 0; ; i++) {
-    if (await fetch(SITE).then((r) => r.ok, () => false)) break;
+    if (
+      await fetch(SITE).then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      break;
     if (i > 60) throw new Error("The site did not start. Run the build first.");
     await new Promise((r) => setTimeout(r, 500));
   }
   browser = await chromium.launch({ channel: process.env.BROWSER ?? "chrome", args: ["--disable-3d-apis"] });
   page = await newPage();
 });
-afterAll(async () => { await browser?.close(); server?.kill(); });
+afterAll(async () => {
+  await browser?.close();
+  server?.kill();
+});
 
 describe("a first visit", () => {
   it("shows a result after one click", async () => {
@@ -97,7 +115,8 @@ describe("a shop of your own", () => {
     await guest.context().close();
   });
   it("is closed to everybody else", async () => {
-    const guest = await newPage(), url = page.url();
+    const guest = await newPage(),
+      url = page.url();
     await guest.goto(url);
     expect(new URL(guest.url()).pathname).toBe("/sign-in");
     await guest.context().close();

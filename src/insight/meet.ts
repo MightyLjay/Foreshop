@@ -1,6 +1,10 @@
 import { twinOf, type DayStory, type Side, type Visit } from "@/engine";
 
-export interface Meeting { side: Side; visit: Visit; twin: Visit | undefined }
+export interface Meeting {
+  side: Side;
+  visit: Visit;
+  twin: Visit | undefined;
+}
 /** Seconds of the day a person must still stay to be worth introducing. */
 export const STAY = 30;
 /** One introduction covers both shops, because the card tells what the same person did in each. */

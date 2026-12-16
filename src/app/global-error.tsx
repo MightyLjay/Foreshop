@@ -10,7 +10,9 @@ export default function GlobalError({ reset }: { reset: () => void }) {
           <section className="sign">
             <h1 className="wide-type">Foreshop stopped working</h1>
             <p>Nothing you saved is lost. Trying again usually helps.</p>
-            <button className="btn solid" onClick={reset}>Try again</button>
+            <button className="btn solid" onClick={reset}>
+              Try again
+            </button>
           </section>
         </main>
       </body>

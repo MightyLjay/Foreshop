@@ -5,10 +5,22 @@ import { LEAVE_REASONS, WEEKDAYS, type Business, type DayTotals, type LeaveReaso
 
 export const WEEKS_AHEAD = 26;
 
-export interface Range { low: number; likely: number; high: number }
+export interface Range {
+  low: number;
+  likely: number;
+  high: number;
+}
 export interface WeekNumbers {
-  profit: number; revenue: number; served: number; gained: number; moved: number; waitMinutes: number;
-  goodsCost: number; wasteCost: number; wages: number; fixed: number;
+  profit: number;
+  revenue: number;
+  served: number;
+  gained: number;
+  moved: number;
+  waitMinutes: number;
+  goodsCost: number;
+  wasteCost: number;
+  wages: number;
+  fixed: number;
   lost: Record<LeaveReason, number>;
 }
 export interface Outcome {
@@ -28,22 +40,37 @@ export interface Outcome {
   seed: number;
 }
 
-export interface SimulateOptions { futures?: number; weeks?: number; seed?: number; spread?: Spread }
+export interface SimulateOptions {
+  futures?: number;
+  weeks?: number;
+  seed?: number;
+  spread?: Spread;
+}
 
 /** Runs a test without stopping. For the browser's background worker and for scripts. */
 export function simulate(business: Business, scenario: Scenario, options: SimulateOptions = {}): Outcome {
   const steps = futuresOf(business, scenario, options);
-  for (;;) { const s = steps.next(); if (s.done) return s.value; }
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+  }
 }
 
 /** The same test, but it lets other work through every few milliseconds, so one long test never holds up a server. */
-export async function simulateInTurns(business: Business, scenario: Scenario, options: SimulateOptions = {}): Promise<Outcome> {
+export async function simulateInTurns(
+  business: Business,
+  scenario: Scenario,
+  options: SimulateOptions = {},
+): Promise<Outcome> {
   const steps = futuresOf(business, scenario, options);
   let since = performance.now();
   for (;;) {
     const s = steps.next();
     if (s.done) return s.value;
-    if (performance.now() - since > 20) { await new Promise((r) => setTimeout(r, 0)); since = performance.now(); }
+    if (performance.now() - since > 20) {
+      await new Promise((r) => setTimeout(r, 0));
+      since = performance.now();
+    }
   }
 }
 
@@ -83,20 +110,34 @@ function* futuresOf(business: Business, scenario: Scenario, options: SimulateOpt
   finishWait(after);
 
   return {
-    scenario, before, after,
-    profitChange: range(profit), revenueChange: range(revenue), servedChange: range(served),
+    scenario,
+    before,
+    after,
+    profitChange: range(profit),
+    revenueChange: range(revenue),
+    servedChange: range(served),
     chanceBetter: profit.filter((p) => p > 0).length / futures,
     spread: [...profit].sort((m, n) => m - n),
-    futures, seed,
+    futures,
+    seed,
   };
 }
 
 /** Expected served customers for each weekday, averaged over several simulated weeks. */
-export function expectedServed(business: Business, weeks = Math.ceil(Math.min(24, Math.max(4, 24 * 300 / Math.max(1, ...business.demand)))), seed = 5): number[] {
+export function expectedServed(
+  business: Business,
+  weeks = Math.ceil(Math.min(24, Math.max(4, (24 * 300) / Math.max(1, ...business.demand)))),
+  seed = 5,
+): number[] {
   return WEEKDAYS.map((day) => {
     let total = 0;
     for (let w = 0; w < weeks; w++) {
-      total += runDay(business, business, day, drawCustomers(business, day, hash(seed, w * 7 + day), EXPECTED, 1)).served;
+      total += runDay(
+        business,
+        business,
+        day,
+        drawCustomers(business, day, hash(seed, w * 7 + day), EXPECTED, 1),
+      ).served;
     }
     return total / weeks;
   });
@@ -125,10 +166,15 @@ export function calibrate(business: Business, servedPerDay: number[], rounds = 4
     b = {
       ...b,
       demand: b.demand.map((d, day) => {
-        const target = servedPerDay[day] ?? 0, now = got[day] ?? 0;
+        const target = servedPerDay[day] ?? 0,
+          now = got[day] ?? 0;
         if (!b.open[day] || target <= 0 || now <= 0 || full.has(day)) return d;
-        const tried = last ? d / (last.demand[day] || d) - 1 : 0, gained = last ? now / (last.got[day] || now) - 1 : 0;
-        if (target > now && tried > 0.03 && gained < tried * 0.35) { full.add(day); return last!.demand[day]!; }
+        const tried = last ? d / (last.demand[day] || d) - 1 : 0,
+          gained = last ? now / (last.got[day] || now) - 1 : 0;
+        if (target > now && tried > 0.03 && gained < tried * 0.35) {
+          full.add(day);
+          return last!.demand[day]!;
+        }
         return Math.min(MAX_CROWD, (start[day] ?? d) * MAX_RAISE, d * Math.min(1.6, Math.max(0.6, target / now)));
       }),
     };
@@ -157,7 +203,16 @@ export function range(values: number[]): Range {
 
 function emptyWeek(): WeekNumbers {
   return {
-    profit: 0, revenue: 0, served: 0, gained: 0, moved: 0, waitMinutes: 0, goodsCost: 0, wasteCost: 0, wages: 0, fixed: 0,
+    profit: 0,
+    revenue: 0,
+    served: 0,
+    gained: 0,
+    moved: 0,
+    waitMinutes: 0,
+    goodsCost: 0,
+    wasteCost: 0,
+    wages: 0,
+    fixed: 0,
     lost: Object.fromEntries(LEAVE_REASONS.map((r) => [r, 0])) as Record<LeaveReason, number>,
   };
 }

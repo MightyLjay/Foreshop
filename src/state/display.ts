@@ -15,11 +15,28 @@ interface Display {
 }
 
 const KEY = "foreshop-view";
-const stored = () => { try { const v = localStorage.getItem(KEY); return v === "3d" || v === "plan" ? v : null; } catch { return null; } };
+const stored = () => {
+  try {
+    const v = localStorage.getItem(KEY);
+    return v === "3d" || v === "plan" ? v : null;
+  } catch {
+    return null;
+  }
+};
 
 export const useDisplay = create<Display>((set) => ({
-  chosen: null, can3d: null, broken: false, ready: false,
-  choose: (chosen) => { try { localStorage.setItem(KEY, chosen); } catch { /* Private windows may refuse. The choice then lasts until the page closes. */ } set({ chosen }); },
+  chosen: null,
+  can3d: null,
+  broken: false,
+  ready: false,
+  choose: (chosen) => {
+    try {
+      localStorage.setItem(KEY, chosen);
+    } catch {
+      /* Private windows may refuse. The choice then lasts until the page closes. */
+    }
+    set({ chosen });
+  },
   set: (d) => set(d),
 }));
 
@@ -31,11 +48,14 @@ export function detectDisplay() {
     const gl = document.createElement("canvas").getContext("webgl2");
     can3d = gl !== null;
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  } catch { /* Some browsers throw instead of returning nothing. */ }
+  } catch {
+    /* Some browsers throw instead of returning nothing. */
+  }
   // Someone who asked their phone to save data should not be sent 7 MB without choosing it.
   const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
   useDisplay.setState({ can3d, chosen: stored() ?? (saving ? "plan" : null) });
 }
 
 /** True when the floor plan should be on screen instead of the 3D street. */
-export const showsPlan = (d: Pick<Display, "chosen" | "can3d" | "broken">) => d.can3d === false || d.broken || d.chosen === "plan";
+export const showsPlan = (d: Pick<Display, "chosen" | "can3d" | "broken">) =>
+  d.can3d === false || d.broken || d.chosen === "plan";

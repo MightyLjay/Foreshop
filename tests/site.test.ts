@@ -10,8 +10,10 @@ import { clearLocal, keepTested, moveToAccount, readLocal, readTested, saveLocal
 describe("what search engines may read", () => {
   it("lists the public pages and keeps private ones out", () => {
     const rules = [robots().rules].flat()[0]!;
-    for (const path of ["/shop/", "/shops", "/account", "/report/", "/invite/", "/api/"]) expect(rules.disallow).toContain(path);
-    for (const { url } of sitemap()) expect([rules.disallow].flat().some((p) => new URL(url).pathname.startsWith(p!))).toBe(false);
+    for (const path of ["/shop/", "/shops", "/account", "/report/", "/invite/", "/api/"])
+      expect(rules.disallow).toContain(path);
+    for (const { url } of sitemap())
+      expect([rules.disallow].flat().some((p) => new URL(url).pathname.startsWith(p!))).toBe(false);
   });
 });
 
@@ -38,22 +40,31 @@ describe("marks on the timeline", () => {
 });
 
 describe("a guest's shop", () => {
-  const draft = draftFrom(kindOf("cafe")), changes = [{ type: "price", product: "all", percent: 5 }] as const;
+  const draft = draftFrom(kindOf("cafe")),
+    changes = [{ type: "price", product: "all", percent: 5 }] as const;
   const sent: [string, unknown][] = [];
   let failing = "";
   beforeEach(() => {
     const kept = new Map<string, string>();
-    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+      removeItem: (k: string) => void kept.delete(k),
+    });
     vi.stubGlobal("fetch", async (url: string, init: { body: string }) => {
       sent.push([url, JSON.parse(init.body)]);
-      return failing && url.endsWith(failing) ? Response.json({ error: "No" }, { status: 500 }) : Response.json({ id: "s1" });
+      return failing && url.endsWith(failing)
+        ? Response.json({ error: "No" }, { status: 500 })
+        : Response.json({ id: "s1" });
     });
-    sent.length = 0; failing = "";
+    sent.length = 0;
+    failing = "";
   });
   afterEach(() => vi.unstubAllGlobals());
 
   it("moves to the account together with the decision that was on screen", async () => {
-    saveLocal(draft); keepTested("Raise all prices by 5%", [...changes]);
+    saveLocal(draft);
+    keepTested("Raise all prices by 5%", [...changes]);
     expect(await moveToAccount()).toBe("/shop/s1/decisions");
     expect(sent.map(([url]) => url)).toEqual(["/api/shops", "/api/shops/s1/decisions"]);
     expect(sent[1]![1]).toEqual({ question: "Raise all prices by 5%", changes });
@@ -61,17 +72,22 @@ describe("a guest's shop", () => {
     expect(readTested()).toBeNull();
   });
   it("stays in the browser when the account could not take it", async () => {
-    saveLocal(draft); keepTested("x", [...changes]); failing = "/api/shops";
+    saveLocal(draft);
+    keepTested("x", [...changes]);
+    failing = "/api/shops";
     await expect(moveToAccount()).rejects.toThrow("No");
     expect(readLocal()).not.toBeNull();
     expect(readTested()).not.toBeNull();
   });
   it("still opens the saved shop when only the decision was refused", async () => {
-    saveLocal(draft); keepTested("x", [...changes]); failing = "/decisions";
+    saveLocal(draft);
+    keepTested("x", [...changes]);
+    failing = "/decisions";
     expect(await moveToAccount()).toBe("/shop/s1");
   });
   it("forgets an old decision when nothing is being tested, and ignores damaged data", () => {
-    keepTested("x", [...changes]); keepTested("", []);
+    keepTested("x", [...changes]);
+    keepTested("", []);
     expect(readTested()).toBeNull();
     localStorage.setItem("foreshop.decision", '{"question":"x","changes":[{"type":"explode"}]}');
     expect(readTested()).toBeNull();

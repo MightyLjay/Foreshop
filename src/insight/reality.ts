@@ -1,4 +1,14 @@
-import { BURSTINESS, DEFAULT_SPREAD, TYPICAL_PRICE_SENSITIVITY, weigh, type Belief, type Business, type Change, type Outcome, type Spread } from "@/engine";
+import {
+  BURSTINESS,
+  DEFAULT_SPREAD,
+  TYPICAL_PRICE_SENSITIVITY,
+  weigh,
+  type Belief,
+  type Business,
+  type Change,
+  type Outcome,
+  type Spread,
+} from "@/engine";
 
 /** What really happened after a decision was made. */
 export interface Actual {
@@ -12,21 +22,27 @@ export interface Actual {
 }
 
 /** What we believe about price sensitivity before a shop has any evidence of its own. */
-export const FIRST_BELIEF: Belief = { mean: TYPICAL_PRICE_SENSITIVITY, spread: TYPICAL_PRICE_SENSITIVITY * DEFAULT_SPREAD.price };
+export const FIRST_BELIEF: Belief = {
+  mean: TYPICAL_PRICE_SENSITIVITY,
+  spread: TYPICAL_PRICE_SENSITIVITY * DEFAULT_SPREAD.price,
+};
 /** A better-known shop gets narrower predictions. */
-export const spreadFor = (b: Belief | null | undefined): Spread => (b ? { ...DEFAULT_SPREAD, price: Math.max(0.12, b.spread / b.mean) } : DEFAULT_SPREAD);
+export const spreadFor = (b: Belief | null | undefined): Spread =>
+  b ? { ...DEFAULT_SPREAD, price: Math.max(0.12, b.spread / b.mean) } : DEFAULT_SPREAD;
 
 /** Average price after the change compared with before, weighted by what sells. */
 export function priceRatio(b: Business, changes: Change[]): number {
   const total = b.products.reduce((s, p) => s + p.share, 0);
-  return b.products.reduce((s, p) => {
-    let price = p.price;
-    for (const c of changes) {
-      if (c.type === "price" && (c.product === "all" || c.product === p.id)) price *= 1 + c.percent / 100;
-      if (c.type === "priceTo" && c.product === p.id) price = c.price;
-    }
-    return s + (p.share * price) / p.price;
-  }, 0) / total;
+  return (
+    b.products.reduce((s, p) => {
+      let price = p.price;
+      for (const c of changes) {
+        if (c.type === "price" && (c.product === "all" || c.product === p.id)) price *= 1 + c.percent / 100;
+        if (c.type === "priceTo" && c.product === p.id) price = c.price;
+      }
+      return s + (p.share * price) / p.price;
+    }, 0) / total
+  );
 }
 
 /** How much trade moves by itself between two stretches of weeks, including the season. */
@@ -85,14 +101,19 @@ export function checkReality(b: Business, changes: Change[], o: Outcome, a: Actu
     const takings = 1 + o.revenueChange.likely / Math.max(1e-9, o.before.revenue);
     const really = (a.after / a.before) * (a.measure === "sales" ? customers / takings : 1);
     const perUnit = Math.log(customers) / b.priceSensitivity;
-    if (Math.abs(perUnit) >= 0.01 && perUnit > 0 === ratio < 1) learned = weigh(belief ?? FIRST_BELIEF, Math.log(really) / perUnit, noise / Math.abs(perUnit));
+    if (Math.abs(perUnit) >= 0.01 && perUnit > 0 === ratio < 1)
+      learned = weigh(belief ?? FIRST_BELIEF, Math.log(really) / perUnit, noise / Math.abs(perUnit));
   }
   const was = (belief ?? FIRST_BELIEF).mean;
   const moved = learned ? learned.mean / was - 1 : 0;
-  const text = !onlyPrices ? "Foreshop learns from price decisions. This one is kept as part of your track record."
-    : !learned ? "The price change was too small, or the shop too busy either way, to learn from."
-    : Math.abs(moved) < NOTICEABLE ? "Your customers reacted about as expected, so future price tests will be a little more certain."
-    : moved > 0 ? "Your customers care more about price than Foreshop assumed. Future tests now expect a stronger reaction."
-    : "Your customers care less about price than Foreshop assumed. Future tests now expect a milder reaction.";
+  const text = !onlyPrices
+    ? "Foreshop learns from price decisions. This one is kept as part of your track record."
+    : !learned
+      ? "The price change was too small, or the shop too busy either way, to learn from."
+      : Math.abs(moved) < NOTICEABLE
+        ? "Your customers reacted about as expected, so future price tests will be a little more certain."
+        : moved > 0
+          ? "Your customers care more about price than Foreshop assumed. Future tests now expect a stronger reaction."
+          : "Your customers care less about price than Foreshop assumed. Future tests now expect a milder reaction.";
   return { predicted, expected, actual, inside, noise: slack, belief: learned, text };
 }

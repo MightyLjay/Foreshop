@@ -9,9 +9,16 @@ import { members, sessions, shops, users } from "./schema";
 const COOKIE = "foreshop_session";
 const DAYS = 30;
 const COST = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
-export interface User { id: string; name: string; email: string }
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+}
 
-const stretch = (password: string, salt: Buffer) => new Promise<Buffer>((done, fail) => scrypt(password.normalize("NFKC"), salt, 32, COST, (e, key) => (e ? fail(e) : done(key))));
+const stretch = (password: string, salt: Buffer) =>
+  new Promise<Buffer>((done, fail) =>
+    scrypt(password.normalize("NFKC"), salt, 32, COST, (e, key) => (e ? fail(e) : done(key))),
+  );
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
   return `${salt.toString("base64url")}.${(await stretch(password, salt)).toString("base64url")}`;
@@ -33,14 +40,24 @@ export async function createSession(d: Db, userId: string): Promise<string> {
 }
 export async function userOf(d: Db, token: string | undefined): Promise<User | null> {
   if (!token) return null;
-  const [row] = await d.select({ id: users.id, name: users.name, email: users.email }).from(sessions).innerJoin(users, eq(users.id, sessions.userId))
-    .where(and(eq(sessions.token, digest(token)), gt(sessions.expiresAt, new Date()))).limit(1);
+  const [row] = await d
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(and(eq(sessions.token, digest(token)), gt(sessions.expiresAt, new Date())))
+    .limit(1);
   return row ?? null;
 }
 
 export async function signInAs(userId: string): Promise<void> {
   const token = await createSession(await db(), userId);
-  (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: DAYS * 86400 });
+  (await cookies()).set(COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: DAYS * 86400,
+  });
 }
 export async function signOut(): Promise<void> {
   const jar = await cookies();
@@ -60,21 +77,38 @@ async function confirm(d: Db, userId: string, password: string) {
   if (!(await checkPassword(password, row?.password))) throw new Refused(403, "That is not your current password");
 }
 /** Signs out every other device too, in case the old password was known to somebody else. */
-export async function changePassword(d: Db, userId: string, current: string, next: string, keepToken?: string): Promise<void> {
+export async function changePassword(
+  d: Db,
+  userId: string,
+  current: string,
+  next: string,
+  keepToken?: string,
+): Promise<void> {
   await confirm(d, userId, current);
   const password = await hashPassword(next);
   await d.transaction(async (t) => {
     await t.update(users).set({ password }).where(eq(users.id, userId));
-    await t.delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.token, keepToken ? digest(keepToken) : "")));
+    await t
+      .delete(sessions)
+      .where(and(eq(sessions.userId, userId), ne(sessions.token, keepToken ? digest(keepToken) : "")));
   });
 }
 /** Removes the person, and every shop that would be left without an owner. Shops with another owner stay. */
 export async function deleteAccount(d: Db, userId: string, password: string): Promise<void> {
   await confirm(d, userId, password);
   await d.transaction(async (t) => {
-    const mine = (await t.select({ id: members.shopId }).from(members).where(and(eq(members.userId, userId), eq(members.role, "owner"))).for("update")).map((m) => m.id);
+    const mine = (
+      await t
+        .select({ id: members.shopId })
+        .from(members)
+        .where(and(eq(members.userId, userId), eq(members.role, "owner")))
+        .for("update")
+    ).map((m) => m.id);
     if (mine.length) {
-      const shared = await t.select({ id: members.shopId }).from(members).where(and(inArray(members.shopId, mine), eq(members.role, "owner"), ne(members.userId, userId)));
+      const shared = await t
+        .select({ id: members.shopId })
+        .from(members)
+        .where(and(inArray(members.shopId, mine), eq(members.role, "owner"), ne(members.userId, userId)));
       const alone = mine.filter((id) => !shared.some((x) => x.id === id));
       if (alone.length) await t.delete(shops).where(inArray(shops.id, alone));
     }

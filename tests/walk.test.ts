@@ -4,10 +4,17 @@ import { STYLES } from "@/insight/style";
 import { buildPlan, seatsShown, type ShopPlan } from "@/scene/plan";
 import { makeCrowd, type Body } from "@/scene/walk";
 
-const RATE = 240, FRAME = 1 / 30;
+const RATE = 240,
+  FRAME = 1 / 30;
 /** Walks one sample shop through its day and shows every frame to `look`. */
-function walk(id: string, look: (bodies: Body[], plan: ShopPlan, before: Map<Body, [number, number]>) => void, hours?: [from: number, to: number]) {
-  const business = SAMPLES[id]!, story = typicalDay(business, []), open = business.open[story.weekday]!;
+function walk(
+  id: string,
+  look: (bodies: Body[], plan: ShopPlan, before: Map<Body, [number, number]>) => void,
+  hours?: [from: number, to: number],
+) {
+  const business = SAMPLES[id]!,
+    story = typicalDay(business, []),
+    open = business.open[story.weekday]!;
   const plan = buildPlan(STYLES[id]!, staffOn(business, story.weekday), seatsShown(business.seats, business.seats));
   const crowd = makeCrowd(story.before, plan, staffOn(business, story.weekday), open);
   const [from, to] = hours ?? [open.from, open.to];
@@ -22,7 +29,8 @@ const standing = (b: Body) => b.actor !== null && b.sit < 0.3;
 
 describe.each(["cafe", "grocery", "salon"])("people in the %s", (id) => {
   it("walk in and out through the door, never through a wall", () => {
-    const crossings: number[] = [], outside: number[] = [];
+    const crossings: number[] = [],
+      outside: number[] = [];
     walk(id, (bodies, plan, was) => {
       for (const b of bodies) {
         const before = was.get(b);
@@ -36,15 +44,25 @@ describe.each(["cafe", "grocery", "salon"])("people in the %s", (id) => {
   });
   it("move at a walking pace on screen, without sudden jumps", () => {
     let fastest = 0;
-    walk(id, (bodies, _, was) => { for (const b of bodies) { const p = was.get(b); if (p) fastest = Math.max(fastest, Math.hypot(b.x - p[0], b.z - p[1])); } });
+    walk(id, (bodies, _, was) => {
+      for (const b of bodies) {
+        const p = was.get(b);
+        if (p) fastest = Math.max(fastest, Math.hypot(b.x - p[0], b.z - p[1]));
+      }
+    });
     expect(fastest).toBeGreaterThan(0.05);
     expect(fastest).toBeLessThan(0.4);
   });
   it("do not stand inside each other", () => {
-    let close = 0, pairs = 0;
+    let close = 0,
+      pairs = 0;
     walk(id, (bodies) => {
       const up = bodies.filter((b) => standing(b) && b.path.length === 0);
-      for (const [i, a] of up.entries()) for (const b of up.slice(i + 1)) { pairs++; if (Math.hypot(a.x - b.x, a.z - b.z) < 0.25) close++; }
+      for (const [i, a] of up.entries())
+        for (const b of up.slice(i + 1)) {
+          pairs++;
+          if (Math.hypot(a.x - b.x, a.z - b.z) < 0.25) close++;
+        }
     });
     expect(close / Math.max(1, pairs)).toBeLessThan(0.02);
   });
@@ -52,7 +70,9 @@ describe.each(["cafe", "grocery", "salon"])("people in the %s", (id) => {
 
 describe("a jump in time", () => {
   it("puts everybody in place at once, and nobody works before opening", () => {
-    const business = SAMPLES.cafe!, story = typicalDay(business, []), open = business.open[story.weekday]!;
+    const business = SAMPLES.cafe!,
+      story = typicalDay(business, []),
+      open = business.open[story.weekday]!;
     const plan = buildPlan(STYLES.cafe!, staffOn(business, story.weekday), 10);
     const crowd = makeCrowd(story.before, plan, 3, open);
     const noon = crowd.step(FRAME, { time: 12 * 3600, rate: RATE, cuts: 1 }).bodies;

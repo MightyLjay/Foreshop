@@ -8,5 +8,9 @@ export const metadata: Metadata = { title: "Account | Foreshop" };
 export default async function Page() {
   const user = await currentUser();
   if (!user) redirect("/sign-in?next=/account");
-  return <Plain narrow><Account name={user.name} email={user.email} /></Plain>;
+  return (
+    <Plain narrow>
+      <Account name={user.name} email={user.email} />
+    </Plain>
+  );
 }

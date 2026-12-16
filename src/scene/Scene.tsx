@@ -24,18 +24,27 @@ function Pins({ width, height }: { width: number; height: number }) {
     v.set(x, y, z).project(camera);
     const seen = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
     el.style.visibility = seen ? "visible" : "hidden";
-    const left = ((v.x + 1) / 2) * size.width, edge = wide / 2 + 8;
-    if (seen) el.style.transform = `translate(${(wide ? Math.min(size.width - edge, Math.max(edge, left)) : left).toFixed(1)}px, ${(((1 - v.y) / 2) * size.height).toFixed(1)}px) translate(-50%, -100%)`;
+    const left = ((v.x + 1) / 2) * size.width,
+      edge = wide / 2 + 8;
+    if (seen)
+      el.style.transform = `translate(${(wide ? Math.min(size.width - edge, Math.max(edge, left)) : left).toFixed(1)}px, ${(((1 - v.y) / 2) * size.height).toFixed(1)}px) translate(-50%, -100%)`;
   };
   useFrame(() => {
     for (const side of ["today", "change"] as const) {
       const x = shopX(width, side);
       place(overlay.tags[side], x, height + 0.42, 0.3);
       for (let i = 0; i < BUBBLES; i++) {
-        const el = overlay.bubbles[side][i], t = thoughts[side].current[i];
+        const el = overlay.bubbles[side][i],
+          t = thoughts[side].current[i];
         if (!el) continue;
-        if (!t) { el.style.visibility = "hidden"; continue; }
-        if (el.textContent !== t.text) { el.textContent = t.text; widths.current.set(el, el.offsetWidth); }
+        if (!t) {
+          el.style.visibility = "hidden";
+          continue;
+        }
+        if (el.textContent !== t.text) {
+          el.textContent = t.text;
+          widths.current.set(el, el.offsetWidth);
+        }
         place(el, x + t.x, t.y, t.z, widths.current.get(el));
       }
     }
@@ -43,15 +52,32 @@ function Pins({ width, height }: { width: number; height: number }) {
   return null;
 }
 
-const FOUND = { today: (at: Standing | null) => { chosen.today = at; }, change: (at: Standing | null) => { chosen.change = at; } };
+const FOUND = {
+  today: (at: Standing | null) => {
+    chosen.today = at;
+  },
+  change: (at: Standing | null) => {
+    chosen.change = at;
+  },
+};
 
 /** Takes the camera to a customer who was introduced at once, and again each time they stop somewhere else. */
 function Follow({ width }: { width: number }) {
-  const s = useRef<{ who: object | null; focus: Focus; at: { x: number; z: number } | null; last: { x: number; z: number }; still: number; missing: number }>({ who: null, focus: "wide", at: null, last: { x: 0, z: 0 }, still: 0, missing: 0 });
+  const s = useRef<{
+    who: object | null;
+    focus: Focus;
+    at: { x: number; z: number } | null;
+    last: { x: number; z: number };
+    still: number;
+    missing: number;
+  }>({ who: null, focus: "wide", at: null, last: { x: 0, z: 0 }, still: 0, missing: 0 });
   useFrame((_, dt) => {
     const { picked, focus, taken, look } = useShop.getState();
     const f = s.current;
-    if (picked?.kind !== "customer" || !picked.follow) { f.who = null; return; }
+    if (picked?.kind !== "customer" || !picked.follow) {
+      f.who = null;
+      return;
+    }
     if (f.who !== picked) Object.assign(f, { who: picked, focus, at: null, still: 0, missing: 0 });
     // Choosing another view, or turning this one, ends the following.
     if (focus !== f.focus || taken) return;
@@ -74,10 +100,18 @@ function Follow({ width }: { width: number }) {
 }
 
 interface Props {
-  inset: Insets; view: View; still: boolean; drive: boolean;
+  inset: Insets;
+  view: View;
+  still: boolean;
+  drive: boolean;
   /** Painted on the shutter of the second shop while it is closed. */
   shutter?: string;
-  paused?: boolean; onReady?: () => void; onTake?: () => void; onProgress?: (percent: number) => void; onSlow?: () => void; onLost?: () => void;
+  paused?: boolean;
+  onReady?: () => void;
+  onTake?: () => void;
+  onProgress?: (percent: number) => void;
+  onSlow?: () => void;
+  onLost?: () => void;
 }
 
 export function Scene({ inset, view, still, drive, shutter = "What would you change?", ...rest }: Props) {
@@ -93,15 +127,43 @@ export function Scene({ inset, view, still, drive, shutter = "What would you cha
     <Stage view={view} span={span} needs={needs} inset={inset} still={still} drive={drive} {...rest}>
       <Street height={plans.today.height} span={span} shops={places} />
       {/* Each shop waits for its own new models, so the rest of the street stays in view. */}
-      <Suspense fallback={null}><group position={[x, 0, 0]}>
-        <Shop side="today" business={shop.business} before={shop.business} plan={plans.today} day={story?.before ?? null} weekday={weekday} onPick={choose("today")} thoughts={thoughts.today} pickedId={pickedOn("today")} found={FOUND.today} />
-      </group></Suspense>
-      <Suspense fallback={null}><group position={[-x, 0, 0]}>
-        {changed
-          ? <Shop side="change" business={changed} before={shop.business} plan={plans.change} day={story?.after ?? null} weekday={weekday} onPick={choose("change")} thoughts={thoughts.change} pickedId={pickedOn("change")} found={FOUND.change} />
-          : <Front plan={plans.change} side="change" name={shop.business.name} hours={null} />}
-        <Shutter plan={plans.change} open={changed !== null} lines={lines} still={still} />
-      </group></Suspense>
+      <Suspense fallback={null}>
+        <group position={[x, 0, 0]}>
+          <Shop
+            side="today"
+            business={shop.business}
+            before={shop.business}
+            plan={plans.today}
+            day={story?.before ?? null}
+            weekday={weekday}
+            onPick={choose("today")}
+            thoughts={thoughts.today}
+            pickedId={pickedOn("today")}
+            found={FOUND.today}
+          />
+        </group>
+      </Suspense>
+      <Suspense fallback={null}>
+        <group position={[-x, 0, 0]}>
+          {changed ? (
+            <Shop
+              side="change"
+              business={changed}
+              before={shop.business}
+              plan={plans.change}
+              day={story?.after ?? null}
+              weekday={weekday}
+              onPick={choose("change")}
+              thoughts={thoughts.change}
+              pickedId={pickedOn("change")}
+              found={FOUND.change}
+            />
+          ) : (
+            <Front plan={plans.change} side="change" name={shop.business.name} hours={null} />
+          )}
+          <Shutter plan={plans.change} open={changed !== null} lines={lines} still={still} />
+        </group>
+      </Suspense>
       <Follow width={plans.today.width} />
       <Pins width={plans.today.width} height={plans.today.height} />
     </Stage>

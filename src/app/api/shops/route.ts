@@ -5,4 +5,6 @@ import { needUser } from "@/server/guard";
 import { route } from "@/server/http";
 import { createShop } from "@/server/shops";
 
-export const POST = route(z.object({ draft: draftSchema }), async ({ draft }) => ({ id: await createShop(await db(), (await needUser()).id, draft) }));
+export const POST = route(z.object({ draft: draftSchema }), async ({ draft }) => ({
+  id: await createShop(await db(), (await needUser()).id, draft),
+}));

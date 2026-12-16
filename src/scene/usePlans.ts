@@ -17,10 +17,13 @@ export function usePlans() {
   const weekday = story?.weekday ?? 1;
   const plans = useMemo<Record<Side, ShopPlan> | null>(() => {
     if (!shop) return null;
-    const plan = (b: Business) => buildPlan(
-      shop.style, staffOn(b, weekday), seatsShown(shop.business.seats, b.seats),
-      b.products.flatMap((p, i) => (p.dailyStock === null ? [] : [{ index: i, name: p.name }])),
-    );
+    const plan = (b: Business) =>
+      buildPlan(
+        shop.style,
+        staffOn(b, weekday),
+        seatsShown(shop.business.seats, b.seats),
+        b.products.flatMap((p, i) => (p.dailyStock === null ? [] : [{ index: i, name: p.name }])),
+      );
     const today = plan(shop.business);
     return { today, change: changed ? plan(changed) : today };
   }, [shop, changed, weekday]);
@@ -33,7 +36,8 @@ export function usePlans() {
     look({ point: [shopX(plans.today.width, side) + at[0], 1.15, at[1]] });
   };
   /** The number of the chosen person in one shop, as `Crowd.find` knows them. */
-  const pickedOn = (side: Side) => (picked?.side !== side ? null : picked.kind === "staff" ? -1 - picked.index : picked.visit.customer.id);
+  const pickedOn = (side: Side) =>
+    picked?.side !== side ? null : picked.kind === "staff" ? -1 - picked.index : picked.visit.customer.id;
 
   return { shop, changed, story, weekday, plans, choose, pickedOn };
 }

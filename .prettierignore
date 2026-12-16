@@ -1,0 +1,8 @@
+.next/
+public/
+data/
+docs/
+*.md
+pnpm-lock.yaml
+src/app/lab/
+scripts/.*

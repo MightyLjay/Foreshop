@@ -31,7 +31,10 @@ describe("seats in the street", () => {
       expect(Math.abs(s.at[0] - plan.doorX)).toBeGreaterThan(1.5);
     }
     // The line outside the door does not run through a table.
-    for (let d = 0; d < 14; d += 0.4) { const q = along(plan.queue, d).at; for (const s of outside) expect(Math.hypot(q[0] - s.at[0], q[1] - s.at[1])).toBeGreaterThan(0.6); }
+    for (let d = 0; d < 14; d += 0.4) {
+      const q = along(plan.queue, d).at;
+      for (const s of outside) expect(Math.hypot(q[0] - s.at[0], q[1] - s.at[1])).toBeGreaterThan(0.6);
+    }
   });
   it("says how full it gets when seats change", () => {
     const day = typicalDay(shop, [{ type: "seats", count: 24 }]);
@@ -60,8 +63,14 @@ describe("the board outside", () => {
     expect(board(3, happy).big).not.toContain("off");
   });
   it("names the product or the group an offer is for", () => {
-    expect(board(1, { type: "offer", product: "tea", percent: -50, twoForOne: true })).toMatchObject({ small: "Tea", big: "2 for 1" });
-    expect(board(1, { type: "offer", product: "all", percent: -10, group: "students", share: 0.15 })).toMatchObject({ small: "For students", big: "10% off" });
+    expect(board(1, { type: "offer", product: "tea", percent: -50, twoForOne: true })).toMatchObject({
+      small: "Tea",
+      big: "2 for 1",
+    });
+    expect(board(1, { type: "offer", product: "all", percent: -10, group: "students", share: 0.15 })).toMatchObject({
+      small: "For students",
+      big: "10% off",
+    });
   });
   it("says that the shop delivers", () => {
     expect(board(1, { type: "delivery", orders: 10, fee: 30 }).big).toBe("We deliver");

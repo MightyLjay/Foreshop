@@ -4,7 +4,13 @@ import type { Business, OpenHours, Product } from "./types";
 import { WEEKDAYS } from "./types";
 
 /** One sold line. `ticket` groups lines bought together; without it each line is one customer. */
-export interface Sale { date: string; hour: number; product: string; price: number; ticket?: string }
+export interface Sale {
+  date: string;
+  hour: number;
+  product: string;
+  price: number;
+  ticket?: string;
+}
 
 /**
  * How strongly customers of one small shop are assumed to react to its prices, until the shop has
@@ -79,12 +85,19 @@ export function fitDemand(daily: Map<string, number>, recentDays = 56): DemandFi
 }
 
 export interface FitOptions {
-  name: string; kind: string; currency: string;
+  name: string;
+  kind: string;
+  currency: string;
   /** Unit cost as a share of price, used when real costs are unknown. */
   costShare?: number;
   staff?: Business["staff"];
-  serveSeconds?: number; orderSeconds?: number; patienceMinutes?: number; fixedCostPerDay?: number;
-  stayMinutes?: number; seats?: number; priceSensitivity?: number;
+  serveSeconds?: number;
+  orderSeconds?: number;
+  patienceMinutes?: number;
+  fixedCostPerDay?: number;
+  stayMinutes?: number;
+  seats?: number;
+  priceSensitivity?: number;
   maxProducts?: number;
 }
 
@@ -104,10 +117,14 @@ export function fitBusiness(sales: Sale[], o: FitOptions): { business: Business;
     .map(([name, rows]) => {
       const price = typicalPrice(rows);
       return {
-        id: slug(name), name, price, refPrice: price,
+        id: slug(name),
+        name,
+        price,
+        refPrice: price,
         unitCost: Math.round(price * (o.costShare ?? 0.35) * 100) / 100,
         share: rows.length / recent.length,
-        serveSeconds: o.serveSeconds ?? 60, dailyStock: null,
+        serveSeconds: o.serveSeconds ?? 60,
+        dailyStock: null,
       };
     });
 
@@ -117,7 +134,12 @@ export function fitBusiness(sales: Sale[], o: FitOptions): { business: Business;
   const typicalDay = mean(demand.perDay.filter((x) => x > 0));
 
   const draft: Business = {
-    name: o.name, kind: o.kind, currency: o.currency, products, hourShape: shape, open,
+    name: o.name,
+    kind: o.kind,
+    currency: o.currency,
+    products,
+    hourShape: shape,
+    open,
     demand: WEEKDAYS.map((d) => {
       const c = covered(open[d] ?? null);
       // A day with no sales history is an assumption: a little quieter than a typical day.
@@ -128,8 +150,10 @@ export function fitBusiness(sales: Sale[], o: FitOptions): { business: Business;
     itemsPerVisit: customers ? Math.max(1, recent.length / customers) : 1,
     patienceMinutes: o.patienceMinutes ?? 6,
     priceSensitivity: o.priceSensitivity ?? TYPICAL_PRICE_SENSITIVITY,
-    switchChance: 0.45, fixedCostPerDay: o.fixedCostPerDay ?? 0,
-    stayMinutes: o.stayMinutes ?? 0, seats: o.seats ?? 0,
+    switchChance: 0.45,
+    fixedCostPerDay: o.fixedCostPerDay ?? 0,
+    stayMinutes: o.stayMinutes ?? 0,
+    seats: o.seats ?? 0,
   };
   return { business: calibrate(draft, demand.perDay), demand };
 }
@@ -164,7 +188,10 @@ function fitHours(sales: Sale[], perDay: number[]) {
   };
 }
 
-export interface Belief { mean: number; spread: number }
+export interface Belief {
+  mean: number;
+  spread: number;
+}
 
 /**
  * Reality check: combines what we believed about price sensitivity with what happened after a

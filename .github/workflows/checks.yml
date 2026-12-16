@@ -36,6 +36,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
+      - run: pnpm format:check
       - name: Tests on a Postgres server
         run: pnpm test
       - name: 306 questions with known answers

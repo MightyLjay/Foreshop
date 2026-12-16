@@ -5,7 +5,17 @@ import path from "node:path";
 import sharp from "sharp";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from "@gltf-transform/extensions";
-import { dedup, flatten, join, prune, reorder, quantize, simplify, textureCompress, weld } from "@gltf-transform/functions";
+import {
+  dedup,
+  flatten,
+  join,
+  prune,
+  reorder,
+  quantize,
+  simplify,
+  textureCompress,
+  weld,
+} from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 
 const API = "https://api.polyhaven.com";
@@ -13,20 +23,57 @@ const headers = { "User-Agent": "foreshop-assets/1.0" };
 
 /** id: [largest texture size, most triangles to keep] */
 const MODELS = {
-  outdoor_table_chair_set_01: [1024, 5600], painted_wooden_chair_01: [512, 2500], round_wooden_table_01: [512, 2500],
-  bar_chair_round_01: [512, 3000], CashRegister_01: [512, 4200], CoffeeCart_01: [1024, 22000],
-  croissant: [512, 700], carrot_cake: [512, 1600], strawberry_chocolate_cake: [512, 1600], hamburger_buns: [512, 1500],
-  tea_set_01: [512, 3000], steel_frame_shelves_01: [1024, 2500], wooden_display_shelves_01: [1024, 3000],
-  modern_ceiling_lamp_01: [512, 1500], potted_plant_01: [512, 5200], potted_plant_02: [512, 4600], potted_plant_04: [512, 2600],
-  planter_box_01: [512, 2500], wicker_basket_01: [512, 2400], BarberShopChair_01: [1024, 11000], ornate_mirror_01: [1024, 5000],
-  sofa_02: [512, 6000], modern_arm_chair_01: [512, 5000], street_lamp_01: [512, 3800], long_life_food: [1024, 3500],
-  wine_bottles_01: [512, 4000], bananas: [512, 2500], food_apple_01: [256, 700], lemon: [256, 700], food_avocado_01: [256, 700],
-  yellow_onion: [256, 900], sweet_potato: [256, 700], hanging_picture_frame_01: [512, 800], wall_clock: [512, 1800],
-  multi_cleaner_bottle: [512, 1500], ceramic_vase_01: [256, 1200], vintage_electric_kettle: [512, 2600],
+  outdoor_table_chair_set_01: [1024, 5600],
+  painted_wooden_chair_01: [512, 2500],
+  round_wooden_table_01: [512, 2500],
+  bar_chair_round_01: [512, 3000],
+  CashRegister_01: [512, 4200],
+  CoffeeCart_01: [1024, 22000],
+  croissant: [512, 700],
+  carrot_cake: [512, 1600],
+  strawberry_chocolate_cake: [512, 1600],
+  hamburger_buns: [512, 1500],
+  tea_set_01: [512, 3000],
+  steel_frame_shelves_01: [1024, 2500],
+  wooden_display_shelves_01: [1024, 3000],
+  modern_ceiling_lamp_01: [512, 1500],
+  potted_plant_01: [512, 5200],
+  potted_plant_02: [512, 4600],
+  potted_plant_04: [512, 2600],
+  planter_box_01: [512, 2500],
+  wicker_basket_01: [512, 2400],
+  BarberShopChair_01: [1024, 11000],
+  ornate_mirror_01: [1024, 5000],
+  sofa_02: [512, 6000],
+  modern_arm_chair_01: [512, 5000],
+  street_lamp_01: [512, 3800],
+  long_life_food: [1024, 3500],
+  wine_bottles_01: [512, 4000],
+  bananas: [512, 2500],
+  food_apple_01: [256, 700],
+  lemon: [256, 700],
+  food_avocado_01: [256, 700],
+  yellow_onion: [256, 900],
+  sweet_potato: [256, 700],
+  hanging_picture_frame_01: [512, 800],
+  wall_clock: [512, 1800],
+  multi_cleaner_bottle: [512, 1500],
+  ceramic_vase_01: [256, 1200],
+  vintage_electric_kettle: [512, 2600],
 };
 const TEXTURES = {
-  herringbone_parquet: 1024, laminate_floor_02: 1024, floor_tiles_06: 1024, beige_wall_001: 512, long_white_tiles: 1024,
-  red_brick: 1024, whitewashed_brick: 1024, concrete_pavement_02: 1024, asphalt_02: 1024, oak_veneer_01: 1024, natural_walnut_veneer: 512, marble_01: 512,
+  herringbone_parquet: 1024,
+  laminate_floor_02: 1024,
+  floor_tiles_06: 1024,
+  beige_wall_001: 512,
+  long_white_tiles: 1024,
+  red_brick: 1024,
+  whitewashed_brick: 1024,
+  concrete_pavement_02: 1024,
+  asphalt_02: 1024,
+  oak_veneer_01: 1024,
+  natural_walnut_veneer: 512,
+  marble_01: 512,
 };
 const SKIES = ["qwantani_late_afternoon_puresky"];
 
@@ -50,24 +97,41 @@ const json = async (url) => JSON.parse((await get(url)).toString());
 const kb = (f) => `${Math.round(fs.statSync(f).size / 1024)} KB`;
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
+const io = new NodeIO()
+  .registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
 
 async function model(id, [size, maxTriangles]) {
   const file = `${OUT}/models/${id}.glb`;
   if (!want(id, file)) return;
   const entry = (await json(`${API}/files/${id}`)).gltf["1k"].gltf;
   const resources = {};
-  await Promise.all(Object.entries(entry.include).map(async ([name, f]) => { resources[name] = new Uint8Array(await get(f.url)); }));
+  await Promise.all(
+    Object.entries(entry.include).map(async ([name, f]) => {
+      resources[name] = new Uint8Array(await get(f.url));
+    }),
+  );
   const doc = await io.readJSON({ json: JSON.parse((await get(entry.url)).toString()), resources });
-  const count = () => doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((n, p) => n + (p.getIndices()?.getCount() ?? p.getAttribute("POSITION").getCount()) / 3, 0);
+  const count = () =>
+    doc
+      .getRoot()
+      .listMeshes()
+      .flatMap((m) => m.listPrimitives())
+      .reduce((n, p) => n + (p.getIndices()?.getCount() ?? p.getAttribute("POSITION").getCount()) / 3, 0);
   await doc.transform(dedup(), flatten(), join(), weld());
   const before = Math.round(count());
-  if (before > maxTriangles) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: maxTriangles / before, error: 0.02 }));
+  if (before > maxTriangles)
+    await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: maxTriangles / before, error: 0.02 }));
   await doc.transform(
     textureCompress({ encoder: sharp, targetFormat: "webp", resize: [size, size], quality: 82 }),
-    prune(), reorder({ encoder: MeshoptEncoder }), quantize(),
+    prune(),
+    reorder({ encoder: MeshoptEncoder }),
+    quantize(),
   );
-  doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
+  doc
+    .createExtension(EXTMeshoptCompression)
+    .setRequired(true)
+    .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, await io.writeBinary(doc));
   console.log(id, `${before} -> ${Math.round(count())} triangles`, kb(file));
@@ -82,9 +146,17 @@ async function texture(id, size) {
   fs.mkdirSync(dir, { recursive: true });
   for (const [name, url] of Object.entries(maps)) {
     if (!url) throw new Error(`${id} has no ${name} map: ${Object.keys(files)}`);
-    await sharp(await get(url)).resize(size, size).webp({ quality: name === "normal" ? 88 : 80 }).toFile(`${dir}/${name}.webp`);
+    await sharp(await get(url))
+      .resize(size, size)
+      .webp({ quality: name === "normal" ? 88 : 80 })
+      .toFile(`${dir}/${name}.webp`);
   }
-  console.log(id, Object.keys(maps).map((n) => kb(`${dir}/${n}.webp`)).join(" / "));
+  console.log(
+    id,
+    Object.keys(maps)
+      .map((n) => kb(`${dir}/${n}.webp`))
+      .join(" / "),
+  );
 }
 
 async function sky(id) {
@@ -96,12 +168,26 @@ async function sky(id) {
 }
 
 const jobs = [
-  ...Object.entries(MODELS).map(([id, o]) => () => model(id, o)),
-  ...Object.entries(TEXTURES).map(([id, s]) => () => texture(id, s)),
+  ...Object.entries(MODELS).map(
+    ([id, o]) =>
+      () =>
+        model(id, o),
+  ),
+  ...Object.entries(TEXTURES).map(
+    ([id, s]) =>
+      () =>
+        texture(id, s),
+  ),
   ...SKIES.map((id) => () => sky(id)),
 ];
 let failed = 0;
-await Promise.all(Array.from({ length: 4 }, async () => {
-  for (let job; (job = jobs.shift()); ) await job().catch((e) => { failed++; console.error("FAILED", e.message); });
-}));
+await Promise.all(
+  Array.from({ length: 4 }, async () => {
+    for (let job; (job = jobs.shift());)
+      await job().catch((e) => {
+        failed++;
+        console.error("FAILED", e.message);
+      });
+  }),
+);
 if (failed) process.exitCode = 1;

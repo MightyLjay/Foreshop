@@ -17,17 +17,27 @@ export interface Actor {
   nextAt: number;
 }
 
-export interface Goal { phase: Phase; spot: Spot }
+export interface Goal {
+  phase: Phase;
+  spot: Spot;
+}
 
 export const THOUGHTS: Record<LeaveReason, string> = {
-  price: "Too expensive now", queue: "This queue is too long", soldout: "They sold out", closed: "Oh, it's closed", missing: "They stopped selling it",
-  full: "There's nowhere to sit", away: "I'll go somewhere else",
+  price: "Too expensive now",
+  queue: "This queue is too long",
+  soldout: "They sold out",
+  closed: "Oh, it's closed",
+  missing: "They stopped selling it",
+  full: "There's nowhere to sit",
+  away: "I'll go somewhere else",
 };
 
 export function castActors(day: DayResult, plan: ShopPlan): Actor[] {
   const freeAt = plan.seats.map(() => 0);
   const served = day.visits.filter((v) => v.serveEnd > v.serveStart).sort((a, b) => a.serveStart - b.serveStart);
-  const nextAt = new Map(served.map((v, i) => [v, served.slice(i + 1).find((w) => w.server === v.server)?.serveStart ?? Infinity]));
+  const nextAt = new Map(
+    served.map((v, i) => [v, served.slice(i + 1).find((w) => w.server === v.server)?.serveStart ?? Infinity]),
+  );
   return day.visits.map((visit) => {
     const key = visit.customer.seed;
     let seat: Spot | null = null;
@@ -42,7 +52,9 @@ export function castActors(day: DayResult, plan: ShopPlan): Actor[] {
       }
     }
     return {
-      visit, seat, nextAt: nextAt.get(visit) ?? Infinity,
+      visit,
+      seat,
+      nextAt: nextAt.get(visit) ?? Infinity,
       browse: plan.browse.length ? (plan.browse[hash(key, 6) % plan.browse.length] ?? null) : null,
       side: hash(key, 7) % 2 ? 1 : -1,
     };
@@ -68,7 +80,11 @@ export function goalAt(a: Actor, t: number, rate: number, plan: ShopPlan, queueP
 
   if (t < v.arrive - walkIn - look) return away;
   if (v.reason === "closed") {
-    if (t < v.arrive + hesitate) return { phase: t < v.arrive ? "entering" : "deciding", spot: { at: [plan.doorX + 0.3 + (v.customer.id % 3) * 0.55, DOOR_OUTSIDE], face: Math.PI } };
+    if (t < v.arrive + hesitate)
+      return {
+        phase: t < v.arrive ? "entering" : "deciding",
+        spot: { at: [plan.doorX + 0.3 + (v.customer.id % 3) * 0.55, DOOR_OUTSIDE], face: Math.PI },
+      };
     return { phase: "leaving", spot: outside };
   }
   if (t < v.arrive) {
@@ -105,7 +121,8 @@ export function route(from: Vec2, to: Spot, phase: Phase, plan: ShopPlan): Vec2[
   const goingIn = to.at[1] < -0.2;
   const path: Vec2[] = [];
   if (inside && !goingIn) {
-    if (from[0] > plan.doorX + 1.2) path.push([Math.max(plan.doorX + 1, -1.6), plan.style.service === "aisles" ? -0.75 : -3.95]);
+    if (from[0] > plan.doorX + 1.2)
+      path.push([Math.max(plan.doorX + 1, -1.6), plan.style.service === "aisles" ? -0.75 : -3.95]);
     path.push(door, step);
   }
   if (!inside && goingIn) path.push(step, door);
@@ -118,7 +135,11 @@ export function route(from: Vec2, to: Spot, phase: Phase, plan: ShopPlan): Vec2[
 
 /** Places in the line at time `t`. People still walking in count too, so everybody heads for a place of their own. */
 export function waiting(actors: Actor[], t: number, rate: number): Map<number, number> {
-  const line = actors.filter(({ visit: v, browse }) => t < v.arrive ? !browse && v.reason !== "closed" && t >= v.arrive - WALK_IN * rate : t < v.serveStart).sort((a, b) => a.visit.arrive - b.visit.arrive);
+  const line = actors
+    .filter(({ visit: v, browse }) =>
+      t < v.arrive ? !browse && v.reason !== "closed" && t >= v.arrive - WALK_IN * rate : t < v.serveStart,
+    )
+    .sort((a, b) => a.visit.arrive - b.visit.arrive);
   return new Map(line.map((a, i) => [a.visit.customer.id, i]));
 }
 

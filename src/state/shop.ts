@@ -1,5 +1,15 @@
 import { create } from "zustand";
-import { applyChanges, type Belief, type Business, type Change, type DayStory, type Outcome, type Side, type Visit, type Weekday } from "@/engine";
+import {
+  applyChanges,
+  type Belief,
+  type Business,
+  type Change,
+  type DayStory,
+  type Outcome,
+  type Side,
+  type Visit,
+  type Weekday,
+} from "@/engine";
 import { explain, optionsFor, type Explanation, type Goal, type Option } from "@/insight";
 import { meetingKey, nextToMeet } from "@/insight/meet";
 import type { ShopStyle } from "@/insight/style";
@@ -7,11 +17,25 @@ import { explainBetter } from "@/ask/client";
 import { clock, hold, play, release } from "./clock";
 import { playDay, runTest, tryOption } from "./sim";
 
-export interface Shop { id: string | null; name: string; business: Business; style: ShopStyle; role: "guest" | "owner" | "viewer"; belief?: Belief | null }
+export interface Shop {
+  id: string | null;
+  name: string;
+  business: Business;
+  style: ShopStyle;
+  role: "guest" | "owner" | "viewer";
+  belief?: Belief | null;
+}
 /** A result that was saved earlier, so a report always shows exactly what was shared. */
-export interface Known { outcome: Outcome; explanation: Explanation }
+export interface Known {
+  outcome: Outcome;
+  explanation: Explanation;
+}
 /** Many choices being tried for one goal, such as the best price. */
-export interface Finding { goal: Goal; options: Option[]; failed?: boolean }
+export interface Finding {
+  goal: Goal;
+  options: Option[];
+  failed?: boolean;
+}
 export type Focus = "wide" | Side | { point: [number, number, number] };
 export type Picked =
   /** `follow` asks the camera to go to them, because nobody clicked on them in the street. */
@@ -65,7 +89,10 @@ export function dayBounds(s: Pick<State, "shop" | "changed" | "story">): { from:
   const d = s.story?.weekday ?? 1;
   const hours = [s.shop?.business.open[d], s.changed?.open[d]].filter((h) => h != null);
   if (!hours.length) return { from: 8 * 3600, to: 18 * 3600 };
-  return { from: (Math.min(...hours.map((h) => h.from)) - 0.25) * 3600, to: (Math.max(...hours.map((h) => h.to)) + 0.35) * 3600 };
+  return {
+    from: (Math.min(...hours.map((h) => h.from)) - 0.25) * 3600,
+    to: (Math.max(...hours.map((h) => h.to)) + 0.35) * 3600,
+  };
 }
 
 let ticket = 0;
@@ -88,12 +115,46 @@ let met = new Set<string>();
 let metIn: DayStory | null = null;
 
 export const useShop = create<State>((set, get) => ({
-  shop: null, question: "", changes: [], changed: null, story: null, outcome: null, explanation: null, finding: null,
-  weekday: undefined, busy: false, error: null, focus: "today", moment: null, picked: null, touring: false, taken: false, looks: 0, tab: "day",
+  shop: null,
+  question: "",
+  changes: [],
+  changed: null,
+  story: null,
+  outcome: null,
+  explanation: null,
+  finding: null,
+  weekday: undefined,
+  busy: false,
+  error: null,
+  focus: "today",
+  moment: null,
+  picked: null,
+  touring: false,
+  taken: false,
+  looks: 0,
+  tab: "day",
 
   open: async (shop) => {
     const mine = ++ticket;
-    set({ shop, question: "", changes: [], changed: null, outcome: null, explanation: null, finding: null, story: null, picked: null, moment: null, touring: false, taken: false, tab: "day", focus: "today", error: null, weekday: undefined, busy: false });
+    set({
+      shop,
+      question: "",
+      changes: [],
+      changed: null,
+      outcome: null,
+      explanation: null,
+      finding: null,
+      story: null,
+      picked: null,
+      moment: null,
+      touring: false,
+      taken: false,
+      tab: "day",
+      focus: "today",
+      error: null,
+      weekday: undefined,
+      busy: false,
+    });
     const story = await playDay(shop.business, []);
     if (mine !== ticket) return;
     set({ story });
@@ -104,8 +165,25 @@ export const useShop = create<State>((set, get) => ({
   preview: (shop, story) => {
     const first = get().shop === null;
     ticket++;
-    set({ shop, story, question: "", changes: [], changed: null, outcome: null, explanation: null, finding: null, picked: null, moment: null, error: null, weekday: undefined, focus: "today", busy: false });
-    startAt(get(), (from, to) => (first || clock.time < from || clock.time > to - 1800 ? from + (to - from) * 0.3 : clock.time));
+    set({
+      shop,
+      story,
+      question: "",
+      changes: [],
+      changed: null,
+      outcome: null,
+      explanation: null,
+      finding: null,
+      picked: null,
+      moment: null,
+      error: null,
+      weekday: undefined,
+      focus: "today",
+      busy: false,
+    });
+    startAt(get(), (from, to) =>
+      first || clock.time < from || clock.time > to - 1800 ? from + (to - from) * 0.3 : clock.time,
+    );
   },
 
   test: async (question, changes, weekday, known) => {
@@ -118,37 +196,65 @@ export const useShop = create<State>((set, get) => ({
       const story = await playDay(shop.business, changes, weekday);
       if (mine !== ticket) return;
       // The shops start acting out the day at once. The full set of futures takes about a second more.
-      set({ question, changes, changed, story, weekday, outcome: null, explanation: null, focus: "wide", moment: null });
+      set({
+        question,
+        changes,
+        changed,
+        story,
+        weekday,
+        outcome: null,
+        explanation: null,
+        focus: "wide",
+        moment: null,
+      });
       startAt(get(), (from) => from + 900);
-      const outcome = known?.outcome ?? await runTest(shop.business, changes, shop.belief);
+      const outcome = known?.outcome ?? (await runTest(shop.business, changes, shop.belief));
       if (mine !== ticket) return;
-      set({ outcome, explanation: known?.explanation ?? explain(outcome, shop.business, changes), busy: false, tab: "result" });
+      set({
+        outcome,
+        explanation: known?.explanation ?? explain(outcome, shop.business, changes),
+        busy: false,
+        tab: "result",
+      });
       if (known) return;
       const better = await explainBetter(shop.business, changes, outcome);
       if (mine === ticket && better) set({ explanation: better });
     } catch (e) {
-      if (mine === ticket) set({ busy: false, error: e instanceof Error ? e.message : "The test could not run. Try it again." });
+      if (mine === ticket)
+        set({ busy: false, error: e instanceof Error ? e.message : "The test could not run. Try it again." });
     }
   },
 
   find: async (goal) => {
     const { shop } = get();
     if (!shop) return;
-    const mine = ++search, options = optionsFor(shop.business, goal);
+    const mine = ++search,
+      options = optionsFor(shop.business, goal);
     set({ finding: { goal, options }, tab: "result", picked: null, touring: false, error: null });
     try {
       for (const [i, o] of options.entries()) {
         // Today against today is always zero, so it needs no simulation.
-        const result = o.changes.length ? await tryOption(shop.business, o.changes, shop.belief) : { low: 0, likely: 0, high: 0, chance: 0 };
+        const result = o.changes.length
+          ? await tryOption(shop.business, o.changes, shop.belief)
+          : { low: 0, likely: 0, high: 0, chance: 0 };
         const now = get().finding;
         if (mine !== search || !now || get().shop !== shop) return;
         set({ finding: { goal, options: now.options.map((x, k) => (k === i ? { ...x, result } : x)) } });
       }
-    } catch { const now = get().finding; if (mine === search && now) set({ finding: { ...now, failed: true } }); }
+    } catch {
+      const now = get().finding;
+      if (mine === search && now) set({ finding: { ...now, failed: true } });
+    }
   },
-  stopFinding: () => { search++; set({ finding: null, tab: get().outcome ? "result" : "day" }); },
+  stopFinding: () => {
+    search++;
+    set({ finding: null, tab: get().outcome ? "result" : "day" });
+  },
 
-  clear: async () => { const { shop, open } = get(); if (shop) await open(shop); },
+  clear: async () => {
+    const { shop, open } = get();
+    if (shop) await open(shop);
+  },
 
   setWeekday: async (weekday) => {
     const { shop, changes } = get();
@@ -163,7 +269,10 @@ export const useShop = create<State>((set, get) => ({
 
   show: (moment) => {
     const m = moment === null ? undefined : get().story?.moments[moment];
-    if (moment === null || !m) { set({ moment: null }); return; }
+    if (moment === null || !m) {
+      set({ moment: null });
+      return;
+    }
     clock.time = m.time - 45;
     clock.rate = 15;
     play(true);
@@ -172,22 +281,41 @@ export const useShop = create<State>((set, get) => ({
 
   look: (focus) => set({ focus, looks: get().looks + 1 }),
   pick: (picked) => {
-    if (picked?.kind === "customer") hold(); else release();
+    if (picked?.kind === "customer") hold();
+    else release();
     set(picked ? { picked, touring: false } : { picked });
   },
   tour: (touring) => set({ touring }),
-  take: () => { if (!get().taken || get().touring) set({ touring: false, taken: true }); },
+  take: () => {
+    if (!get().taken || get().touring) set({ touring: false, taken: true });
+  },
   meet: () => {
     const { story, changed, focus, picked } = get();
     if (!story) return;
-    if (metIn !== story) { met = new Set(); metIn = story; }
-    const sides: Side[] = !changed ? ["today"] : focus === "today" || focus === "change" ? [focus] : typeof focus === "object" && picked ? [picked.side] : ["change", "today"];
+    if (metIn !== story) {
+      met = new Set();
+      metIn = story;
+    }
+    const sides: Side[] = !changed
+      ? ["today"]
+      : focus === "today" || focus === "change"
+        ? [focus]
+        : typeof focus === "object" && picked
+          ? [picked.side]
+          : ["change", "today"];
     const m = nextToMeet(story, sides, clock.time, met);
     if (!m) return;
     met.add(meetingKey(m));
     if (clock.time < m.visit.arrive + 5 || clock.time >= m.visit.leave) goTo(m.visit);
     hold();
-    set({ picked: { kind: "customer", side: m.side, visit: m.visit, twin: changed ? m.twin : undefined, follow: true }, focus: m.side, looks: get().looks + 1, moment: null, touring: false, taken: false });
+    set({
+      picked: { kind: "customer", side: m.side, visit: m.visit, twin: changed ? m.twin : undefined, follow: true },
+      focus: m.side,
+      looks: get().looks + 1,
+      moment: null,
+      touring: false,
+      taken: false,
+    });
   },
   setTab: (tab) => set({ tab }),
 }));
