@@ -60,10 +60,3 @@ export function asOutdoor<T extends THREE.Material>(material: T): T {
   material.customProgramCacheKey = () => "outdoor";
   return material;
 }
-
-/** How much evening light is needed: 0 in daylight, 1 after dark. */
-export function dusk(hour: number): number {
-  const up = Math.sin(Math.max(0, Math.min(1, (hour - 6) / 13.5)) * Math.PI);
-  const t = Math.max(0, Math.min(1, (0.46 - up) / 0.4));
-  return t * t * (3 - 2 * t);
-}

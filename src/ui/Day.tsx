@@ -4,6 +4,7 @@ import { clock, clockLabel, play } from "@/state/clock";
 import { dayBounds, useShop } from "@/state/shop";
 import { useClock } from "./hooks";
 import { Icon } from "./Icon";
+import { ViewSwitch } from "./StreetView";
 
 const SPEEDS = [["Slow", 20], ["Normal", 75], ["Fast", 300]] as const;
 
@@ -71,6 +72,7 @@ export function Day() {
         </span>}
         <label><span className="sr">Speed</span><select value={speed} onChange={(e) => { take(); clock.rate = SPEEDS.find((s) => s[0] === e.target.value)?.[1] ?? 75; if (moment !== null) show(null); }}>{SPEEDS.map(([n]) => <option key={n}>{n}</option>)}</select></label>
         <label><span className="sr">Day of the week</span><select value={story.weekday} onChange={(e) => { take(); void setWeekday(+e.target.value as Weekday); }}>{open.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => <option key={d} value={d}>{WEEKDAY_NAMES[d as Weekday]}</option>)}</select></label>
+        <ViewSwitch />
       </div>
     </section>
   );

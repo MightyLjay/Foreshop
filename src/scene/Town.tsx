@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { rng } from "@/engine/random";
 import { clock } from "@/state/clock";
-import { dusk } from "./lighting";
+import { dusk } from "@/state/clock";
 import { drawTexture, fuse, useRelease, type Piece } from "./materials";
 import { Park } from "./Park";
 import { CELL, drawRooms, ROOMS } from "./rooms";

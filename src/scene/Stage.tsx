@@ -7,10 +7,11 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import * as THREE from "three";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import type { OrbitControls as Controls } from "three-stdlib";
-import { advance, clock } from "@/state/clock";
+import { clock, dusk, tick } from "@/state/clock";
 import { Drawn, Fetch, fetchAll, LIGHT, type Needs } from "./Fetch";
-import { dusk, setIndoorRotation, setIndoorSky } from "./lighting";
+import { setIndoorRotation, setIndoorSky } from "./lighting";
 import { Sky } from "./Sky";
+import type { Insets, View } from "./views";
 
 /** Sun position, colour and strength for a time of day. The street faces south. */
 export function daylight(hour: number) {
@@ -87,28 +88,13 @@ function Skylight() {
 }
 
 function Ticker() {
-  useFrame(({ gl }, dt) => {
+  useFrame(({ gl }) => {
     gl.info.reset();
-    advance(Math.min(dt, 0.1));
+    tick();
   }, -2);
   return null;
 }
 
-/** A camera view, described by what it must fit in the part of the screen that panels leave free. */
-export interface View {
-  target: [number, number, number];
-  /** Metres of shop front that must fit across. */
-  span: number;
-  /** Metres that must fit from top to bottom, for views that share the screen with a headline. */
-  tall?: number;
-  /** Radians round to the right and up. */
-  turn?: number; lift?: number;
-  seconds?: number;
-  /** Changes when the same view is asked for again. */
-  asked?: number;
-}
-/** Screen edges covered by panels, in pixels. */
-export interface Insets { left: number; right: number; top: number; bottom: number }
 const NONE: Insets = { left: 0, right: 0, top: 0, bottom: 0 };
 const FOV = 30;
 
@@ -175,7 +161,7 @@ function CameraRig({ view, inset, still, drive, onTake }: { view: View; inset: I
 
 const NOTHING: Needs = { surfaces: [], models: [] };
 
-export function Stage({ children, view, span, needs = NOTHING, onReady, onTake, inset = NONE, still = false, drive = true, free = false }: {
+export function Stage({ children, view, span, needs = NOTHING, onReady, onTake, inset = NONE, still = false, drive = true, free = false, paused = false, onProgress, onSlow, onLost }: {
   children: React.ReactNode; view: View; span: number; inset?: Insets;
   /** Files to download before anything is built. */
   needs?: Needs;
@@ -189,22 +175,46 @@ export function Stage({ children, view, span, needs = NOTHING, onReady, onTake, 
   drive?: boolean;
   /** Leaves the camera alone, for taking pictures from fixed positions. */
   free?: boolean;
+  /** Stops drawing while something else is on screen. */
+  paused?: boolean;
+  /** Called with the share of the downloads that have arrived, in percent. */
+  onProgress?: (percent: number) => void;
+  /** Called when the graphics chip cannot keep up, even with the fewest pixels. */
+  onSlow?: () => void;
+  /** Called when the browser took the graphics chip away and did not give it back. */
+  onLost?: () => void;
 }) {
   // Detail never changes. Only the pixel density does, so a slower graphics chip stays smooth.
   const [sharpness, setSharpness] = useState(() => (typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio)));
   const [fetched, setFetched] = useState(false);
   const done = useCallback(() => setFetched(true), []);
   useEffect(() => { fetchAll(needs); }, [needs]);
+  useEffect(() => {
+    if (!onProgress) return;
+    // Files arrive in bursts. A few reports a second are enough to move a bar.
+    const id = setInterval(() => onProgress(Math.round(useProgress.getState().progress)), 250);
+    return () => clearInterval(id);
+  }, [onProgress]);
   return (
     <Canvas
+      frameloop={paused ? "never" : "always"}
       shadows="percentage" dpr={sharpness} camera={{ fov: FOV, near: 0.3, far: 900, position: [0, 5, 40] }}
-      onCreated={({ gl }) => { gl.info.autoReset = false; }}
+      onCreated={({ gl }) => {
+        gl.info.autoReset = false;
+        const el = gl.domElement;
+        let back = false;
+        el.addEventListener("webglcontextrestored", () => { back = true; });
+        el.addEventListener("webglcontextlost", () => { back = false; setTimeout(() => { if (!back && el.isConnected) onLost?.(); }, 4000); });
+      }}
       gl={{ antialias: false, powerPreference: "high-performance", toneMapping: THREE.NoToneMapping }}
       aria-label="3D view of the shop street" role="img"
     >
       <PerformanceMonitor
         bounds={() => [32, 56]} flipflops={4} factor={1}
-        onChange={({ factor }) => setSharpness(Math.round((0.75 + factor * (Math.min(2, window.devicePixelRatio) - 0.75)) * 8) / 8)}
+        onChange={({ factor, fps }) => {
+          setSharpness(Math.round((0.75 + factor * (Math.min(2, window.devicePixelRatio) - 0.75)) * 8) / 8);
+          if (factor === 0 && fps < 18) onSlow?.();
+        }}
       />
       {!fetched && <Suspense fallback={null}><Fetch needs={needs} onDone={done} /></Suspense>}
       {fetched && <Suspense fallback={null}>
@@ -226,6 +236,3 @@ export function Stage({ children, view, span, needs = NOTHING, onReady, onTake, 
     </Canvas>
   );
 }
-
-/** Share of the downloads that have arrived, in percent. */
-export function useDownloaded(): number { return useProgress((s) => s.progress); }

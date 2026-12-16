@@ -26,8 +26,23 @@ export function advance(seconds: number) {
   if (clock.time >= clock.end) clock.playing = false;
 }
 
+let ticked = 0;
+/** Moves the day on by the real time since the last call, whichever view made it. So two views on screen never run the day at double speed. */
+export function tick() {
+  const now = performance.now();
+  advance(Math.min(0.1, (now - ticked) / 1000));
+  ticked = now;
+}
+
 export function clockLabel(time: number): string {
   const minutes = Math.floor(time / 60) % 1440;
   const h = Math.floor(minutes / 60);
   return `${h % 12 === 0 ? 12 : h % 12}:${String(minutes % 60).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+}
+
+/** How much evening light is needed: 0 in daylight, 1 after dark. */
+export function dusk(hour: number): number {
+  const up = Math.sin(Math.max(0, Math.min(1, (hour - 6) / 13.5)) * Math.PI);
+  const t = Math.max(0, Math.min(1, (0.46 - up) / 0.4));
+  return t * t * (3 - 2 * t);
 }

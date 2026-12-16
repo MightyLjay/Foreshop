@@ -2,20 +2,19 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { staffOn, type Business, type DayResult, type Weekday } from "@/engine";
-import { clock } from "@/state/clock";
+import { staffOn, type Business, type DayResult, type Side, type Weekday } from "@/engine";
+import { clock, dusk } from "@/state/clock";
 import { stockLeft, type Actor } from "./crowd";
 import { box, drawTexture, fuse, type Piece, glassMaterial, outdoorPaint, paint, useRelease, useSurface } from "./materials";
 import { Props, Repeat } from "./Models";
 import { pick } from "./goods-kinds";
-import { People, type Thought } from "./People";
+import { People } from "./People";
+import { PAINT } from "./views";
+import type { Thought } from "./walk";
 import type { Standing } from "./overlay";
 import type { CounterBox, ShopPlan } from "./plan";
 import { DeliveryBike, PavementBoard, Prints, SignLamps } from "./Dressing";
-import { dusk } from "./lighting";
 
-export const PAINT = { today: "#1d4a3c", change: "#1f3fae" } as const;
-export type Side = keyof typeof PAINT;
 
 interface Props3D {
   side: Side; business: Business; before: Business; plan: ShopPlan; day: DayResult | null; weekday: Weekday;

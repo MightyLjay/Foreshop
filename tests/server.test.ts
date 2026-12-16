@@ -5,12 +5,13 @@ import { DEFAULT_SPREAD, simulate, type Change } from "@/engine";
 import { draftFrom, toBusiness } from "@/insight/draft";
 import { kindOf } from "@/insight/kinds";
 import { beliefText, checkReality, FIRST_BELIEF, spreadFor } from "@/insight/reality";
-import { checkPassword, createSession, hashPassword, userOf } from "@/server/auth";
+import { changePassword, checkPassword, createSession, deleteAccount, hashPassword, userOf } from "@/server/auth";
 import { openDb, type Db } from "@/server/db";
+import { emptyDatabase, SERVER, testDb } from "./db";
 import { designShop } from "@/server/design";
 import { Refused, route } from "@/server/http";
 import { allow, visitorKey } from "@/server/limits";
-import { sessions, shops, users } from "@/server/schema";
+import { members, sessions, shops, users } from "@/server/schema";
 import { safePath } from "@/ui/path";
 import { acceptInvite, createShop, deleteDecision, deleteShop, invite, listDecisions, listPeople, listShops, readInvite, readReport, recordActual, removePerson, saveDecision, shareReport, shopFor, stopSharing, updateShop } from "@/server/shops";
 
@@ -19,7 +20,7 @@ const raise: Change[] = [{ type: "price", product: "all", percent: 10 }];
 let d: Db, owner: string, viewer: string, stranger: string, shop: string;
 const person = async (name: string) => (await d.insert(users).values({ name, email: `${name}@example.test`, password: "x" }).returning({ id: users.id }))[0]!.id;
 beforeAll(async () => {
-  d = await openDb("", null);
+  d = await testDb();
   owner = await person("owner"); viewer = await person("viewer"); stranger = await person("stranger");
   shop = await createShop(d, owner, draft);
   await acceptInvite(d, viewer, await invite(d, owner, shop, "viewer"));
@@ -42,6 +43,46 @@ describe("passwords and sessions", () => {
     expect(rows.some((r) => r.token === token)).toBe(false);
     await d.update(sessions).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(sessions.userId, owner));
     expect(await userOf(d, token)).toBeNull();
+  });
+});
+
+describe("changing and closing an account", () => {
+  const account = async (name: string, password: string) =>
+    (await d.insert(users).values({ name, email: `${name}@example.test`, password: await hashPassword(password) }).returning({ id: users.id }))[0]!.id;
+
+  it("changes a password only with the old one, and signs out every other device", async () => {
+    const id = await account("changer", "the old password");
+    const here = await createSession(d, id), elsewhere = await createSession(d, id);
+    await expect(changePassword(d, id, "a wrong guess", "the new password", here)).rejects.toMatchObject({ status: 403 });
+    expect(await userOf(d, elsewhere)).not.toBeNull();
+    await changePassword(d, id, "the old password", "the new password", here);
+    expect(await userOf(d, here)).not.toBeNull();
+    expect(await userOf(d, elsewhere)).toBeNull();
+    const [row] = await d.select().from(users).where(eq(users.id, id));
+    expect(await checkPassword("the new password", row!.password)).toBe(true);
+    expect(await checkPassword("the old password", row!.password)).toBe(false);
+  });
+  it("deletes the account and its shops, but leaves shops that somebody else owns too", async () => {
+    const id = await account("leaver", "goodbye for now"), friend = await person("partner");
+    const alone = await createShop(d, id, draft), together = await createShop(d, id, draft);
+    await saveDecision(d, id, together, "", raise);
+    await acceptInvite(d, friend, await invite(d, id, together, "owner"));
+    await expect(deleteAccount(d, id, "not the password")).rejects.toMatchObject({ status: 403 });
+    const token = await createSession(d, id);
+    await deleteAccount(d, id, "goodbye for now");
+    expect(await userOf(d, token)).toBeNull();
+    expect(await d.select().from(users).where(eq(users.id, id))).toEqual([]);
+    expect(await d.select().from(shops).where(eq(shops.id, alone))).toEqual([]);
+    expect(await d.select().from(members).where(eq(members.userId, id))).toEqual([]);
+    expect(await listDecisions(d, friend, together)).toHaveLength(1);
+  });
+});
+
+describe.runIf(SERVER)("on a Postgres server", () => {
+  it("sets up the database once when several servers start together", async () => {
+    const url = await emptyDatabase();
+    const all = await Promise.all([openDb(url), openDb(url), openDb(url)]);
+    for (const x of all) expect(await x.select().from(shops)).toEqual([]);
   });
 });
 

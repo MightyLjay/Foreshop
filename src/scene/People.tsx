@@ -3,15 +3,14 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { DayResult } from "@/engine";
-import { hash } from "@/engine/random";
 import { clock } from "@/state/clock";
-import { castActors, goalAt, route, THOUGHTS, waiting, type Actor, type Goal } from "./crowd";
-import { figureParts, HEIGHT, J, lookFor, type Look, type PartName } from "./figure";
+import type { Actor } from "./crowd";
+import { figureParts, HEIGHT, J, type PartName } from "./figure";
 import { asIndoor } from "./lighting";
 import type { Standing } from "./overlay";
-import type { ShopPlan, Vec2 } from "./plan";
+import type { ShopPlan } from "./plan";
+import { makeCrowd, type Body, type Thought } from "./walk";
 
-export interface Thought { id: number; text: string; x: number; y: number; z: number }
 interface Props {
   day: DayResult; plan: ShopPlan; staffCount: number; open: { from: number; to: number } | null; uniform: string;
   /** Staff have no actor, only their place behind the counter. */
@@ -20,11 +19,6 @@ interface Props {
 
 const MAX = 120;
 const TABLE = 0.735;
-
-interface Body {
-  key: number; look: Look; x: number; z: number; yaw: number; path: Vec2[]; phase: Goal["phase"]; goalKey: string;
-  stride: number; sit: number; seatHeight: number; speed: number; work: number; seen: boolean; actor: Actor | null; face: number; post: number;
-}
 
 const GEOMETRY = { current: null as ReturnType<typeof figureParts> | null };
 /** Both shops draw the same shapes, so they are made once. */
@@ -48,89 +42,18 @@ const turn = (m: THREE.Matrix4, x: number, y: number, z: number, rx: number, rz 
   tmp.setPosition(x, y, z);
   return m.multiply(tmp);
 };
-const angle = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
-
 export function People({ day, plan, staffCount, open, uniform, onPick, thoughts, pickedId, found }: Props) {
   // A shop that closes takes its thought bubbles with it.
   useEffect(() => () => { if (thoughts) thoughts.current = []; }, [thoughts]);
-  const actors = useMemo(() => castActors(day, plan), [day, plan]);
+  const crowd = useMemo(() => makeCrowd(day, plan, staffCount, open), [day, plan, staffCount, open]);
   const geometry = shapes();
   const meshes = useRef<Partial<Record<PartName, THREE.InstancedMesh>>>({});
-  const bodies = useRef(new Map<number, Body>());
   const order = useRef<(Body | null)[]>([]);
-  const lastTime = useRef(-1);
-  const lastCut = useRef(clock.cuts);
   const ring = useRef<THREE.Group>(null);
 
-  useEffect(() => { bodies.current.clear(); lastTime.current = -1; }, [actors]);
-
   useFrame((_, rawDelta) => {
-    const dt = Math.min(rawDelta, 0.05);
-    const t = clock.time;
-    const rate = Math.max(1, clock.rate);
-    // A jump in time means people should already be in place, not run there.
-    const jumped = lastTime.current < 0 || lastCut.current !== clock.cuts || Math.abs(t - lastTime.current) > Math.max(240, rate * 0.5);
-    lastTime.current = t;
-    lastCut.current = clock.cuts;
-
-    const line = waiting(actors, t);
-    const here: Body[] = [];
-    const bubbles: Thought[] = [];
-
-    for (const actor of actors) {
-      const v = actor.visit;
-      if (t < v.arrive - 12 * rate || t > Math.max(v.leave, v.serveStart) + 16 * rate) { bodies.current.delete(v.customer.id); continue; }
-      const goal = goalAt(actor, t, rate, plan, line.get(v.customer.id) ?? line.size);
-      let body = bodies.current.get(v.customer.id);
-      if (goal.phase === "away" || (goal.phase === "leaving" && (!body || jumped))) { if (!body || jumped) { bodies.current.delete(v.customer.id); continue; } }
-      if (!body) {
-        const start: Vec2 = jumped ? goal.spot.at : [plan.width * 0.75 * actor.side + plan.doorX * 0.2, 1.4 + (v.customer.id % 5) * 0.22];
-        body = makeBody(v.customer.seed, start, goal, actor);
-        bodies.current.set(v.customer.id, body);
-      }
-      steer(body, goal, dt, rate, plan, jumped);
-      if (goal.phase === "leaving" && body.path.length === 0) { bodies.current.delete(v.customer.id); continue; }
-      if (goal.phase === "deciding" && v.reason && bubbles.length < 5) {
-        bubbles.push({ id: v.customer.id, text: THOUGHTS[v.reason], x: body.x, y: 2.02 * body.look.scale, z: body.z });
-      }
-      here.push(body);
-    }
-
-    const onShift = open !== null && t >= open.from * 3600 - 900 && t <= open.to * 3600 + 900;
-    if (onShift) {
-      for (let s = 0; s < Math.min(staffCount, plan.stations.length); s++) {
-        const id = -1 - s;
-        const station = plan.stations[s];
-        if (!station) continue;
-        const busy = actors.some((x) => x.visit.server === s && x.visit.serveStart <= t && t < x.visit.serveEnd);
-        let body = bodies.current.get(id);
-        if (!body) {
-          body = makeBody(hash(s * 31 + 7, 81), station.staff.at, { phase: "served", spot: station.staff }, null);
-          body.look = { ...body.look, top: "#e9e6df", legs: "#26282c", skirt: false, bag: false };
-          body.post = s;
-          bodies.current.set(id, body);
-        }
-        const sway = busy ? Math.sin(t / 22 + s) * 0.22 : 0;
-        const along = Math.abs(Math.sin(station.staff.face)) > 0.5;
-        const spot = { ...station.staff, at: [station.staff.at[0] + (along ? 0 : sway), station.staff.at[1] + (along ? sway : 0)] as Vec2 };
-        steer(body, { phase: "served", spot }, dt, 1, plan, jumped);
-        body.work += ((busy ? 1 : 0) - body.work) * Math.min(1, dt * 5);
-        here.push(body);
-      }
-    } else for (let s = 0; s < 12; s++) bodies.current.delete(-1 - s);
-
-    // Keep standing people at arm's length, so nobody is ever inside anybody else.
-    for (let i = 0; i < here.length; i++) for (let j = i + 1; j < here.length; j++) {
-      const m = here[i]!, n = here[j]!;
-      if (m.sit > 0.3 || n.sit > 0.3 || !m.actor || !n.actor) continue;
-      const dx = n.x - m.x, dz = n.z - m.z, d = Math.hypot(dx, dz);
-      if (d >= 0.5) continue;
-      const push = (0.5 - d) * 0.5 * (jumped ? 1 : Math.min(1, dt * 5));
-      const [ux, uz] = d > 0.01 ? [dx / d, dz / d] : [1, 0];
-      m.x -= ux * push; m.z -= uz * push * 0.4; n.x += ux * push; n.z += uz * push * 0.4;
-    }
-
-    const target = pickedId == null ? null : bodies.current.get(pickedId);
+    const { bodies, thoughts: bubbles } = crowd.step(rawDelta, clock);
+    const target = pickedId == null ? null : crowd.find(pickedId);
     if (ring.current) {
       ring.current.visible = Boolean(target);
       if (target) {
@@ -141,7 +64,7 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
     }
     found?.(target && pickedId != null ? { id: pickedId, x: target.x, z: target.z } : null);
     if (thoughts) thoughts.current = bubbles;
-    order.current = here.slice(0, MAX);
+    order.current = bodies.slice(0, MAX);
     draw(meshes.current, order.current, uniform, performance.now() / 1000, plan.style.service !== "chairs");
   });
 
@@ -167,49 +90,6 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
       ))}
     </group>
   );
-}
-
-function makeBody(seed: number, at: Vec2, goal: Goal, actor: Actor | null): Body {
-  return {
-    key: seed, look: lookFor(hash(seed, 3)), x: at[0], z: at[1], yaw: goal.spot.face, path: [], phase: goal.phase, goalKey: "",
-    stride: (seed % 100) / 16, sit: 0, seatHeight: 0.46, speed: 0, work: 0, seen: true, actor, face: goal.spot.face, post: 0,
-  };
-}
-
-function steer(body: Body, goal: Goal, dt: number, rate: number, plan: ShopPlan, jumped: boolean) {
-  const key = `${goal.phase}:${goal.spot.at[0].toFixed(2)},${goal.spot.at[1].toFixed(2)}`;
-  if (key !== body.goalKey) {
-    body.goalKey = key;
-    body.path = jumped ? [] : route([body.x, body.z], goal.spot, goal.phase, plan);
-    if (jumped) { body.x = goal.spot.at[0]; body.z = goal.spot.at[1]; body.yaw = goal.spot.face; }
-    body.phase = goal.phase;
-  }
-  // Stand up before walking off.
-  const walking = body.path.length > 0;
-  if (walking && body.sit > 0.15) {
-    body.sit = Math.max(0, body.sit - dt * 4);
-    return;
-  }
-  const top = Math.min(9, 1.75 + Math.sqrt(rate) * 0.16);
-  let budget = top * dt;
-  let moved = 0;
-  while (body.path.length && budget > 0) {
-    const next = body.path[0]!;
-    const dx = next[0] - body.x, dz = next[1] - body.z;
-    const d = Math.hypot(dx, dz);
-    if (d > 0.02) body.face = Math.atan2(dx, dz);
-    const step = Math.min(d, budget);
-    if (d > 0) { body.x += (dx / d) * step; body.z += (dz / d) * step; }
-    budget -= step; moved += step;
-    if (d - step < 0.015) body.path.shift(); else break;
-  }
-  body.speed += ((dt > 0 ? moved / dt : 0) - body.speed) * Math.min(1, dt * 12);
-  body.stride += (moved / 0.72) * Math.PI;
-  const face = body.path.length ? body.face : goal.spot.face;
-  body.yaw += angle(body.yaw, face) * Math.min(1, dt * 9);
-  const sit = !body.path.length && goal.spot.sit ? 1 : 0;
-  body.seatHeight = goal.spot.seatHeight ?? body.seatHeight;
-  body.sit = jumped ? sit : body.sit + (sit - body.sit) * Math.min(1, dt * 5);
 }
 
 const size = new THREE.Vector3();

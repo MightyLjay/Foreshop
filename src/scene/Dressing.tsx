@@ -5,7 +5,8 @@ import * as THREE from "three";
 import { rng } from "@/engine/random";
 import type { Business, Weekday } from "@/engine";
 import { clock } from "@/state/clock";
-import { asIndoor, dusk } from "./lighting";
+import { dusk } from "@/state/clock";
+import { asIndoor } from "./lighting";
 import { box, drawTexture, fuse, outdoorPaint, paint, useRelease, type Piece } from "./materials";
 import type { ShopPlan } from "./plan";
 

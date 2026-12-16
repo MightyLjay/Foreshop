@@ -1,5 +1,5 @@
 import type { Side } from "@/engine";
-import type { Thought } from "./People";
+import type { Thought } from "./walk";
 
 /**
  * Labels drawn as ordinary page elements but placed by the 3D scene. React creates them once and

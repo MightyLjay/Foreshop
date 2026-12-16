@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { rng } from "@/engine/random";
 import { clock } from "@/state/clock";
 import { glow } from "./Dressing";
-import { dusk } from "./lighting";
+import { dusk } from "@/state/clock";
 import { drawTexture, fuse, useRelease, type Piece } from "./materials";
 import { Faces, frame, PARK, PARK_LAMPS, planPark, tone, type Tone } from "./layout";
 import { Trees } from "./Trees";

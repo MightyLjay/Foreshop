@@ -45,3 +45,5 @@ if (model) {
 
 const before = JSON.parse(fs.readFileSync("data/question-scores.json", "utf8")) as { firstRun: unknown };
 fs.writeFileSync("data/question-scores.json", JSON.stringify({ scores: out, note: "The rules were improved using every set, so only the first run of each was on unseen questions. The tricky set was collected because the rules got all of it wrong. The blind set was written by someone who had not seen the rules.", firstRun: before.firstRun }, null, 2) + "\n");
+// A question that is quietly misread is the one mistake that must never come back.
+if (Object.entries(out).some(([name, s]) => name.startsWith("rules") && s.wrong > 0)) process.exitCode = 1;

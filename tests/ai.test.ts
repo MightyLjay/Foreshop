@@ -5,7 +5,8 @@ import { checkChanges } from "@/ask/schema";
 import { applyChanges, SAMPLES, simulate, twinOf, typicalDay, type Change } from "@/engine";
 import { brief, explain, facts, inventedNumbers, personaOf, visitStory } from "@/insight";
 import { explainResult, readQuestion, talk, type Context } from "@/server/ai";
-import { openDb, type Db } from "@/server/db";
+import type { Db } from "@/server/db";
+import { testDb } from "./db";
 import { gemini, type Model } from "@/server/gemini";
 import { BLIND, BLIND2, CASES, FRESH, HELD_OUT, matches, MISREAD, OWNERS } from "../evals/questions";
 
@@ -14,7 +15,7 @@ const raise: Change[] = [{ type: "price", product: "all", percent: 10 }];
 const outcome = simulate(cafe, { title: "", changes: raise }, { futures: 40 });
 let db: Db;
 let visitor = 0;
-beforeAll(async () => { db = await openDb("", null); });
+beforeAll(async () => { db = await testDb(); });
 
 /** A stand-in model that answers whatever the test says, and records what it was asked. */
 function fake(answer: unknown | (() => unknown)) {

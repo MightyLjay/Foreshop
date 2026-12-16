@@ -4,15 +4,17 @@
   "private": true,
   "description": "Test big business decisions in a realistic 3D copy of your shop before risking real money.",
   "type": "module",
+  "packageManager": "pnpm@12.28.0",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "accuracy": "tsx scripts/accuracy.ts",
-    "evals": "tsx evals/run.ts"
+    "evals": "tsx evals/run.ts",
+    "e2e": "vitest run --config vitest.e2e.config.ts"
   },
   "engines": {
     "node": ">=20.9.0"

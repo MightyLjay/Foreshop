@@ -1,9 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Scene, shopX } from "@/scene/Scene";
-import type { View } from "@/scene/Stage";
-import { useDownloaded } from "@/scene/Stage";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { shopX, type View } from "@/scene/views";
 import { clock } from "@/state/clock";
 import type { Change } from "@/engine";
 import { verdictOf } from "@/insight";
@@ -14,6 +12,7 @@ import { Finder } from "./Finder";
 import { useHeight, useMedia } from "./hooks";
 import { Person } from "./Person";
 import { Receipt } from "./Receipt";
+import { StreetView } from "./StreetView";
 import { Tags } from "./Tags";
 import { When } from "./When";
 
@@ -55,9 +54,6 @@ export function Experience({ shop: first, intro = false, report, nav, actions }:
   // Beside the result the two lower panels stack, as in globals.css.
   const stacked = useMedia("(max-width: 1240px)");
   const still = useMedia("(prefers-reduced-motion: reduce)");
-  const progress = useDownloaded();
-  const [ready, setReady] = useState(false);
-  const drawn = useCallback(() => setReady(true), []);
   const deck = useRef<HTMLDivElement>(null);
   const deckHeight = useHeight(deck, welcome);
 
@@ -98,7 +94,7 @@ export function Experience({ shop: first, intro = false, report, nav, actions }:
 
   return (
     <main className={`street ${hasResult ? "has-result" : ""}`}>
-      <Scene view={view} inset={inset} still={still} onReady={drawn} onTake={take} drive={!welcome} shutter={report?.question} />
+      <StreetView view={view} inset={inset} still={still} onTake={take} drive={!welcome} shutter={report?.question} poster={welcome && intro} quiet={welcome} />
       {!welcome && <Tags />}
       <header className="top">
         <Link href="/" className="logo">Foreshop</Link>
@@ -140,7 +136,6 @@ export function Experience({ shop: first, intro = false, report, nav, actions }:
       )}
       {!narrow && receipt && <div className="receipt-wrap">{receipt}</div>}
       <Person />
-      <div className={`loading ${ready ? "done" : ""}`} role="status" aria-label="Opening the street"><span className="logo">Foreshop</span><progress max={100} value={Math.max(4, progress)} /></div>
     </main>
   );
 }

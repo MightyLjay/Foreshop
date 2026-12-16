@@ -1,10 +1,10 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { call, clearLocal, readLocal } from "./local";
+import { call, moveToAccount } from "./local";
 import { safePath } from "./path";
 
-export function SignIn({ next, keep }: { next: string | null; keep: boolean }) {
+export function SignIn({ next, keep, known = false }: { next: string | null; keep: boolean; /** Already signed in, and only here to save a shop. */ known?: boolean }) {
   const router = useRouter();
   const [fresh, setFresh] = useState(keep);
   const [error, setError] = useState<string | null>(null);
@@ -16,19 +16,26 @@ export function SignIn({ next, keep }: { next: string | null; keep: boolean }) {
     setBusy(true); setError(null);
     try {
       await call(`/api/auth/${fresh ? "sign-up" : "sign-in"}`, "POST", fresh ? form : { email: form.email, password: form.password });
-      const draft = keep ? readLocal() : null;
-      if (draft) {
-        const { id } = await call<{ id: string }>("/api/shops", "POST", { draft });
-        clearLocal();
-        router.replace(`/shop/${id}`);
-      } else router.replace(safePath(next));
-      router.refresh();
-    } catch (x) { setError(x instanceof Error ? x.message : "That did not work. Try again."); setBusy(false); }
+      await move();
+    } catch (x) { fail(x); }
   };
+  const move = async () => {
+    router.replace((keep ? await moveToAccount() : null) ?? safePath(next));
+    router.refresh();
+  };
+  const fail = (x: unknown) => { setError(x instanceof Error ? x.message : "That did not work. Try again."); setBusy(false); };
+  if (known) return (
+    <section className="sign">
+      <h1 className="wide-type">Save your shop</h1>
+      <p>It is kept in this browser for now. Saving it to your account keeps it safe, together with the decision you tested.</p>
+      {error && <p className="note bad" role="alert">{error}</p>}
+      <button className="btn solid" disabled={busy} onClick={() => { setBusy(true); setError(null); move().catch(fail); }}>{busy ? "Saving" : "Save to my account"}</button>
+    </section>
+  );
   return (
     <section className="sign">
       <h1 className="wide-type">{fresh ? "Create an account" : "Sign in"}</h1>
-      {keep && <p>Your shop is kept in this browser for now. An account saves it, so you can check predictions against what really happens.</p>}
+      {keep && <p>Your shop is kept in this browser for now. An account saves it, together with the decision you tested, so you can check the prediction against what really happens.</p>}
       <form onSubmit={submit}>
         {fresh && <label>Your name<input name="name" autoComplete="name" required maxLength={60} /></label>}
         <label>Email<input name="email" type="email" autoComplete="email" required maxLength={200} /></label>

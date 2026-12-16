@@ -10,7 +10,6 @@ import { useShop } from "@/state/shop";
 export function Ask() {
   const shop = useShop((s) => s.shop);
   const changes = useShop((s) => s.changes);
-  const busy = useShop((s) => s.busy);
   const error = useShop((s) => s.error);
   const { test, clear, find } = useShop.getState();
   const [text, setText] = useState("");
@@ -26,7 +25,8 @@ export function Ask() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (reading || busy) return;
+    // A test that is still running does not stop a new question. The store drops the older result.
+    if (reading) return;
     setNote(null); setCheck(null); setReading(true);
     const mine = ++asked.current;
     const r = await askQuestion(text, b);

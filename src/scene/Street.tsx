@@ -2,9 +2,9 @@
 import { useFrame } from "@react-three/fiber";
 import { memo, useMemo } from "react";
 import * as THREE from "three";
-import { clock } from "@/state/clock";
+import { clock, dusk } from "@/state/clock";
 import { Bicycle, glow, Tree } from "./Dressing";
-import { asOutdoor, dusk } from "./lighting";
+import { asOutdoor } from "./lighting";
 import { box, drawTexture, fuse, outdoorPaint, useRelease, useSurface, type Piece } from "./materials";
 import { Props } from "./Models";
 import type { Prop } from "./plan";
