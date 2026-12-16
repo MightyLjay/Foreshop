@@ -5,10 +5,9 @@ import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from "@react
 import { ToneMappingMode } from "postprocessing";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import type { OrbitControls as Controls } from "three-stdlib";
 import { clock, dusk, tick } from "@/state/clock";
-import { Drawn, Fetch, fetchAll, LIGHT, type Needs } from "./Fetch";
+import { BRIGHTEST, Drawn, Fetch, fetchAll, LIGHT, type Needs } from "./Fetch";
 import { setIndoorRotation, setIndoorSky } from "./lighting";
 import { Sky } from "./Sky";
 import type { Insets, View } from "./views";
@@ -28,8 +27,8 @@ export function daylight(hour: number) {
     ).multiplyScalar(30),
     color: new THREE.Color("#ff9a52").lerp(new THREE.Color("#fff1dc"), THREE.MathUtils.smoothstep(up, 0.1, 0.75)),
     sun: day * 3.7,
-    sky: 0.07 + day * 0.5,
-    indoor: 0.05 + day * 0.4,
+    sky: (0.07 + day * 0.5) * BRIGHTEST,
+    indoor: (0.05 + day * 0.4) * BRIGHTEST,
   };
 }
 
@@ -87,15 +86,12 @@ function Daylight({ span }: { span: number }) {
 
 /**
  * Light from a photographed sky. What you see overhead is painted in Sky.tsx, so it can follow the clock.
- * The photo contains the real sun, which is thousands of times brighter than the rest
- * and would sparkle on every edge. Our own sun casts the light, so the photo's is capped.
+ * The photo's own sun was cut off when it was prepared: ours casts the light, and two would sparkle on every edge.
  */
 function Skylight() {
-  const texture = useLoader(HDRLoader, LIGHT);
+  const texture = useLoader(THREE.TextureLoader, LIGHT);
   const sky = useMemo(() => {
-    const data = texture.image.data as unknown as Uint16Array;
-    const cap = THREE.DataUtils.toHalfFloat(1.6);
-    for (let i = 0; i < data.length; i++) if (i % 4 !== 3 && (data[i] ?? 0) > cap) data[i] = cap;
+    texture.colorSpace = THREE.SRGBColorSpace;
     texture.mapping = THREE.EquirectangularReflectionMapping;
     texture.needsUpdate = true;
     return texture;

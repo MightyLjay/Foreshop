@@ -2,13 +2,15 @@
 import { useGLTF, useTexture } from "@react-three/drei";
 import { useFrame, useLoader } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
-import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+import { TextureLoader } from "three";
 import { surfaceFiles } from "./materials";
 import { modelUrl } from "./Models";
 import type { ShopPlan } from "./plan";
 
 /** The photographed sky that lights the scene. */
-export const LIGHT = "/assets/skies/qwantani_late_afternoon_puresky.hdr";
+export const LIGHT = "/assets/skies/qwantani_late_afternoon_puresky.webp";
+/** How bright white is in that picture. scripts/fetch-assets.mjs cuts off everything above it. */
+export const BRIGHTEST = 1.6;
 
 export interface Needs {
   surfaces: string[];
@@ -33,7 +35,7 @@ export function needsOf(plans: ShopPlan[]): Needs {
 
 /** Starts every download at the same time. */
 export function fetchAll({ surfaces, models }: Needs) {
-  useLoader.preload(HDRLoader, LIGHT);
+  useLoader.preload(TextureLoader, LIGHT);
   for (const s of surfaces) useTexture.preload(surfaceFiles(s));
   for (const m of models) useGLTF.preload(modelUrl(m), false, true);
 }
@@ -51,7 +53,7 @@ function Model({ id }: { id: string }) {
  * be built, thrown away and built again each time one more file was missing.
  */
 export function Fetch({ needs, onDone }: { needs: Needs; onDone: () => void }) {
-  useLoader(HDRLoader, LIGHT);
+  useLoader(TextureLoader, LIGHT);
   return (
     <>
       {needs.surfaces.map((s) => (

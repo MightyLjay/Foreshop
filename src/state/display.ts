@@ -51,7 +51,7 @@ export function detectDisplay() {
   } catch {
     /* Some browsers throw instead of returning nothing. */
   }
-  // Someone who asked their phone to save data should not be sent 7 MB without choosing it.
+  // Someone who asked their phone to save data should not be sent 3 MB without choosing it.
   const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
   useDisplay.setState({ can3d, chosen: stored() ?? (saving ? "plan" : null) });
 }

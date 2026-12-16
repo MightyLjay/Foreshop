@@ -1,10 +1,16 @@
 # Progress
 
-Phases 0 to 12 are on `main`. Details of each phase are in [docs/PHASES.md](docs/PHASES.md).
+Phases 0 to 12 are on `main`. Phase 13 happens on the branch `feature/phase-13`. Details of each phase are in [docs/PHASES.md](docs/PHASES.md).
 
 ## Doing
 
-Nothing. Every planned phase is finished; the next steps are the questions below.
+Phase 13: five improvements
+
+- [x] The 3D street is a smaller download
+- [ ] Unlikely numbers are pointed out before they are used
+- [ ] New, unseen ways of asking questions are understood
+- [ ] The town moves
+- [ ] More of a shop's seats are drawn
 
 ## Done
 
