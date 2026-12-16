@@ -238,6 +238,7 @@ export function runDay(
     served: 0,
     revenue: 0,
     goodsCost: 0,
+    prepaid: 0,
     wasteCost: 0,
     wages: 0,
     fixed: 0,
@@ -415,7 +416,13 @@ export function runDay(
   if (hours) {
     out.wages = (hours.to - hours.from) * staff * shop.staff.wagePerHour;
     for (const p of shop.products) {
-      if (p.dailyStock !== null) out.wasteCost += Math.max(0, p.dailyStock - (used.get(p.id) ?? 0)) * p.unitCost;
+      if (p.dailyStock === null) continue;
+      const sold = used.get(p.id) ?? 0,
+        left = Math.max(0, p.dailyStock - sold);
+      out.wasteCost += left * p.unitCost;
+      // Only some of it when little is left, because a full shop then runs out. Twice what is left over comes
+      // closest to what extra customers really add, across the kinds of shop that prepare goods.
+      if (sold > 0) out.prepaid += Math.min(sold, left * 2) * p.unitCost;
     }
   }
   out.fixed = shop.fixedCostPerDay + fees;

@@ -115,6 +115,16 @@ describe("changing and closing an account", () => {
     expect(await d.select().from(members).where(eq(members.userId, id))).toEqual([]);
     expect(await listDecisions(d, friend, together)).toHaveLength(1);
   });
+  it("never leaves a shop without an owner when both of its owners go at the same moment", async () => {
+    const one = await account("one", "goodbye for now"),
+      two = await account("two", "goodbye for now");
+    const shared = await createShop(d, one, draft);
+    await acceptInvite(d, two, await invite(d, one, shared, "owner"));
+    await acceptInvite(d, stranger, await invite(d, one, shared, "viewer"));
+    await Promise.all([one, two].map((id) => deleteAccount(d, id, "goodbye for now")));
+    expect(await d.select().from(shops).where(eq(shops.id, shared))).toEqual([]);
+    expect(await d.select().from(members).where(eq(members.shopId, shared))).toEqual([]);
+  });
 });
 
 describe.runIf(SERVER)("on a Postgres server", () => {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { changesSchema } from "@/ask/schema";
+import { changesSchema, LONGEST_QUESTION } from "@/ask/schema";
 import type { Change } from "@/engine";
 import { draftSchema, type Draft } from "@/insight/draft";
 
@@ -7,6 +7,8 @@ import { draftSchema, type Draft } from "@/insight/draft";
 const KEY = "foreshop.shop";
 export function saveLocal(draft: Draft): void {
   localStorage.setItem(KEY, JSON.stringify(draft));
+  // A decision belongs to the shop it was tested in.
+  localStorage.removeItem(TESTED);
 }
 export function readLocal(): Draft | null {
   try {
@@ -23,7 +25,7 @@ export const clearLocal = () => {
 
 /** The decision a visitor had on screen when they chose to save, so it is not lost while they sign up. */
 const TESTED = "foreshop.decision";
-const testedSchema = z.object({ question: z.string().max(200), changes: changesSchema });
+const testedSchema = z.object({ question: z.string().max(LONGEST_QUESTION), changes: changesSchema });
 export function keepTested(question: string, changes: Change[]): void {
   if (changes.length) localStorage.setItem(TESTED, JSON.stringify({ question, changes }));
   else localStorage.removeItem(TESTED);

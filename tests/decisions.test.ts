@@ -2,19 +2,26 @@ import { describe, expect, it } from "vitest";
 import { applyChanges, SAMPLES, simulate, staffOn, type Business, type Change } from "@/engine";
 import {
   breakEven,
+  breakEvenOf,
   breakEvenText,
   cautions,
+  closesAt,
   describeAll,
   explain,
   facts,
   headline,
+  leverChanges,
+  leversAtRest,
   matchesFact,
   optionsFor,
   paybackText,
   quietStretch,
   verdictFor,
+  worthOf,
+  type Levers,
   type Option,
 } from "@/insight";
+import { LONGEST_QUESTION } from "@/ask/schema";
 
 const cafe = SAMPLES.cafe!,
   salon = SAMPLES.salon!;
@@ -106,6 +113,56 @@ describe("people", () => {
 });
 
 describe("the break-even point", () => {
+  it("is close to where the simulation itself breaks even", () => {
+    // Tests the same decision again with fewer customers, until it makes no difference any more.
+    for (const changes of [
+      [{ type: "price", product: "all", percent: 10 }],
+      [{ type: "stock", product: "croissant", percent: 30 }],
+      [{ type: "wage", perHour: 16 }],
+    ] as Change[][]) {
+      const r = run(changes),
+        e = breakEven(r)!;
+      const moved = (e.needed - (r.after.served - r.before.served)) / r.after.served;
+      const there = run([...changes, { type: "visitors", percent: moved * 100, because: "other" }]);
+      const missed = Math.abs(there.after.profit - r.before.profit);
+      expect(missed, `${JSON.stringify(changes)} misses by ${missed}`).toBeLessThan(r.before.revenue * 0.015);
+    }
+  });
+  it("does not depend on how many customers an ad is hoped to bring", () => {
+    const at = (percent: number) =>
+      breakEven(
+        run([
+          { type: "spend", amount: 100, per: "week", on: "ads" },
+          { type: "visitors", percent, because: "ads" },
+        ]),
+      )!.needed;
+    expect(at(10)).toBeCloseTo(at(20), 6);
+    expect(at(10)).toBeCloseTo(100 / worthOf(run([]).before), 6);
+  });
+  it("counts the price of a machine", () => {
+    const machine = (amount: number) => {
+      const changes: Change[] = [
+        { type: "spend", amount, per: "once", on: "a new machine" },
+        { type: "speed", percent: 30 },
+      ];
+      return breakEvenOf(run(changes), changes, "$")!;
+    };
+    expect(machine(3000)).toMatch(/^It earns its price back within a year only with at least \d+ more customers/);
+    expect(breakEven(run([{ type: "speed", percent: 30 }]))!.needed).toBeLessThan(5);
+  });
+  it("says what share of delivery orders has to be new", () => {
+    const read = (orders: number, fee: number, b = cafe) => {
+      const changes: Change[] = [{ type: "delivery", orders, fee }];
+      return breakEvenOf(run(changes, b), changes, "$")!;
+    };
+    expect(read(10, 30)).toMatch(/more than \d+% of the orders come from new people/);
+    expect(read(10, 30)).toBe(read(40, 30));
+    const thin = {
+      ...cafe,
+      products: cafe.products.map((p) => ({ ...p, unitCost: p.price * 0.75, dailyStock: null })),
+    };
+    expect(read(10, 30, thin)).toMatch(/cannot pay at these prices/);
+  });
   it("is the number of customers at which profit stays the same", () => {
     for (const changes of [
       [{ type: "price", product: "all", percent: 10 }],
@@ -116,12 +173,12 @@ describe("the break-even point", () => {
         e = breakEven(r)!;
       const { after: y, before: x } = r;
       const served = y.served + (e.needed - (y.served - x.served));
-      const profit = served * ((y.revenue - y.goodsCost) / y.served) - y.wages - y.wasteCost - y.fixed;
+      const profit = served * worthOf(y) - y.wages - y.wasteCost - y.prepaid - y.fixed;
       expect(profit, JSON.stringify(changes)).toBeCloseTo(x.profit, 4);
     }
   });
   it("reads as a plain condition", () => {
-    const e = { needed: -127.4, expected: -90, low: -200, high: -20, today: 1200 };
+    const e = { needed: -127.4, expected: -90, low: -200, high: -20, today: 1200, once: 0 };
     expect(breakEvenText(e, [{ type: "price", product: "all", percent: 10 }])).toBe(
       "It pays as long as you lose fewer than 127 customers a week, which is 11% of them. The test expects 90 fewer customers.",
     );
@@ -225,4 +282,46 @@ it("describes and warns about every kind of change", () => {
       .map((f) => f.text)
       .join(" "),
   ).not.toMatch(/undefined|NaN/);
+});
+
+describe("warnings about a price at certain times", () => {
+  const at = (percent: number) =>
+    cautions(cafe, [{ type: "offer", product: "all", percent, days: [6], from: 9, to: 12 }]).join(" ");
+  it("a discount makes people wait for it", () => expect(at(-20)).toMatch(/assumed to wait for it/));
+  it("a price rise does not, and rests on the least proven part", () => {
+    expect(at(20)).not.toMatch(/wait for it|offer/);
+    expect(at(20)).toMatch(/larger than any we could check/);
+    expect(at(10)).toMatch(/least proven part/);
+  });
+});
+
+describe("the sliders", () => {
+  const move = (part: Partial<Levers>) => leverChanges(cafe, { ...leversAtRest(cafe), ...part });
+  it("say nothing until one is moved", () => expect(move({})).toEqual([]));
+  it("send the difference in the bills, and not the new total", () => {
+    const week = cafe.fixedCostPerDay * 7;
+    expect(move({ rent: -10 })).toEqual([{ type: "rent", perWeek: -Math.round(week / 10) }]);
+    expect(run(move({ rent: -10 })).profitChange.likely).toBeCloseTo(Math.round(week / 10), 0);
+  });
+  it("move every closing time together, and never open a closed day", () => {
+    const [c] = move({ to: closesAt(cafe) + 1 });
+    expect(c).toMatchObject({ type: "hours", to: closesAt(cafe) + 1 });
+    expect(c!.type === "hours" && c!.days.includes(0)).toBe(false);
+  });
+  it("describe even ten changes in a text that can be saved", () => {
+    const all = move({
+      percent: 10,
+      staff: 4,
+      to: 20,
+      stock: 20,
+      seats: 30,
+      rent: 10,
+      wage: 10,
+      goods: 10,
+      visitors: 10,
+    });
+    expect(all.length).toBeGreaterThan(8);
+    expect(describeAll(cafe, all).length).toBeGreaterThan(200);
+    expect(describeAll(cafe, all).length).toBeLessThan(LONGEST_QUESTION);
+  });
 });

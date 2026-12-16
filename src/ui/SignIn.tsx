@@ -17,6 +17,8 @@ export function SignIn({
   const [fresh, setFresh] = useState(keep);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The account exists, but the shop is not in it yet. Trying again must not sign up a second time.
+  const [inside, setInside] = useState(known);
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (busy) return;
@@ -29,6 +31,7 @@ export function SignIn({
         "POST",
         fresh ? form : { email: form.email, password: form.password },
       );
+      if (keep) setInside(true);
       await move();
     } catch (x) {
       fail(x);
@@ -42,7 +45,7 @@ export function SignIn({
     setError(x instanceof Error ? x.message : "That did not work. Try again.");
     setBusy(false);
   };
-  if (known)
+  if (inside)
     return (
       <section className="sign">
         <h1 className="wide-type">Save your shop</h1>

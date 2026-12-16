@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MAX_STAFF, type Business, type Change } from "@/engine";
-import { describeAll, describeChange, hourName, ideas, money } from "@/insight";
+import { closesAt, describeAll, describeChange, hourName, ideas, leverChanges, leversAtRest, money } from "@/insight";
 import { askQuestion } from "@/ask/client";
 import type { Reading } from "@/ask/parse";
 import { useShop } from "@/state/shop";
@@ -224,46 +224,17 @@ function Levers({
   onRun: (c: Change[]) => void;
   onClose: () => void;
 }) {
-  const open = b.open.flatMap((h, d) => (h ? [{ d, ...h }] : []));
-  const latest = open.length ? Math.max(...open.map((h) => h.to)) : 17;
-  const [product, setProduct] = useState("all");
-  const [percent, setPercent] = useState(0);
-  const [staff, setStaff] = useState(b.staff.count);
-  const [to, setTo] = useState(latest);
-  const [stock, setStock] = useState(0);
-  const [seats, setSeats] = useState(b.seats);
-  const [rent, setRent] = useState(0);
-  const [wage, setWage] = useState(0);
-  const [goods, setGoods] = useState(0);
-  const [visitors, setVisitors] = useState(0);
-  const rentNow = b.fixedCostPerDay * 7,
+  const [levers, setLevers] = useState(() => leversAtRest(b));
+  const { product, percent, staff, to, stock, seats, rent, wage, goods, visitors } = levers;
+  const set = (part: Partial<typeof levers>) => setLevers((now) => ({ ...now, ...part }));
+  const latest = closesAt(b),
+    rentNow = b.fixedCostPerDay * 7,
     sitting = b.stayMinutes > 0 && b.seats > 0;
   useEffect(() => {
     document.getElementById("lever-product")?.focus();
   }, []);
 
-  const changes: Change[] = [];
-  if (percent) changes.push({ type: "price", product, percent });
-  if (staff !== b.staff.count) changes.push({ type: "staff", count: staff });
-  // Closing earlier leaves days that already end sooner alone, and closing later never shortens one.
-  if (to !== latest) {
-    const groups = new Map<string, Extract<Change, { type: "hours" }>>();
-    for (const h of open) {
-      const end = Math.max(h.from + 1, to < latest ? Math.min(h.to, to) : Math.max(h.to, to));
-      if (end === h.to) continue;
-      const key = `${h.from}-${end}`,
-        g = groups.get(key) ?? { type: "hours" as const, days: [], from: h.from, to: end };
-      g.days.push(h.d as 0);
-      groups.set(key, g);
-    }
-    changes.push(...groups.values());
-  }
-  if (stock) changes.push({ type: "stock", product: "all", percent: stock });
-  if (seats !== b.seats) changes.push({ type: "seats", count: seats });
-  if (rent) changes.push({ type: "rent", perWeek: Math.round(rentNow * (1 + rent / 100)) });
-  if (wage) changes.push({ type: "wage", perHour: Math.round(b.staff.wagePerHour * (100 + wage)) / 100 });
-  if (goods) changes.push({ type: "unitCost", product: "all", percent: goods });
-  if (visitors) changes.push({ type: "visitors", percent: visitors, because: "other" });
+  const changes = leverChanges(b, levers);
   const chosen = b.products.find((p) => p.id === product);
 
   return (
@@ -287,7 +258,7 @@ function Levers({
           <select
             id="lever-product"
             value={product}
-            onChange={(e) => setProduct(e.target.value)}
+            onChange={(e) => set({ product: e.target.value })}
             style={{ gridColumn: "2 / 4" }}
           >
             <option value="all">Everything</option>
@@ -306,7 +277,7 @@ function Levers({
             min={-25}
             max={25}
             value={percent}
-            onChange={(e) => setPercent(+e.target.value)}
+            onChange={(e) => set({ percent: +e.target.value })}
           />
           <output>
             {chosen
@@ -317,14 +288,19 @@ function Levers({
         <div className="lever">
           <span id="lever-staff">On shift</span>
           <span className="stepper" role="group" aria-labelledby="lever-staff">
-            <button type="button" aria-label="One fewer" disabled={staff <= 1} onClick={() => setStaff(staff - 1)}>
+            <button
+              type="button"
+              aria-label="One fewer"
+              disabled={staff <= 1}
+              onClick={() => set({ staff: staff - 1 })}
+            >
               −
             </button>
             <button
               type="button"
               aria-label="One more"
               disabled={staff >= MAX_STAFF}
-              onClick={() => setStaff(staff + 1)}
+              onClick={() => set({ staff: staff + 1 })}
             >
               +
             </button>
@@ -340,7 +316,7 @@ function Levers({
             max={24}
             step={latest % 1 ? 0.5 : 1}
             value={to}
-            onChange={(e) => setTo(+e.target.value)}
+            onChange={(e) => set({ to: +e.target.value })}
           />
           <output>{hourName(to)}</output>
         </div>
@@ -354,7 +330,7 @@ function Levers({
               max={50}
               step={5}
               value={stock}
-              onChange={(e) => setStock(+e.target.value)}
+              onChange={(e) => set({ stock: +e.target.value })}
             />
             <output>{signed(stock)}</output>
           </div>
@@ -370,7 +346,7 @@ function Levers({
                     type="button"
                     aria-label="Two fewer"
                     disabled={seats <= 1}
-                    onClick={() => setSeats(Math.max(1, seats - 2))}
+                    onClick={() => set({ seats: Math.max(1, seats - 2) })}
                   >
                     −
                   </button>
@@ -378,7 +354,7 @@ function Levers({
                     type="button"
                     aria-label="Two more"
                     disabled={seats >= 80}
-                    onClick={() => setSeats(seats + 2)}
+                    onClick={() => set({ seats: seats + 2 })}
                   >
                     +
                   </button>
@@ -386,7 +362,7 @@ function Levers({
                 <output>{seats}</output>
               </div>
             )}
-            <Percent id="lever-goods" label="Supplies" value={goods} most={30} onChange={setGoods} />
+            <Percent id="lever-goods" label="Supplies" value={goods} most={30} onChange={(goods) => set({ goods })} />
             <Percent
               id="lever-wage"
               label="Hourly pay"
@@ -394,7 +370,7 @@ function Levers({
               most={40}
               now={b.staff.wagePerHour}
               currency={b.currency}
-              onChange={setWage}
+              onChange={(wage) => set({ wage })}
             />
             {rentNow > 0 && (
               <Percent
@@ -404,10 +380,16 @@ function Levers({
                 most={50}
                 now={rentNow}
                 currency={b.currency}
-                onChange={setRent}
+                onChange={(rent) => set({ rent })}
               />
             )}
-            <Percent id="lever-visitors" label="Visitors" value={visitors} most={50} onChange={setVisitors} />
+            <Percent
+              id="lever-visitors"
+              label="Visitors"
+              value={visitors}
+              most={50}
+              onChange={(visitors) => set({ visitors })}
+            />
             <p className="note">
               Visitors change when a rival opens, an ad works or it rains. You choose how many, because nobody can
               predict that.

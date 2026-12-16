@@ -32,7 +32,7 @@ export const DOWN =
   /\b(cut\w*|lower\w*|reduc\w*|drop\w*|decreas\w*|discount\w*|cheaper|less expensive|charge less|down|slash\w*|off|sale)\b/;
 export const STAFF = String.raw`(?:staff|employees?|workers?|people|persons?|baristas?|cashiers?|stylists?|servers?|waiters?|hairdressers?|assistants?|helpers?|hands?|pair of hands|clerks?|cooks?|bakers?|barbers?|team members?)`;
 export const PART_OF_DAY =
-  /\b(mornings?|afternoons?|evenings?|lunch\s?times?|lunch|happy hour|off[- ]peak|peak|rush|between \d|from \d\S*\s*(?:am|pm)?\s*(?:to|until|till|-|–)\s*\d|(?:after|before) \d|after work)\b/;
+  /\b(mornings?|afternoons?|evenings?|lunch\s?times?|lunch|happy hour|off[- ]peak|peak|rush|between \d|from \d\S*\s*(?:am|pm)?\s*(?:to|until|till|-|–)\s*\d|(?:after|before) \d+(?:[:.]\d+)?\s*(?:am|pm)?|after work)\b/;
 
 const DAY: [RegExp, Weekday[]][] = [
   [/\bsun(day)?s?\b/, [0]],
@@ -188,3 +188,7 @@ export function timesIn(t: string, b: Business): { from: number; to: number } | 
     to = Math.min(last, part[2]);
   return to > from ? { from, to } : null;
 }
+
+/** "Rent goes up 500" does not say how often it is paid, and a share of it needs no period. */
+export const saysHowOften = (t: string) =>
+  /%|percent|\b(?:a|per|each|every)\s+(?:day|week|month|year)\b|\b(?:daily|weekly|monthly|yearly|annual)/.test(t);

@@ -231,6 +231,11 @@ export default function Proof() {
         {first.blind2.wrong} misreadings in the second set.
       </p>
       <p>
+        A later review went looking for everyday questions that still went wrong. It found {first.reviewed.quiet} that
+        were tested as something else without asking. They are fixed, and Foreshop now also asks when a day, a time, an
+        amount or a count in the question was not used.
+      </p>
+      <p>
         The rules now read or decline all {total} questions we have correctly. They were improved on those same
         questions, so the first scores are the fairer guide.
       </p>

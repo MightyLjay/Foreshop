@@ -85,6 +85,15 @@ describe("a guest's shop", () => {
     failing = "/decisions";
     expect(await moveToAccount()).toBe("/shop/s1");
   });
+  it("keeps a decision made with many sliders, whose description is long", () => {
+    keepTested("Raise all prices by 10%. ".repeat(20), [...changes]);
+    expect(readTested()).not.toBeNull();
+  });
+  it("drops the decision when another shop takes the place of the one it was tested in", () => {
+    keepTested("x", [...changes]);
+    saveLocal(draft);
+    expect(readTested()).toBeNull();
+  });
   it("forgets an old decision when nothing is being tested, and ignores damaged data", () => {
     keepTested("x", [...changes]);
     keepTested("", []);

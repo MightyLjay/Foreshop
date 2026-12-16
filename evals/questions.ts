@@ -427,6 +427,85 @@ export const OWNERS: Case[] = [
   { shop: "salon", ask: "rent drops by $50 a week", want: [{ type: "rent", perWeek: -50 }] },
 ];
 
+/** Questions a later review found were tested as something else, with the reading each one should have had. */
+export const REVIEWED: Case[] = [
+  { shop: "cafe", ask: "drop cake to 4", want: [to("cake-slice", 4)] },
+  { shop: "cafe", ask: "drop croissants by 1", want: [to("croissant", 2.4)] },
+  { shop: "salon", ask: "drop colour by 10", want: [to("colour", 68)] },
+  { shop: "cafe", ask: "3 baristas on saturdays", want: [{ type: "staffOn", days: [6], count: 3 }] },
+  { shop: "grocery", ask: "one cashier on sundays", want: [{ type: "staffOn", days: [0], count: 1 }] },
+  {
+    shop: "cafe",
+    ask: "have 1 barista on weekdays and 3 on saturdays",
+    want: [
+      { type: "staffOn", days: [1, 2, 3, 4, 5], count: 1 },
+      { type: "staffOn", days: [6], count: 3 },
+    ],
+  },
+  { shop: "cafe", ask: "half the staff on mondays", want: [{ type: "staffOn", days: [1], count: 1 }] },
+  { shop: "cafe", ask: "two baristas until noon then one", want: null },
+  { shop: "cafe", ask: "run with one barista after 4pm", want: null },
+  { shop: "cafe", ask: "stop serving sandwiches after 2", want: null },
+  {
+    shop: "cafe",
+    ask: "raise flat whites by 20 cents and croissants by 30",
+    want: [to("flat-white", 4.4), to("croissant", 3.7)],
+  },
+  {
+    shop: "cafe",
+    ask: "raise cake 50 cents and sandwiches 1",
+    want: [to("cake-slice", 5.3), to("sandwich", 8.5)],
+  },
+  { shop: "cafe", ask: "cut costs by 10%", want: null },
+  { shop: "cafe", ask: "lower my costs 5%", want: null },
+  { shop: "cafe", ask: "my competitor raised prices 10%", want: null },
+  { shop: "cafe", ask: "prepare 20% more croissants on saturdays", want: null },
+  { shop: "cafe", ask: "bake 10 more croissants on saturdays", want: null },
+  {
+    shop: "cafe",
+    ask: "lower tea to 2 on mondays",
+    want: [{ type: "offer", product: "tea", percent: -28.57, days: [1] }],
+  },
+  { shop: "cafe", ask: "second coffee half price", want: null },
+  { shop: "cafe", ask: "every 5th coffee half price", want: null },
+  { shop: "cafe", ask: "cake buy one get one half price", want: null },
+  {
+    shop: "cafe",
+    ask: "spend 600 on 3 new tables",
+    want: [
+      { type: "spend", amount: 600, per: "once", on: "new tables" },
+      { type: "seats", count: 24 },
+    ],
+  },
+  { shop: "salon", ask: "rent out a chair for 150 a week", want: null },
+  { shop: "cafe", ask: "my barista wants 18 an hour", want: [{ type: "wage", perHour: 18 }] },
+  {
+    shop: "salon",
+    ask: "work until 8 on thursdays with only one stylist",
+    want: [
+      { type: "hours", days: [4], from: 9, to: 20 },
+      { type: "staffOn", days: [4], count: 1 },
+    ],
+  },
+  { shop: "cafe", ask: "5% off this month", want: null },
+  { shop: "cafe", ask: "10% off on rainy days", want: null },
+  {
+    shop: "cafe",
+    ask: "make tea 10% cheaper for students in the mornings",
+    want: [{ type: "offer", product: "tea", percent: -10, from: 8, to: 11, group: "students", share: 0.15 }],
+  },
+  { shop: "cafe", ask: "open 8 to 8 every day", want: [{ type: "hours", days: all, from: 8, to: 20 }] },
+  { shop: "cafe", ask: "raise wages to 16 and prices by 3%", want: [{ type: "wage", perHour: 16 }, price("all", 3)] },
+  {
+    shop: "cafe",
+    ask: "add a vegan brownie at 4.50 that costs me 1.20",
+    want: [{ type: "addProduct", name: "Vegan Brownie", price: 4.5, unitCost: 1.2 }],
+  },
+  { shop: "cafe", ask: "milk goes up 15%", want: null },
+  { shop: "cafe", ask: "if 20 more people came a day", want: null },
+  { shop: "cafe", ask: "spend 100 a week on ads or cut prices 5%", want: null },
+];
+
 /** Written by someone who had not seen the rules. Only its first score is a fair one. */
 export const BLIND = blind as Case[];
 /** A second set by another writer, made after the rules had learned from the first. */

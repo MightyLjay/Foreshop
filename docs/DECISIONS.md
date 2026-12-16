@@ -41,3 +41,6 @@ Why things are the way they are, newest last. Change one by adding a new entry t
 37. **The server never trusts a saved decision.** A guest's decision is sent as a question and a change, and the server runs the test again before keeping it.
 38. **Deleting an account deletes shops only it owned.** A shop with another owner stays with them.
 39. **Browser tests run without 3D.** They show the floor plan, so they give the same result on a machine without a graphics chip.
+40. **Break-even counts what one more customer really adds.** Refines entry 28. Goods prepared in advance are already paid for, so an extra customer who buys one adds its whole price. Something bought once has to earn its price back within a year. Delivery has no single number of customers, because every order costs a fee, so the result says what share of the orders has to come from new people.
+41. **Every day, time, amount and count must be used.** Extends entry 29. A check compares the question with the finished test and asks when something in it is left over. It works whatever the cause of a misreading, so it also catches mistakes nobody has thought of yet.
+42. **Comparisons leave out anything paid for up front.** A weekly profit next to a one-off price would rank the wrong one first. Those decisions are tested on their own, where the time to earn the money back is shown.

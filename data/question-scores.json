@@ -41,9 +41,15 @@
       "declined": 0,
       "wrong": 0,
       "total": 60
+    },
+    "rules, reviewed set": {
+      "right": 34,
+      "declined": 0,
+      "wrong": 0,
+      "total": 34
     }
   },
-  "note": "The rules were improved using every set, so only the first run of each was on unseen questions. The tricky set was collected because the rules got all of it wrong. The blind set was written by someone who had not seen the rules.",
+  "note": "The rules were improved using every set, so only the first run of each was on unseen questions. The tricky and reviewed sets were collected because the rules got them wrong. The blind set was written by someone who had not seen the rules.",
   "firstRun": {
     "main": {
       "right": 57,
@@ -77,6 +83,13 @@
       "wrong": 8,
       "total": 60,
       "caught": 6
+    },
+    "reviewed": {
+      "right": 3,
+      "wrong": 30,
+      "total": 34,
+      "caught": 1,
+      "quiet": 29
     }
   }
 }

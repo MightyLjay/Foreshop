@@ -88,6 +88,8 @@ export const changeSchema = z.discriminatedUnion("type", [
   }),
 ]);
 export const changesSchema = z.array(changeSchema).min(1).max(16);
+/** Sliders write the question themselves, and sixteen changes take more words than a person would type. */
+export const LONGEST_QUESTION = 1500;
 
 /**
  * Last gate before the simulator. Whoever wrote the changes, a person, a rule or a language model,

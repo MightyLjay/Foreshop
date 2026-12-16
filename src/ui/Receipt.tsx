@@ -62,8 +62,14 @@ export function Receipt({
       )}
       {!flat && !small && (
         <p className="sub">
-          Most likely between <b>{money(about(p.low), c, true)}</b> and <b>{money(about(p.high), c, true)}</b> a week.{" "}
-          {odds(outcome)}
+          {about(p.low) === about(p.high) ? (
+            "This comes out the same in every simulated future, because it does not depend on how many customers come."
+          ) : (
+            <>
+              Most likely between <b>{money(about(p.low), c, true)}</b> and <b>{money(about(p.high), c, true)}</b> a
+              week. {odds(outcome)}
+            </>
+          )}
         </p>
       )}
       <table className="num">
@@ -202,7 +208,14 @@ function Spread({ outcome, currency }: { outcome: Outcome; currency: string }) {
 function Stakes({ outcome, changes, currency }: { outcome: Outcome; changes: Change[]; currency: string }) {
   const e = breakEven(outcome),
     text = breakEvenOf(outcome, changes, currency);
-  if (!e || !text) return null;
+  if (!text) return null;
+  if (!e)
+    return (
+      <section>
+        <h3>What has to be true</h3>
+        <p>{text}</p>
+      </section>
+    );
   const pts = [0, e.needed, e.low, e.high],
     pad = Math.max(3, (Math.max(...pts) - Math.min(...pts)) * 0.14);
   const lo = Math.min(...pts) - pad,

@@ -74,9 +74,9 @@ export function Day() {
       : ended
         ? `${WEEKDAY_NAMES[story.weekday]} is over`
         : changed
-          ? moments.length
-            ? "The same customers visit both shops"
-            : "Both shops have the same day. Nothing in this change reaches a customer"
+          ? story.before.served === story.after.served && story.before.revenue === story.after.revenue
+            ? "Both shops have the same day. Nothing in this change reaches a customer"
+            : "The same customers visit both shops"
           : "Your shop on an ordinary day";
   return (
     <section className="card day" aria-label="The simulated day">

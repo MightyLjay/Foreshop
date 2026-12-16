@@ -263,11 +263,12 @@ export async function removePerson(d: Db, userId: string, shopId: string, person
   // Anyone may leave. Only an owner may remove somebody else.
   await shopFor(d, userId, shopId, personId === userId ? "viewer" : "owner");
   await d.transaction(async (t) => {
+    // Taken by everything that removes an owner, so two of them can never both leave at once.
+    await t.select({ id: shops.id }).from(shops).where(eq(shops.id, shopId)).for("update");
     const owners = await t
       .select({ id: members.userId })
       .from(members)
-      .where(and(eq(members.shopId, shopId), eq(members.role, "owner")))
-      .for("update");
+      .where(and(eq(members.shopId, shopId), eq(members.role, "owner")));
     if (owners.length === 1 && owners[0]!.id === personId)
       throw new Refused(409, "A shop needs at least one owner. Add another owner first, or delete the shop.");
     await t

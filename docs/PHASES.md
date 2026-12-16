@@ -259,7 +259,7 @@ A review of the whole system found that some answers could not be believed: almo
 - **An account page** to change the password, which signs out every other device, or to delete the account.
 - **Links that explain themselves.** A shared report shows its question and answer in a chat preview.
 - **Security headers,** including a policy that stops scripts from other sites, and pages for errors and wrong addresses.
-- **Checks on every push.** GitHub runs the types, the tests against a real Postgres server, the 306 questions, the build, and a visitor's path in a real browser.
+- **Checks on every push.** GitHub runs the types, the tests against a real Postgres server, the 340 questions, the build, and a visitor's path in a real browser.
 
 **Found and fixed**
 - People who arrived together stood in the same spot in the line, and the next customer stepped up before the last one had left the till.
@@ -267,6 +267,15 @@ A review of the whole system found that some answers could not be believed: almo
 - A saved decision that was too close to call was shown in red.
 - Several servers starting together could set up the database at the same time.
 - Charts grew too large on tablets, and marks on the timeline could cover each other.
+
+**Found by a final review and fixed**
+- 29 everyday questions were tested as something else without asking, such as "3 baristas on Saturdays" read as three more. Any day, time, amount or count that the test does not use now leads to "Do you mean…?".
+- The slider for rent and bills sent the whole new bill as an extra cost.
+- The break-even point was wrong for shops that prepare goods in advance, ignored the price of a new machine, and moved with the number of delivery orders that was assumed.
+- "5% cheaper or a new machine?" was ranked without the cost of the machine. Such comparisons are now refused, with the reason.
+- A decision set with many sliders could not be saved, because its description was too long.
+- If saving the shop failed right after signing up, trying again asked to sign up a second time.
+- Two owners deleting their accounts at the same moment could leave a shop that nobody owned.
 
 **Checked**
 - Ten pages at four widths, with no accessibility problems found by axe and no sideways scrolling.

@@ -102,9 +102,10 @@ export async function deleteAccount(d: Db, userId: string, password: string): Pr
         .select({ id: members.shopId })
         .from(members)
         .where(and(eq(members.userId, userId), eq(members.role, "owner")))
-        .for("update")
     ).map((m) => m.id);
     if (mine.length) {
+      // Two owners leaving at the same moment take turns, so the second one sees that nobody else is left.
+      await t.select({ id: shops.id }).from(shops).where(inArray(shops.id, mine)).orderBy(shops.id).for("update");
       const shared = await t
         .select({ id: members.shopId })
         .from(members)

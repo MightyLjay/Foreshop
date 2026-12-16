@@ -2,6 +2,12 @@ import type { Business, Change } from "@/engine";
 import { groupName } from "./describe";
 import { price } from "./money";
 
+/** Every change of price carries one of these, because price reactions are the least proven part. */
+const aboutPrice = (move: number) =>
+  Math.abs(move) > 0.15
+    ? "This price change is larger than any we could check against real sales, so treat the result as a rough guide."
+    : "Price reactions are the least proven part. Foreshop has been checked against two real price changes and got the direction of one wrong, so change prices in small steps and watch your customer numbers.";
+
 /** Plain-language warnings about the parts of a test that rest on assumptions, not evidence. */
 export function cautions(b: Business, changes: Change[]): string[] {
   const notes = new Set<string>();
@@ -11,11 +17,7 @@ export function cautions(b: Business, changes: Change[]): string[] {
       case "priceTo": {
         const p = c.type === "priceTo" ? b.products.find((x) => x.id === c.product) : undefined;
         const move = c.type === "price" ? c.percent / 100 : p ? c.price / p.price - 1 : 0;
-        notes.add(
-          Math.abs(move) > 0.15
-            ? "This price change is larger than any we could check against real sales, so treat the result as a rough guide."
-            : "Price reactions are the least proven part. Foreshop has been checked against two real price changes and got the direction of one wrong, so change prices in small steps and watch your customer numbers.",
-        );
+        notes.add(aboutPrice(move));
         break;
       }
       case "hours":
@@ -47,6 +49,11 @@ export function cautions(b: Business, changes: Change[]): string[] {
         notes.add("How many regulars would accept something else instead is an assumption.");
         break;
       case "offer":
+        // A higher price at certain times pulls nobody in, so it is a price rise and not an offer.
+        if (c.percent > 0) {
+          notes.add(aboutPrice(c.percent / 100));
+          break;
+        }
         if (c.twoForOne) notes.add("We assume two for one pulls people in about as strongly as a 25% price cut.");
         if (c.group && c.guessed)
           notes.add(

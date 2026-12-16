@@ -15,6 +15,7 @@ const week = z.object({
   moved: n,
   waitMinutes: n,
   goodsCost: n,
+  prepaid: n.default(0),
   wasteCost: n,
   wages: n,
   fixed: n,

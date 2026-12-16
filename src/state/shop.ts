@@ -230,6 +230,8 @@ export const useShop = create<State>((set, get) => ({
     if (!shop) return;
     const mine = ++search,
       options = optionsFor(shop.business, goal);
+    // The day may be standing still for a conversation, which this ends.
+    release();
     set({ finding: { goal, options }, tab: "result", picked: null, touring: false, error: null });
     try {
       for (const [i, o] of options.entries()) {

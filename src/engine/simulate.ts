@@ -18,6 +18,7 @@ export interface WeekNumbers {
   moved: number;
   waitMinutes: number;
   goodsCost: number;
+  prepaid: number;
   wasteCost: number;
   wages: number;
   fixed: number;
@@ -210,6 +211,7 @@ function emptyWeek(): WeekNumbers {
     moved: 0,
     waitMinutes: 0,
     goodsCost: 0,
+    prepaid: 0,
     wasteCost: 0,
     wages: 0,
     fixed: 0,
@@ -217,7 +219,18 @@ function emptyWeek(): WeekNumbers {
   };
 }
 
-const SUMS = ["profit", "revenue", "served", "gained", "moved", "goodsCost", "wasteCost", "wages", "fixed"] as const;
+const SUMS = [
+  "profit",
+  "revenue",
+  "served",
+  "gained",
+  "moved",
+  "goodsCost",
+  "prepaid",
+  "wasteCost",
+  "wages",
+  "fixed",
+] as const;
 
 function add(week: WeekNumbers, day: DayTotals, weeks: number) {
   for (const k of SUMS) week[k] += day[k] / weeks;

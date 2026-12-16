@@ -155,6 +155,8 @@ export interface DayTotals {
   served: number;
   revenue: number;
   goodsCost: number;
+  /** The part of `goodsCost` that is already paid for however many people come: goods prepared in advance, with enough left over for a few more. */
+  prepaid: number;
   wasteCost: number;
   wages: number;
   fixed: number;

@@ -3,7 +3,7 @@ import { applyChanges, LEAVE_REASONS } from "@/engine";
 import { cautions } from "./cautions";
 import { describeAll } from "./describe";
 import { about, money, price } from "./money";
-import { breakEven, breakEvenText, isBet, isDecision, onceOver, paybackText } from "./worth";
+import { breakEven, breakEvenText, deliveryText, isBet, isDecision, onceOver, paybackText, worthOf } from "./worth";
 
 /**
  * Everything that may be said about a result. The template below and the language model both work
@@ -200,7 +200,9 @@ export function brief(o: Outcome, b: Business, changes: Change[]) {
 export function breakEvenOf(o: Outcome, changes: Change[], currency: string): string | null {
   const total = onceOver(o, changes);
   if (total !== null)
-    return `An average customer leaves you ${price((o.after.revenue - o.after.goodsCost) / o.after.served, currency)} after the cost of goods. So this has to bring about ${total.toLocaleString("en-US")} people who would not have come otherwise, in total.`;
+    return `An average customer adds ${price(worthOf(o.after), currency)} to your profit. So this has to bring about ${total.toLocaleString("en-US")} people who would not have come otherwise, in total.`;
+  const delivered = deliveryText(o, changes, currency);
+  if (delivered) return delivered;
   const e = isDecision(changes) && !tiny(o) ? breakEven(o) : null;
   return e ? breakEvenText(e, changes) : null;
 }

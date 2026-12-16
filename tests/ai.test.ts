@@ -8,7 +8,7 @@ import { explainResult, readQuestion, talk, type Context } from "@/server/ai";
 import type { Db } from "@/server/db";
 import { testDb } from "./db";
 import { gemini, type Model } from "@/server/gemini";
-import { BLIND, BLIND2, CASES, FRESH, HELD_OUT, matches, MISREAD, OWNERS } from "../evals/questions";
+import { BLIND, BLIND2, CASES, FRESH, HELD_OUT, matches, MISREAD, OWNERS, REVIEWED } from "../evals/questions";
 
 const cafe = SAMPLES.cafe!;
 const raise: Change[] = [{ type: "price", product: "all", percent: 10 }];
@@ -35,7 +35,7 @@ function fake(answer: unknown | (() => unknown)) {
 
 describe("reading questions without AI", () => {
   it("reads every question in all sets", () => {
-    for (const c of [...CASES, ...HELD_OUT, ...MISREAD, ...FRESH, ...OWNERS, ...BLIND, ...BLIND2]) {
+    for (const c of [...CASES, ...HELD_OUT, ...MISREAD, ...FRESH, ...OWNERS, ...BLIND, ...BLIND2, ...REVIEWED]) {
       const r = parseQuestion(c.ask, SAMPLES[c.shop]!);
       expect(matches(r.ok ? r.changes : null, c.want), c.ask).toBe(true);
     }
@@ -96,6 +96,39 @@ describe("asking before testing", () => {
     for (const q of ["raise all prices by 10% during the marathon", "raise the flat white by 5% and juggle 3 oranges"])
       expect(read(q), q).toMatchObject({ ok: true, sure: false });
   });
+  it("asks when a day, a time, an amount or a count was not used", () => {
+    for (const q of [
+      "hire a barista at 18 an hour",
+      "rent goes up 500",
+      "raise tea by 5% on 3 counts",
+      "a 2500 coffee machine that is 25% faster",
+      "open 8 to 8 every day",
+      "raise croissants by 30",
+    ])
+      expect(read(q), q).toMatchObject({ ok: true, sure: false });
+  });
+  it("says how it read an amount without a period", () => {
+    expect(read("rent goes up 500")).toMatchObject({
+      ok: true,
+      sure: false,
+      note: expect.stringContaining("for a month"),
+    });
+    expect(read("rent goes up 500 a month")).not.toHaveProperty("note");
+  });
+  it("does not ask about numbers that only repeat the change", () => {
+    for (const q of [
+      "raise tea from $2.80 to $3.20",
+      "open sundays 10 to 3 with 2 people on",
+      "my rent is going up 250 a month",
+      "buy 9 get the 10th free for 40% of my customers",
+      "close an hour earlier on fridays",
+      "stay open 30 minutes longer",
+      "bake 10 more croissants",
+      "add 4 tables",
+      "pay baristas 2 more an hour",
+    ])
+      expect(read(q), q).toMatchObject({ ok: true, sure: true });
+  });
   it("asks when it filled in a number of its own", () =>
     expect(read("10% off for students")).toMatchObject({
       ok: true,
@@ -103,7 +136,7 @@ describe("asking before testing", () => {
       changes: [{ share: 0.15, guessed: true }],
     }));
   it("never misreads a question without asking first", () => {
-    for (const c of [...CASES, ...HELD_OUT, ...MISREAD, ...FRESH, ...OWNERS, ...BLIND, ...BLIND2]) {
+    for (const c of [...CASES, ...HELD_OUT, ...MISREAD, ...FRESH, ...OWNERS, ...BLIND, ...BLIND2, ...REVIEWED]) {
       const r = parseQuestion(c.ask, SAMPLES[c.shop]!);
       if (r.ok && r.sure) expect(matches(r.changes, c.want), c.ask).toBe(true);
     }

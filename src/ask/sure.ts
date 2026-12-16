@@ -1,5 +1,5 @@
-import type { Business, Change } from "@/engine";
-import { NUM, productsIn, STAFF, stem } from "./words";
+import { staffOn, type Business, type Change } from "@/engine";
+import { daysIn, NUM, num, productsIn, saysHowOften, STAFF, stem } from "./words";
 
 /** Words that carry no condition of their own, so skipping them never changes what is tested. */
 const HARMLESS = new Set(
@@ -42,6 +42,134 @@ function dropped(t: string, b: Business, changes: Change[]): string[] {
   return [...products.map((p) => p.name.toLowerCase()), ...shares.map((m) => m[0])];
 }
 
+/** Equal up to rounding, which grows a little when a monthly amount is kept as a weekly one. */
+const near = (a: number, b: number) => Math.abs(a - b) < Math.max(0.011, Math.abs(b) / 1000);
+/** A clock time can be said as 3 or as 15. */
+const clock = (h: number) => [h, h % 12, Math.floor(h), Math.floor(h % 12), ...(h === 24 ? [12] : [])];
+
+/** Every number an owner could have said to mean this change: the new amount, the step, or the same thing in other units. */
+function numbersFor(c: Change, b: Business): number[] {
+  const p = "product" in c ? b.products.find((x) => x.id === c.product) : undefined;
+  const steps = (now: number, then: number) => [then, Math.abs(then - now)];
+  switch (c.type) {
+    case "price":
+    case "visitors":
+    case "unitCost":
+      return [Math.abs(c.percent)];
+    case "speed":
+      return [c.percent, 2];
+    case "priceTo":
+      // "From 2.80 to 3.20" also names the old price.
+      return [...steps(p?.price ?? c.price, c.price), p?.price ?? c.price];
+    case "hours":
+      return [
+        ...clock(c.from),
+        ...clock(c.to),
+        c.to - c.from,
+        ...c.days.flatMap((d) => {
+          const h = b.open[d];
+          return h ? [Math.abs(c.from - h.from), Math.abs(c.to - h.to)].flatMap((x) => [x, x * 60]) : [];
+        }),
+        ...(c.days.length === 7 ? [7] : []),
+        ...(c.from % 1 ? [(c.from % 1) * 60] : []),
+        ...(c.to % 1 ? [(c.to % 1) * 60] : []),
+      ];
+    case "close":
+    case "removeProduct":
+      return [];
+    case "staff":
+      return [...steps(b.staff.count, c.count), Math.round(Math.abs(c.count / b.staff.count - 1) * 100)];
+    case "staffOn":
+      return c.days.flatMap((d) => steps(staffOn(b, d), c.count));
+    case "seats":
+      return steps(b.seats, c.count).flatMap((x) => [x, x / 2]);
+    case "stock": {
+      const made = p?.dailyStock ?? 0;
+      return [
+        Math.abs(c.percent),
+        Math.round(made * (1 + c.percent / 100)),
+        Math.round((made * Math.abs(c.percent)) / 100),
+      ];
+    }
+    case "addProduct":
+      return [c.price, c.unitCost, ...(c.name.match(/\d+/g) ?? []).map(Number)];
+    case "offer": {
+      const every = Math.round(100 / Math.abs(c.percent));
+      return [
+        Math.abs(c.percent),
+        (c.share ?? 0) * 100,
+        ...(c.from === undefined ? [] : clock(c.from)),
+        ...(c.to === undefined ? [] : clock(c.to)),
+        ...(c.group === "loyalty" ? [every, every - 1, 1] : []),
+        ...(c.twoForOne ? [1, 2] : []),
+        ...(p ? steps(p.price, p.price * (1 + c.percent / 100)) : []),
+      ];
+    }
+    case "spend":
+      return [c.amount, c.amount / 7, (c.amount * 52.14) / (c.per === "month" ? 1 : 12), c.amount * 52.14];
+    case "wage":
+      return [...steps(b.staff.wagePerHour, c.perHour), Math.abs(c.perHour / b.staff.wagePerHour - 1) * 100];
+    case "rent": {
+      const week = Math.abs(c.perWeek);
+      return [week, week / 7, (week * 52.14) / 12, week * 52.14, (week / (b.fixedCostPerDay * 7)) * 100];
+    }
+    case "delivery":
+      return [c.orders, c.fee];
+  }
+}
+
+/**
+ * Numbers, days and times in the question that the changes do not account for. This catches a
+ * misreading whatever its cause: "one barista after 4 pm" read as a change for the whole day leaves
+ * the 4 unexplained, so the owner is asked first.
+ */
+export function unexplained(t: string, b: Business, changes: Change[]): string[] {
+  const could = changes.flatMap((c) => numbersFor(c, b));
+  const said = [
+    ...t.matchAll(
+      new RegExp(
+        String.raw`(?<![\w.:])(\d+)(?:[:.](\d+))?\s*(cents?\b|c\b|p\b|pence\b|st\b|nd\b|rd\b|th\b|hours?\b|minutes?\b)?|\b(${NUM})\s+(?=(?:more |extra |new |fewer |less )?(?:${STAFF}|seats?|tables?|chairs?|hours?)\b)`,
+        "g",
+      ),
+    ),
+  ];
+  const numbers = said.filter((m) => {
+    // "With 2 people on" may only repeat what is already true.
+    const crew = new RegExp(`^\\s*${STAFF}\\b`).test(t.slice(m.index + m[0].length));
+    if (crew && near(b.staff.count, num(m[4] ?? m[1]))) return false;
+    if (m[4]) return !/^(?:an?|another)$/.test(m[4]) && !could.some((x) => near(x, num(m[4])));
+    const whole = Number(m[1]),
+      full = m[2] === undefined ? whole : Number(`${m[1]}.${m[2]}`);
+    const meant = /^(?:c|p)/.test(m[3] ?? "")
+      ? [full / 100]
+      : m[2] === undefined
+        ? [whole]
+        : [full, whole + Number(m[2]) / 60];
+    return !meant.some((v) => could.some((x) => near(x, v)));
+  });
+  // "Open all day, 24 hours, 7 days a week" says nothing a set of hours does not.
+  const always = /\b24\s*(?:\/\s*7|hours?)\b|\b(?:7|seven) days\b/.test(t);
+  const covered = new Set(changes.flatMap((c) => ("days" in c && c.days ? c.days : [])));
+  const only = /\b(?:only|just)\b/.test(t) && changes.some((c) => c.type === "close");
+  const closing = changes.some((c) => c.type === "close") || /\bclos\w*\b/.test(t);
+  const days = always || only ? [] : daysIn(t).filter((d) => !covered.has(d) && !(closing && !b.open[d]));
+  // "Open 8 to 8 every day" may or may not include the day the shop is closed now.
+  const named = daysIn(t);
+  const extra = changes.some((c) => c.type === "hours" && c.days.some((d) => !b.open[d] && !named.includes(d)));
+  // A price three times higher or lower is more likely a misread number than a plan.
+  const wild = changes.filter((c) => {
+    const p = c.type === "priceTo" ? b.products.find((x) => x.id === c.product) : undefined;
+    return c.type === "priceTo" && p && (c.price > p.price * 2.5 || c.price < p.price * 0.4);
+  });
+  return [
+    ...(always ? [] : numbers.map((m) => m[0].trim())),
+    ...days.map((d) => `day ${d}`),
+    ...(extra ? ["every day"] : []),
+    ...wild.map(() => "price"),
+    ...(!saysHowOften(t) && changes.some((c) => c.type === "rent") ? ["how often"] : []),
+  ];
+}
+
 /** Words nothing in the reading explains. Any of them might be a condition that was missed. */
 export function leftOver(t: string, b: Business, changes: Change[]): string[] {
   const names = new Set(
@@ -55,6 +183,7 @@ export function leftOver(t: string, b: Business, changes: Change[]): string[] {
   );
   return [
     ...dropped(t, b, changes),
+    ...unexplained(t, b, changes),
     ...t
       .split(/[^a-z0-9à-ÿ]+/)
       .filter(

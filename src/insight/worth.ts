@@ -1,4 +1,4 @@
-import type { Change, Outcome } from "@/engine";
+import type { Change, Outcome, WeekNumbers } from "@/engine";
 import { money, price } from "./money";
 
 /**
@@ -14,23 +14,39 @@ export interface BreakEven {
   low: number;
   high: number;
   today: number;
+  /** What was paid once. The break-even point then earns it back within a year. */
+  once: number;
 }
+
+/** Costs that are already paid for, however many people come. Results saved before this was measured do not have it. */
+const prepaid = (w: WeekNumbers) => w.prepaid ?? 0;
+/** What one average customer adds to the profit: what they spend, minus the goods that had to be bought or made for them. */
+export const worthOf = (w: WeekNumbers) => (w.served > 0 ? (w.revenue - w.goodsCost + prepaid(w)) / w.served : 0);
+
+const SAME_CUSTOMER = new Set<Change["type"]>(["visitors", "spend", "wage", "rent"]);
 
 export function breakEven(o: Outcome): BreakEven | null {
   const { before: x, after: y, servedChange: s } = o;
-  if (x.served < 1 || y.served < 1) return null;
-  const worth = (w: typeof x) => (w.revenue - w.goodsCost) / w.served;
-  // Wages, waste, rent and bills do not depend on how many people come.
-  const extra = y.wages + y.wasteCost + y.fixed - (x.wages + x.wasteCost + x.fixed);
-  const each = worth(y);
+  const { changes } = o.scenario;
+  // Delivery fees rise with every order, so there is no single number of customers to reach. See `deliveryText`.
+  if (x.served < 1 || y.served < 1 || changes.some((c) => c.type === "delivery")) return null;
+  // An ad, a new rent or better pay leaves what one customer is worth alone. Measuring it again in a busier shop
+  // would only add noise, which counts for every customer of the week.
+  const alike = changes.every((c) => SAME_CUSTOMER.has(c.type));
+  // These stay the same however many people come: wages, rent, bills, and everything prepared in advance, sold or not.
+  const steady = (w: typeof x) => w.wages + w.fixed + (alike ? 0 : w.wasteCost + prepaid(w));
+  const once = isBet(changes) ? 0 : paidOnce(changes);
+  const extra = steady(y) - steady(x) + once / 52;
+  const each = worthOf(alike ? x : y);
   // When every sale loses money, no number of customers can make up for it.
   if (each <= 0) return null;
   return {
-    needed: (x.served * worth(x) + extra) / each - x.served,
+    needed: (x.served * worthOf(x) + extra) / each - x.served,
     expected: s.likely,
     low: s.low,
     high: s.high,
     today: x.served,
+    once,
   };
 }
 
@@ -58,10 +74,26 @@ export function breakEvenText(e: BreakEven, changes: Change[] = []): string {
   if (onlyCosts(changes) && needed > 0)
     return `To cover it you would need about ${people(needed, "more ")} a week, which is ${share(needed, e.today)} more than today.`;
   if (onlyCosts(changes)) return `You could lose about ${people(needed)} a week and still be no worse off.`;
-  if (needed === 0) return `It pays as long as you keep the customers you have. ${guess}`;
+  const pays = e.once ? "It earns its price back within a year" : "It pays";
+  if (needed === 0) return `${pays} as long as you keep the customers you have. ${guess}`;
   if (needed < 0)
-    return `It pays as long as you lose fewer than ${people(needed)} a week, which is ${share(needed, e.today)} of them. ${guess}`;
-  return `It pays only with at least ${people(needed, "more ")} a week, which is ${share(needed, e.today)} more than today. ${guess}`;
+    return `${pays} as long as you lose fewer than ${people(needed)} a week, which is ${share(needed, e.today)} of them. ${guess}`;
+  return `${pays} only with at least ${people(needed, "more ")} a week, which is ${share(needed, e.today)} more than today. ${guess}`;
+}
+
+/**
+ * What has to be true for delivery to pay. An order from somebody new earns a little, and an order from
+ * somebody who would have walked in only costs the fee, so what counts is how many are new.
+ */
+export function deliveryText(o: Outcome, changes: Change[], currency: string): string | null {
+  const [c] = changes;
+  if (changes.length !== 1 || c?.type !== "delivery" || o.before.served < 1) return null;
+  const order = o.before.revenue / o.before.served,
+    fee = (order * c.fee) / 100,
+    worth = worthOf(o.before);
+  if (fee >= worth)
+    return `An average order of ${price(order, currency)} would lose money after the ${c.fee}% fee, so delivery cannot pay at these prices.`;
+  return `An average order of ${price(order, currency)} earns you ${price(worth - fee, currency)} after the ${c.fee}% fee. An order from somebody who would have walked in anyway only costs you the fee. So it pays as long as more than ${Math.ceil((fee / worth) * 100)}% of the orders come from new people.`;
 }
 
 /** What is paid once, such as a new machine. */
@@ -89,7 +121,7 @@ export function paybackText(o: Outcome, changes: Change[], currency: string): st
 export const isBet = (changes: Change[]) => changes.length > 0 && changes.every((c) => c.type === "spend");
 /** Customers a one-off payment has to bring in all, before it has earned itself back. */
 export function onceOver(o: Outcome, changes: Change[]): number | null {
-  const each = o.after.served ? (o.after.revenue - o.after.goodsCost) / o.after.served : 0;
+  const each = worthOf(o.after);
   return isBet(changes) && changes.every((c) => c.type === "spend" && c.per === "once") && each > 0
     ? Math.ceil(paidOnce(changes) / each)
     : null;
