@@ -4,7 +4,8 @@ import { explain } from "@/insight";
 import { draftFrom, toBusiness } from "@/insight/draft";
 import { KINDS } from "@/insight/kinds";
 import { boardText } from "@/scene/Dressing";
-import { along, buildPlan, ROOM, seatsShown, STYLES } from "@/scene/plan";
+import { STYLES } from "@/insight/style";
+import { along, buildPlan, ROOM, seatsShown } from "@/scene/plan";
 
 const shop = SAMPLES.cafe!;
 const after = (...changes: Change[]) => applyChanges(shop, changes);

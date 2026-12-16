@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { STYLES, buildPlan } from "@/scene/plan";
+import { STYLES } from "@/insight/style";
+import { buildPlan } from "@/scene/plan";
 import { BLOCK, buildTown, HOUSE, PARK, PARK_LAMPS, planCars, planHouses, planPark, planTrees } from "@/scene/layout";
 
 const houses = planHouses();

@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { applyChanges, type Belief, type Business, type Change, type DayStory, type Outcome, type Side, type Visit, type Weekday } from "@/engine";
 import { explain, optionsFor, type Explanation, type Goal, type Option } from "@/insight";
 import { meetingKey, nextToMeet } from "@/insight/meet";
-import type { ShopStyle } from "@/scene/plan";
+import type { ShopStyle } from "@/insight/style";
 import { explainBetter } from "@/ask/client";
 import { clock, hold, play, release } from "./clock";
 import { playDay, runTest, tryOption } from "./sim";

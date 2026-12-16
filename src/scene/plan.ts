@@ -1,4 +1,5 @@
-import { COLORS, displayModel, pick, type GoodsKind } from "./goods-kinds";
+import type { GoodsKind, ShopStyle } from "@/insight/style";
+import { COLORS, displayModel, pick } from "./wares";
 
 /**
  * A shop plan says where everything stands. It is plain data, so a plan can be built by code,
@@ -6,7 +7,6 @@ import { COLORS, displayModel, pick, type GoodsKind } from "./goods-kinds";
  * Units are metres. The shopfront is at z = 0, indoors is negative z, the street is positive z.
  */
 export type Vec2 = [x: number, z: number];
-export type Service = "counter" | "aisles" | "chairs";
 
 export interface Spot { at: Vec2; face: number; sit?: boolean; via?: Vec2[]; seatHeight?: number }
 export interface Station { customer: Spot; staff: Spot }
@@ -15,17 +15,6 @@ export interface CounterBox { x: number; z: number; w: number; d: number; h: num
 export interface Goods { product: number; model: string; scale: number; spots: [number, number, number, number?][]; colors?: readonly string[] }
 /** A product that is prepared in advance, so it stands on display and can run out. */
 export interface Stocked { index: number; name: string }
-
-export interface ShopStyle {
-  service: Service;
-  floor: "herringbone_parquet" | "laminate_floor_02" | "floor_tiles_06";
-  backWall: "long_white_tiles" | "beige_wall_001" | "whitewashed_brick" | "oak_veneer_01";
-  wallTint: string;
-  counter: "oak_veneer_01" | "natural_walnut_veneer" | "marble_01";
-  greenery: number;
-  /** Left out, it is baked goods behind a counter and food on shelves. */
-  goods?: GoodsKind;
-}
 
 export interface ShopPlan {
   width: number; depth: number; height: number;
@@ -43,12 +32,6 @@ export interface ShopPlan {
   lamps: Vec2[];
   board: { x: number; y: number; z: number; w: number; h: number };
 }
-
-export const STYLES: Record<string, ShopStyle> = {
-  cafe: { service: "counter", floor: "herringbone_parquet", backWall: "long_white_tiles", wallTint: "#e4ddcf", counter: "natural_walnut_veneer", greenery: 3 },
-  grocery: { service: "aisles", floor: "floor_tiles_06", backWall: "whitewashed_brick", wallTint: "#eef0ec", counter: "oak_veneer_01", greenery: 1 },
-  salon: { service: "chairs", floor: "laminate_floor_02", backWall: "beige_wall_001", wallTint: "#e5d8d1", counter: "marble_01", greenery: 2 },
-};
 
 export const MAX_VISIBLE_STAFF = 6;
 /** Seats that fit inside, and on the pavement in front. */

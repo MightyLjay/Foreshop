@@ -1,7 +1,3 @@
-/** What a shop sells, which decides what stands on its shelves. */
-export const GOODS_KINDS = ["bakery", "meals", "ices", "tea", "bottles", "food", "books", "clothes", "plants", "boxes", "gifts"] as const;
-export type GoodsKind = (typeof GOODS_KINDS)[number];
-
 /** What goes on display for a product, judged by its name. */
 const BY_NAME: [RegExp, string][] = [
   [/croissant|pastr|danish|empanada/i, "croissant"],

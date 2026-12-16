@@ -1,4 +1,4 @@
-import type { ShopStyle } from "@/scene/plan";
+import type { ShopStyle } from "./style";
 
 /** [name, price in dollars, cost as a share of price, popularity 1 to 10, seconds to serve, prepared each day] */
 type Item = [string, number, number, number, number, number?];

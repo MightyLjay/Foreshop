@@ -1,4 +1,4 @@
-import { pick } from "./goods-kinds";
+import { pick } from "./wares";
 import type { ShopPlan, Prop } from "./plan";
 import type { Body } from "./walk";
 

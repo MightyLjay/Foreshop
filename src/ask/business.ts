@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { Business, Weekday } from "@/engine";
-import { GOODS_KINDS } from "@/scene/goods-kinds";
-import type { ShopStyle } from "@/scene/plan";
+import { GOODS_KINDS, type ShopStyle } from "@/insight/style";
 
 const amount = z.number().finite().min(0).max(1_000_000);
 const name = z.string().trim().min(1).max(60);

@@ -1,5 +1,5 @@
 import { SAMPLES } from "@/engine";
-import { STYLES } from "@/scene/plan";
+import { STYLES } from "@/insight/style";
 import { Experience } from "@/ui/Experience";
 import { GuestNav } from "@/ui/GuestNav";
 

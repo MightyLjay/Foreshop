@@ -7,7 +7,7 @@ import { clock, dusk } from "@/state/clock";
 import { stockLeft, type Actor } from "./crowd";
 import { box, drawTexture, fuse, type Piece, glassMaterial, outdoorPaint, paint, useRelease, useSurface } from "./materials";
 import { Props, Repeat } from "./Models";
-import { pick } from "./goods-kinds";
+import { pick } from "./wares";
 import { People } from "./People";
 import { PAINT } from "./views";
 import type { Thought } from "./walk";

@@ -13,6 +13,8 @@ export interface Actor {
   seat: Spot | null;
   browse: Spot | null;
   side: 1 | -1;
+  /** When the same member of staff starts on the next customer. */
+  nextAt: number;
 }
 
 export interface Goal { phase: Phase; spot: Spot }
@@ -24,6 +26,8 @@ export const THOUGHTS: Record<LeaveReason, string> = {
 
 export function castActors(day: DayResult, plan: ShopPlan): Actor[] {
   const freeAt = plan.seats.map(() => 0);
+  const served = day.visits.filter((v) => v.serveEnd > v.serveStart).sort((a, b) => a.serveStart - b.serveStart);
+  const nextAt = new Map(served.map((v, i) => [v, served.slice(i + 1).find((w) => w.server === v.server)?.serveStart ?? Infinity]));
   return day.visits.map((visit) => {
     const key = visit.customer.seed;
     let seat: Spot | null = null;
@@ -38,13 +42,15 @@ export function castActors(day: DayResult, plan: ShopPlan): Actor[] {
       }
     }
     return {
-      visit, seat,
+      visit, seat, nextAt: nextAt.get(visit) ?? Infinity,
       browse: plan.browse.length ? (plan.browse[hash(key, 6) % plan.browse.length] ?? null) : null,
       side: hash(key, 7) % 2 ? 1 : -1,
     };
   });
 }
 
+/** Real seconds it takes to walk from the pavement to the line. */
+const WALK_IN = 3.2;
 const SLOT = 0.62;
 const DOOR_OUTSIDE = 0.9;
 
@@ -54,7 +60,7 @@ const DOOR_OUTSIDE = 0.9;
  */
 export function goalAt(a: Actor, t: number, rate: number, plan: ShopPlan, queuePlace: number): Goal {
   const v = a.visit;
-  const walkIn = 3.2 * rate;
+  const walkIn = WALK_IN * rate;
   const look = a.browse && v.reason !== "closed" ? 5 * rate : 0;
   const hesitate = 2.6 * rate;
   const outside: Spot = { at: [plan.width * 0.75 * a.side + plan.doorX * 0.2, 1.7], face: 0 };
@@ -62,7 +68,7 @@ export function goalAt(a: Actor, t: number, rate: number, plan: ShopPlan, queueP
 
   if (t < v.arrive - walkIn - look) return away;
   if (v.reason === "closed") {
-    if (t < v.arrive + hesitate) return { phase: t < v.arrive ? "entering" : "deciding", spot: { at: [plan.doorX + 0.3, DOOR_OUTSIDE], face: Math.PI } };
+    if (t < v.arrive + hesitate) return { phase: t < v.arrive ? "entering" : "deciding", spot: { at: [plan.doorX + 0.3 + (v.customer.id % 3) * 0.55, DOOR_OUTSIDE], face: Math.PI } };
     return { phase: "leaving", spot: outside };
   }
   if (t < v.arrive) {
@@ -82,8 +88,8 @@ export function goalAt(a: Actor, t: number, rate: number, plan: ShopPlan, queueP
       ? { phase: "deciding", spot: along(plan.queue, queuePlace * SLOT) }
       : { phase: "leaving", spot: outside };
   }
-  // Short services still get a visible moment at the counter.
-  if (t < Math.max(v.serveEnd, v.serveStart + 1.4 * rate)) {
+  // Short services still get a visible moment at the counter, unless the next customer is already called.
+  if (t < Math.max(v.serveEnd, Math.min(v.serveStart + 1.4 * rate, a.nextAt))) {
     const station = plan.stations[Math.max(0, v.server) % plan.stations.length];
     if (station) return { phase: "served", spot: station.customer };
   }
@@ -110,9 +116,9 @@ export function route(from: Vec2, to: Spot, phase: Phase, plan: ShopPlan): Vec2[
   return path;
 }
 
-/** People waiting at time `t`, first in line first. */
-export function waiting(actors: Actor[], t: number): Map<number, number> {
-  const line = actors.filter((a) => a.visit.arrive <= t && t < a.visit.serveStart).sort((a, b) => a.visit.arrive - b.visit.arrive);
+/** Places in the line at time `t`. People still walking in count too, so everybody heads for a place of their own. */
+export function waiting(actors: Actor[], t: number, rate: number): Map<number, number> {
+  const line = actors.filter(({ visit: v, browse }) => t < v.arrive ? !browse && v.reason !== "closed" && t >= v.arrive - WALK_IN * rate : t < v.serveStart).sort((a, b) => a.visit.arrive - b.visit.arrive);
   return new Map(line.map((a, i) => [a.visit.customer.id, i]));
 }
 

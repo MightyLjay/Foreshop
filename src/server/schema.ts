@@ -2,7 +2,7 @@ import { date, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from
 import type { Belief, Business, Change, Outcome } from "@/engine";
 import type { Explanation } from "@/insight";
 import type { Draft } from "@/insight/draft";
-import type { ShopStyle } from "@/scene/plan";
+import type { ShopStyle } from "@/insight/style";
 import type { Actual } from "@/insight/reality";
 
 const when = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });

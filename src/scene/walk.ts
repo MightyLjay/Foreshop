@@ -38,7 +38,7 @@ export function makeCrowd(day: DayResult, plan: ShopPlan, staffCount: number, op
     lastTime = t;
     lastCut = now.cuts;
 
-    const line = waiting(actors, t);
+    const line = waiting(actors, t, rate);
     const here: Body[] = [];
     const bubbles: Thought[] = [];
 
