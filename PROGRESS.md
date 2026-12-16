@@ -1,14 +1,14 @@
 # Progress
 
-Work on phases 10 to 12 happens on the branch `feature/phases-10-12`. Details of each phase are in [docs/PHASES.md](docs/PHASES.md).
+Phases 0 to 12 are on `main`. Details of each phase are in [docs/PHASES.md](docs/PHASES.md).
 
 ## Doing
 
-Nothing. Phases 10 to 12 wait for the decision to merge them into `main`.
+Nothing. Every planned phase is finished; the next steps are the questions below.
 
 ## Done
 
-- [x] Phases 0 to 9, on `main`
+- [x] Phases 0 to 9
 - [x] Phase 10: believable answers, break-even, "Do you mean…?", the best choice
 - [x] Phase 11: offers, seats, costs, ads, delivery and rivals, in the numbers and in the street
 - [x] Phase 12: works on any device, shares well, keeps a guest's work, and tests itself
