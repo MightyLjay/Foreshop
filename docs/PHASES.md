@@ -228,3 +228,21 @@ A review of the whole system found that some answers could not be believed: almo
 **Still weak**
 - No study we found measures how customers of one small shop react to its prices, so 1.2 remains a judgement.
 - The second unseen set still had two misreadings that went through without a question. Both are fixed, but others will exist.
+
+## Phase 11: the decisions owners really face
+
+**Built**
+- **More kinds of decisions.** Happy hours and other offers, staff on single weekdays, seats, rent, wages, supplier costs, ads, delivery, a rival nearby and busier or quieter weeks. Before, only prices, hours, staff and products could be tested.
+- **They can be seen in the street.** Extra seats appear as pavement tables, a shop that delivers has a bike with a box outside, and the chalkboard announces the offer with its times.
+- **The right people.** Both shops show the number of staff for the weekday on screen, not the weekly average.
+- **Sliders** for seats, supplies, pay, bills and visitors, under "Costs, seats and customers".
+- **Key moments** for an offer starting and for the fullest point of the day.
+- Cafés, burger bars and bars start with a realistic number of seats.
+
+**Found and fixed**
+- A change with almost no effect showed odds and a chart for a $1 difference. It now says why nothing changes, for example that the seats are never all taken.
+- Thoughts of people at the edge of a phone screen were cut off.
+
+**Still weak**
+- How many customers an ad, a rival or delivery brings is chosen by the owner. Foreshop cannot predict it.
+- At most 16 seats are drawn. The simulation counts all of them.

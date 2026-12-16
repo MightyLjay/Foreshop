@@ -5,7 +5,7 @@ import type { Business, Change, DayResult, LeaveReason, Visit, Weekday } from ".
 import { WEEKDAYS } from "./types";
 
 export type Side = "today" | "change";
-export type MomentKind = "queue" | LeaveReason | "gained" | "extraHours" | "staff";
+export type MomentKind = "queue" | LeaveReason | "gained" | "extraHours" | "staff" | "offer" | "seats";
 export interface Moment { time: number; side: Side; kind: MomentKind; text: string; customer?: number }
 export interface DayStory { weekday: Weekday; seed: number; before: DayResult; after: DayResult; moments: Moment[] }
 
@@ -54,6 +54,17 @@ export function longestQueue(day: DayResult, from = 0, to = 86400): { length: nu
   for (const [t, d] of events) {
     now += d;
     if (t >= from && t <= to && now > best.length) best = { length: now, time: t };
+  }
+  return best;
+}
+
+/** The moment when the most seats are taken. Whoever stays after being served is sitting. */
+export function busiestSeats(day: DayResult, seats: number): { taken: number; time: number } {
+  const sitting = day.visits.filter((v) => v.bought && v.leave > v.serveEnd);
+  let best = { taken: 0, time: 0 };
+  for (const v of sitting) {
+    const taken = sitting.filter((w) => w.serveEnd <= v.serveEnd && v.serveEnd < w.leave).length;
+    if (taken > best.taken) best = { taken: Math.min(seats, taken), time: v.serveEnd };
   }
   return best;
 }
@@ -141,6 +152,18 @@ export function findMoments(business: Business, changed: Business, weekday: Week
     if (was !== is) out.push({ time: (q.today.length ? q.today.time : 12 * 3600) + 600, side: "change", kind: "staff", text: `With ${n} ${title}, ${n === 1 ? "they are" : "each is"} busy ${is}% of the day. Today it is ${was}%` });
   }
 
+  if (changed.seats !== business.seats && business.seats > 0) {
+    const b = busiestSeats(before, business.seats);
+    if (b.taken > 0) out.push({ time: b.time, side: "today", kind: "seats", text: b.taken >= business.seats ? `Every seat in today's shop is taken` : `The fullest it gets: ${b.taken} of ${business.seats} seats are taken in today's shop` });
+  }
+
+  const offer = changed.offers?.find((o) => o.from !== undefined && o.to !== undefined && (!o.days || o.days.includes(weekday)) && !business.offers?.includes(o));
+  if (offer?.from !== undefined && offer.to !== undefined && changed.open[weekday]) {
+    const during = (day: DayResult) => day.visits.filter((v) => v.bought && v.arrive >= offer.from! * 3600 && v.arrive < offer.to! * 3600).length;
+    const is = during(after), was = during(before);
+    out.push({ time: Math.max(offer.from, changed.open[weekday]!.from) * 3600 + 60, side: "change", kind: "offer", text: `The offer starts. ${people(is)} buy${is === 1 ? "s" : ""} something before it ends, and ${was} in today's shop` });
+  }
+
   const gained = after.visits.filter((v) => v.bought && v.isNew);
   const draw = changed.products.find((p) => p.id === gained[0]?.wanted);
   const why = draw?.isNew ? `for the ${draw.name.toLowerCase()}` : changed.delivery ? "to collect a delivery order" : (changed.visitors?.change ?? 0) > 0 ? "because more people know the shop" : "for the lower price";
@@ -153,7 +176,7 @@ export function findMoments(business: Business, changed: Business, weekday: Week
   }
 
   // One moment of each kind is enough, spaced so every one can be watched.
-  const order: MomentKind[] = ["queue", "price", "gained", "full", "extraHours", "staff", "soldout", "closed", "missing", "away"];
+  const order: MomentKind[] = ["queue", "price", "offer", "gained", "full", "seats", "extraHours", "staff", "soldout", "closed", "missing", "away"];
   out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   const kept: Moment[] = [];
   for (const m of out) {

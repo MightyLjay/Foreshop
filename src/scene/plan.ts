@@ -51,6 +51,12 @@ export const STYLES: Record<string, ShopStyle> = {
 };
 
 export const MAX_VISIBLE_STAFF = 6;
+/** Seats that fit inside, and on the pavement in front. */
+export const ROOM = { inside: 10, outside: 6 } as const;
+
+/** How many seats to draw. Today's shop fills the room. A change then adds or removes exactly as many as it says, as far as there is space. */
+export const seatsShown = (today: number, now: number) => Math.max(0, Math.min(ROOM.inside + ROOM.outside, Math.min(ROOM.inside, today) + now - today));
+
 const FRONT = 0; // facing the street
 const BACK = Math.PI; // facing the back wall
 const LEFT = -Math.PI / 2;
@@ -86,6 +92,17 @@ function counter(style: ShopStyle, n: number, seatCount: number, stocked: Stocke
     seats.push(
       { at: [x, z + 0.62], face: BACK, sit: true, seatHeight: 0.46, via: [[x - 0.72, -3.95], [x - 0.72, z + 0.62]] },
       { at: [x, z - 0.6], face: FRONT, sit: true, seatHeight: 0.46, via: [[x - 0.72, -3.95], [x - 0.72, z - 0.6]] },
+    );
+  }
+
+  // The rest sit at the kerb, where people can still walk past the window.
+  for (const x of [2.7, 0.85, -1.0]) {
+    if (seats.length >= seatCount) break;
+    const z = 2.72, out: Vec2 = [x - 0.78, 1.75];
+    props.push({ model: "outdoor_table_chair_set_01", at: [x, 0, z] });
+    seats.push(
+      { at: [x, z - 0.6], face: FRONT, sit: true, seatHeight: 0.46, via: [out, [x - 0.78, z - 0.6]] },
+      { at: [x, z + 0.62], face: BACK, sit: true, seatHeight: 0.46, via: [out, [x - 0.78, z + 0.62]] },
     );
   }
 

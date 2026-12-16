@@ -2,7 +2,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import type { Business, DayResult, Weekday } from "@/engine";
+import { staffOn, type Business, type DayResult, type Weekday } from "@/engine";
 import { clock } from "@/state/clock";
 import { stockLeft, type Actor } from "./crowd";
 import { box, drawTexture, fuse, type Piece, glassMaterial, outdoorPaint, paint, useRelease, useSurface } from "./materials";
@@ -11,7 +11,7 @@ import { pick } from "./goods-kinds";
 import { People, type Thought } from "./People";
 import type { Standing } from "./overlay";
 import type { CounterBox, ShopPlan } from "./plan";
-import { PavementBoard, Prints, SignLamps } from "./Dressing";
+import { DeliveryBike, PavementBoard, Prints, SignLamps } from "./Dressing";
 import { dusk } from "./lighting";
 
 export const PAINT = { today: "#1d4a3c", change: "#1f3fae" } as const;
@@ -52,13 +52,14 @@ export function Shop({ side, business, before, plan, day, weekday, onPick, thoug
       <Props props={plan.props} />
       <Prints plan={plan} at={plan.prints} />
       <PavementBoard business={business} before={before} weekday={weekday} at={[plan.doorX - 1.02, 0, 0.72]} turn={0.22} />
+      {business.delivery && <DeliveryBike at={[1.5, 0.02, 0.34]} color={PAINT[side]} />}
       {plan.goods.map((g, i) => {
         const p = business.products[g.product];
         return p ? <Shelf key={`${g.model}${i}`} goods={g} day={day} productId={p.id} dailyStock={p.dailyStock ?? 0} /> : null;
       })}
       <Board plan={plan} business={business} before={before} color={PAINT[side]} />
       <Lamps plan={plan} hours={hours} />
-      {day && <People day={day} plan={plan} staffCount={business.staff.count} open={hours} uniform={PAINT[side]} onPick={onPick} thoughts={thoughts} pickedId={pickedId} found={found} />}
+      {day && <People day={day} plan={plan} staffCount={staffOn(business, weekday)} open={hours} uniform={PAINT[side]} onPick={onPick} thoughts={thoughts} pickedId={pickedId} found={found} />}
     </group>
   );
 }

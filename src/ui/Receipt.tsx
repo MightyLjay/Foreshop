@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import type { Business, Change, Outcome } from "@/engine";
-import { about, breakEven, breakEvenOf, isBet, money, onlyCosts, verdictOf, type Explanation } from "@/insight";
+import { about, breakEven, breakEvenOf, isBet, money, onlyCosts, tiny, verdictOf, type Explanation } from "@/insight";
 import { useShop } from "@/state/shop";
 
 /** A round number of futures is a property of the test, not of the world, so the ends are put in words. */
@@ -25,11 +25,12 @@ export function Receipt({ business, changes, outcome, explanation, actions, expl
     ["Wages", money(-a.wages, c), money(-b.wages, c)],
     [has("delivery") && has("spend") ? "Rent, bills, fees and extras" : has("delivery") ? "Rent, bills and fees" : has("spend") ? "Rent, bills and extras" : "Rent and bills", money(-a.fixed, c), money(-b.fixed, c)],
   ];
-  const flat = p.low === 0 && p.high === 0;
+  const flat = p.low === 0 && p.high === 0, small = !flat && tiny(outcome);
   return (
     <article className="receipt" aria-label="Result">
       <h2 className={`wide-type ${flat ? "" : verdictOf(outcome)}`}>{explanation.headline}</h2>
-      {!flat && <p className="sub">Most likely between <b>{money(about(p.low), c, true)}</b> and <b>{money(about(p.high), c, true)}</b> a week. {odds(outcome)}</p>}
+      {small && <p className="sub">In most simulated futures it moves profit by less than <b>{money(Math.max(1, Math.ceil(Math.max(Math.abs(p.low), Math.abs(p.high)))), c)}</b> a week.</p>}
+      {!flat && !small && <p className="sub">Most likely between <b>{money(about(p.low), c, true)}</b> and <b>{money(about(p.high), c, true)}</b> a week. {odds(outcome)}</p>}
       <table className="num">
         <caption className="sr">An average week in both shops</caption>
         <thead><tr><th scope="col">Average week</th><th scope="col">Today</th><th scope="col">With change</th></tr></thead>
@@ -39,7 +40,7 @@ export function Receipt({ business, changes, outcome, explanation, actions, expl
         </tbody>
       </table>
       <Stakes outcome={outcome} changes={changes} currency={c} />
-      {!flat && <section><h3>How sure is this?</h3><Spread outcome={outcome} currency={c} /><p className="source"><Link href="/proof">See how its predictions compare with real shops</Link></p></section>}
+      {!flat && !small && <section><h3>How sure is this?</h3><Spread outcome={outcome} currency={c} /><p className="source"><Link href="/proof">See how its predictions compare with real shops</Link></p></section>}
       {explanation.reasons.length > 0 && (
         <section>
           <h3>Why</h3>

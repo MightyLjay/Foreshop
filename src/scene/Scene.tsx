@@ -2,13 +2,13 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { twinOf, type Business, type Side } from "@/engine";
+import { staffOn, twinOf, type Business, type Side } from "@/engine";
 import { clock } from "@/state/clock";
 import { goTo, useShop, type Focus } from "@/state/shop";
 import type { Actor } from "./crowd";
 import { needsOf } from "./Fetch";
 import { BUBBLES, chosen, overlay, thoughts, type Standing } from "./overlay";
-import { buildPlan, type ShopStyle } from "./plan";
+import { buildPlan, seatsShown, type ShopStyle } from "./plan";
 import { Front, Shop } from "./Shop";
 import { Shutter } from "./Shutter";
 import { Stage, type Insets, type View } from "./Stage";
@@ -35,12 +35,15 @@ export function paintLines(text: string): string[] {
 function Pins({ width, height }: { width: number; height: number }) {
   const { camera, size } = useThree();
   const v = useMemo(() => new THREE.Vector3(), []);
-  const place = (el: HTMLElement | null | undefined, x: number, y: number, z: number) => {
+  // Thoughts of people near the edge stay readable. Their width is measured once per text.
+  const widths = useRef(new WeakMap<HTMLElement, number>());
+  const place = (el: HTMLElement | null | undefined, x: number, y: number, z: number, wide = 0) => {
     if (!el) return;
     v.set(x, y, z).project(camera);
     const seen = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
     el.style.visibility = seen ? "visible" : "hidden";
-    if (seen) el.style.transform = `translate(${(((v.x + 1) / 2) * size.width).toFixed(1)}px, ${(((1 - v.y) / 2) * size.height).toFixed(1)}px) translate(-50%, -100%)`;
+    const left = ((v.x + 1) / 2) * size.width, edge = wide / 2 + 8;
+    if (seen) el.style.transform = `translate(${(wide ? Math.min(size.width - edge, Math.max(edge, left)) : left).toFixed(1)}px, ${(((1 - v.y) / 2) * size.height).toFixed(1)}px) translate(-50%, -100%)`;
   };
   useFrame(() => {
     for (const side of ["today", "change"] as const) {
@@ -50,8 +53,8 @@ function Pins({ width, height }: { width: number; height: number }) {
         const el = overlay.bubbles[side][i], t = thoughts[side].current[i];
         if (!el) continue;
         if (!t) { el.style.visibility = "hidden"; continue; }
-        if (el.textContent !== t.text) el.textContent = t.text;
-        place(el, x + t.x, t.y, t.z);
+        if (el.textContent !== t.text) { el.textContent = t.text; widths.current.set(el, el.offsetWidth); }
+        place(el, x + t.x, t.y, t.z, widths.current.get(el));
       }
     }
   });
@@ -97,10 +100,11 @@ export function Scene({ inset, view, still, drive, onReady, onTake, shutter = "W
   const pick = useShop((s) => s.pick);
   const look = useShop((s) => s.look);
 
+  const weekday = story?.weekday ?? 1;
   const plan = (b: Business | null | undefined, style: ShopStyle | undefined) =>
-    b && style ? buildPlan(style, b.staff.count, b.seats, b.products.flatMap((p, i) => (p.dailyStock === null ? [] : [{ index: i, name: p.name }]))) : null;
-  const here = useMemo(() => plan(shop?.business, shop?.style), [shop]);
-  const next = useMemo(() => plan(changed ?? shop?.business, shop?.style), [shop, changed]);
+    b && style ? buildPlan(style, staffOn(b, weekday), seatsShown(shop?.business.seats ?? 0, b.seats), b.products.flatMap((p, i) => (p.dailyStock === null ? [] : [{ index: i, name: p.name }]))) : null;
+  const here = useMemo(() => plan(shop?.business, shop?.style), [shop, weekday]);
+  const next = useMemo(() => plan(changed ?? shop?.business, shop?.style), [shop, changed, weekday]);
   const plans = here && next ? { today: here, change: next } : null;
   const needs = useMemo(() => needsOf([here, next].filter((p) => p !== null)), [here, next]);
   const x = shopX(here?.width ?? 8, "today");
@@ -122,11 +126,11 @@ export function Scene({ inset, view, still, drive, onReady, onTake, shutter = "W
       <Street height={plans.today.height} span={span} shops={places} />
       {/* Each shop waits for its own new models, so the rest of the street stays in view. */}
       <Suspense fallback={null}><group position={[x, 0, 0]}>
-        <Shop side="today" business={shop.business} before={shop.business} plan={plans.today} day={story?.before ?? null} weekday={story?.weekday ?? 1} onPick={choose("today")} thoughts={thoughts.today} pickedId={pickedOn("today")} found={FOUND.today} />
+        <Shop side="today" business={shop.business} before={shop.business} plan={plans.today} day={story?.before ?? null} weekday={weekday} onPick={choose("today")} thoughts={thoughts.today} pickedId={pickedOn("today")} found={FOUND.today} />
       </group></Suspense>
       <Suspense fallback={null}><group position={[-x, 0, 0]}>
         {changed
-          ? <Shop side="change" business={changed} before={shop.business} plan={plans.change} day={story?.after ?? null} weekday={story?.weekday ?? 1} onPick={choose("change")} thoughts={thoughts.change} pickedId={pickedOn("change")} found={FOUND.change} />
+          ? <Shop side="change" business={changed} before={shop.business} plan={plans.change} day={story?.after ?? null} weekday={weekday} onPick={choose("change")} thoughts={thoughts.change} pickedId={pickedOn("change")} found={FOUND.change} />
           : <Front plan={plans.change} side="change" name={shop.business.name} hours={null} />}
         <Shutter plan={plans.change} open={changed !== null} lines={lines} still={still} />
       </group></Suspense>

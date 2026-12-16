@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Line } from "@/ask/characters";
 import { talkTo } from "@/ask/client";
-import { staffBusy } from "@/engine";
+import { staffBusy, staffOn } from "@/engine";
 import { personaOf, visitStory } from "@/insight";
 import { useShop, type Picked } from "@/state/shop";
 import { Icon } from "./Icon";
@@ -87,7 +87,7 @@ function Worker({ side, index }: { side: "today" | "change"; index: number }) {
   const pct = (n: number) => `${Math.round(Math.min(1, n) * 100)}%`;
   const title = here.staff.title[0]!.toUpperCase() + here.staff.title.slice(1);
   return (
-    <Card title={`${title} ${index + 1} of ${here.staff.count}`} note="Simulated staff">
+    <Card title={`${title} ${index + 1} of ${staffOn(here, story.weekday)}`} note="Simulated staff">
       <div className="story">
         <p className={side}>Serves {served.length} customers this day and is busy {pct(busy)} of the time.</p>
         {changed && <p>Across the team: {pct(staffBusy(shop.business, story.weekday, story.before))} busy today, {pct(staffBusy(changed, story.weekday, story.after))} with your change.</p>}

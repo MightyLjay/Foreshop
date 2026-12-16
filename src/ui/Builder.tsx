@@ -246,7 +246,7 @@ function Editor({ draft: d, set, replace, onImport }: { draft: Draft; set: (c: P
           <Choice label="Counter" value={d.style.counter} options={COUNTERS} onChange={(counter) => set({ style: { ...d.style, counter } })} />
           <span className="fieldset"><label htmlFor="wall">Wall colour</label><input id="wall" type="color" value={d.style.wallTint} onChange={(e) => set({ style: { ...d.style, wallTint: e.target.value } })} /></span>
           <Choice label="Plants" value={d.style.greenery} options={[[0, "None"], [1, "One"], [2, "Two"], [3, "Three"], [4, "Lots"]]} onChange={(greenery) => set({ style: { ...d.style, greenery } })} />
-          {d.style.service === "counter" && <Num label="Seats" value={d.seats} max={10} whole onChange={(n) => n !== null && set({ seats: n, stayMinutes: n ? d.stayMinutes || 20 : 0 })} />}
+          {d.style.service === "counter" && <Num label="Seats" value={d.seats} max={60} whole onChange={(n) => n !== null && set({ seats: n, stayMinutes: n ? d.stayMinutes || 20 : 0 })} />}
         </div>
       </Section>
     </>

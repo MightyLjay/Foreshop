@@ -72,6 +72,17 @@ export function Ask() {
   );
 }
 
+const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}%`;
+
+/** A slider from −`most`% to +`most`%. It shows the new amount when there is one, so nobody has to work it out. */
+function Percent({ id, label, value, most, now, currency = "$", onChange }: { id: string; label: string; value: number; most: number; now?: number; currency?: string; onChange: (n: number) => void }) {
+  const shown = now ? money(now * (1 + value / 100), currency) : signed(value);
+  return (
+    <div className="lever"><label htmlFor={id}>{label}</label>
+      <input id={id} type="range" min={-most} max={most} step={5} value={value} aria-valuetext={shown} onChange={(e) => onChange(+e.target.value)} /><output>{shown}</output></div>
+  );
+}
+
 function Levers({ business: b, onRun, onClose }: { business: Business; onRun: (c: Change[]) => void; onClose: () => void }) {
   const open = b.open.flatMap((h, d) => (h ? [{ d, ...h }] : []));
   const latest = open.length ? Math.max(...open.map((h) => h.to)) : 17;
@@ -80,6 +91,12 @@ function Levers({ business: b, onRun, onClose }: { business: Business; onRun: (c
   const [staff, setStaff] = useState(b.staff.count);
   const [to, setTo] = useState(latest);
   const [stock, setStock] = useState(0);
+  const [seats, setSeats] = useState(b.seats);
+  const [rent, setRent] = useState(0);
+  const [wage, setWage] = useState(0);
+  const [goods, setGoods] = useState(0);
+  const [visitors, setVisitors] = useState(0);
+  const rentNow = b.fixedCostPerDay * 7, sitting = b.stayMinutes > 0 && b.seats > 0;
   useEffect(() => { document.getElementById("lever-product")?.focus(); }, []);
 
   const changes: Change[] = [];
@@ -97,6 +114,11 @@ function Levers({ business: b, onRun, onClose }: { business: Business; onRun: (c
     changes.push(...groups.values());
   }
   if (stock) changes.push({ type: "stock", product: "all", percent: stock });
+  if (seats !== b.seats) changes.push({ type: "seats", count: seats });
+  if (rent) changes.push({ type: "rent", perWeek: Math.round(rentNow * (1 + rent / 100)) });
+  if (wage) changes.push({ type: "wage", perHour: Math.round(b.staff.wagePerHour * (100 + wage)) / 100 });
+  if (goods) changes.push({ type: "unitCost", product: "all", percent: goods });
+  if (visitors) changes.push({ type: "visitors", percent: visitors, because: "other" });
   const chosen = b.products.find((p) => p.id === product);
 
   return (
@@ -114,7 +136,19 @@ function Levers({ business: b, onRun, onClose }: { business: Business; onRun: (c
         <div className="lever"><label htmlFor="lever-to">Close at</label>
           <input id="lever-to" type="range" min={Math.max(1, latest - 5)} max={24} step={latest % 1 ? 0.5 : 1} value={to} onChange={(e) => setTo(+e.target.value)} /><output>{hourName(to)}</output></div>
         {b.products.some((p) => p.dailyStock !== null) && <div className="lever"><label htmlFor="lever-stock">Daily stock</label>
-          <input id="lever-stock" type="range" min={-50} max={50} step={5} value={stock} onChange={(e) => setStock(+e.target.value)} /><output>{stock > 0 ? "+" : stock < 0 ? "−" : ""}{Math.abs(stock)}%</output></div>}
+          <input id="lever-stock" type="range" min={-50} max={50} step={5} value={stock} onChange={(e) => setStock(+e.target.value)} /><output>{signed(stock)}</output></div>}
+        <details className="more"><summary>Costs, seats and customers</summary>
+          <div className="levers">
+            {sitting && <div className="lever"><span id="lever-seats">Seats</span>
+              <span className="stepper" role="group" aria-labelledby="lever-seats"><button type="button" aria-label="Two fewer" disabled={seats <= 1} onClick={() => setSeats(Math.max(1, seats - 2))}>−</button><button type="button" aria-label="Two more" disabled={seats >= 80} onClick={() => setSeats(seats + 2)}>+</button></span>
+              <output>{seats}</output></div>}
+            <Percent id="lever-goods" label="Supplies" value={goods} most={30} onChange={setGoods} />
+            <Percent id="lever-wage" label="Hourly pay" value={wage} most={40} now={b.staff.wagePerHour} currency={b.currency} onChange={setWage} />
+            {rentNow > 0 && <Percent id="lever-rent" label="Weekly bills" value={rent} most={50} now={rentNow} currency={b.currency} onChange={setRent} />}
+            <Percent id="lever-visitors" label="Visitors" value={visitors} most={50} onChange={setVisitors} />
+            <p className="note">Visitors change when a rival opens, an ad works or it rains. You choose how many, because nobody can predict that.</p>
+          </div>
+        </details>
       </div>
       <button className="btn solid" style={{ marginTop: 16, width: "100%" }} disabled={!changes.length}>Test this change</button>
     </form>

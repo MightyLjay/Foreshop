@@ -140,9 +140,20 @@ export function boardText(now: Business, before: Business, day: Weekday): { smal
   const moved = now.products.filter((p) => { const o = old(p.id); return o && o.price !== p.price; }).sort((a, b) => b.share - a.share)[0];
   const top = added ?? moved ?? [...now.products].sort((a, b) => b.share - a.share)[0];
   const h = now.open[day], was = before.open[day];
+  const foot = h ? `Open ${hourName(h.from)} to ${hourName(h.to)}` : "Closed today";
+  const offer = now.offers?.find((o) => h && !before.offers?.some((b) => JSON.stringify(b) === JSON.stringify(o)) && (!o.days || o.days.includes(day)));
+  if (offer && !added) {
+    const timed = offer.from !== undefined && offer.to !== undefined;
+    const what = now.products.find((p) => p.id === offer.product)?.name ?? (timed ? "Happy hour" : "Everything");
+    return {
+      small: offer.group ? `For ${offer.group}` : what, big: offer.twoForOne ? "2 for 1" : `${Math.round(-offer.percent)}% off`, was: null,
+      foot: timed ? `${hourName(offer.from!)} to ${hourName(offer.to!)}` : foot, freshBig: true, freshFoot: timed,
+    };
+  }
+  if (now.delivery && !before.delivery && !added && !moved) return { small: "Order from home", big: "We deliver", was: null, foot, freshBig: true, freshFoot: false };
   return {
     small: added ? `New: ${added.name}` : (top?.name ?? ""), big: top ? cost(top.price) : "", was: moved && !added ? cost(old(moved.id)!.price) : null,
-    foot: h ? `Open ${hourName(h.from)} to ${hourName(h.to)}` : "Closed today",
+    foot,
     freshBig: Boolean(added ?? moved), freshFoot: h?.from !== was?.from || h?.to !== was?.to,
   };
 }
@@ -260,6 +271,23 @@ export function Bicycle({ at, turn = 0, color = "#8a3b2c" }: { at: [number, numb
     <group position={at} rotation={[-0.09, turn, 0]}>
       <mesh geometry={g.frame} material={outdoorPaint(color, 0.35, 0.2)} castShadow /><mesh geometry={g.metal} material={outdoorPaint("#b9bdbd", 0.3, 0.9)} castShadow />
       <mesh geometry={g.black} material={outdoorPaint("#17191a", 0.7)} castShadow /><mesh geometry={g.basket} material={outdoorPaint("#8d6a45", 0.9)} castShadow />
+    </group>
+  );
+}
+
+/** The bike of a shop that delivers, with an insulated box in the shop's colour on the back. */
+export function DeliveryBike({ at, color }: { at: [number, number, number]; color: string }) {
+  const g = useRelease(useMemo(() => ({
+    box: fuse([[box(0.46, 0.42, 0.44, 0.03), -0.56, 0.98, 0]]),
+    trim: fuse([[box(0.47, 0.03, 0.45, 0.012), -0.56, 1.1, 0], [box(0.4, 0.025, 0.2, 0.006), -0.55, 0.76, 0], [box(0.3, 0.07, 0.006), -0.56, 0.95, 0.222], [box(0.3, 0.07, 0.006), -0.56, 0.95, -0.222]]),
+  }), []));
+  return (
+    <group>
+      <Bicycle at={at} color="#2b2f31" />
+      <group position={at} rotation={[-0.09, 0, 0]}>
+        <mesh geometry={g.box} material={outdoorPaint(color, 0.6)} castShadow />
+        <mesh geometry={g.trim} material={outdoorPaint("#e9e6dc", 0.7)} />
+      </group>
     </group>
   );
 }

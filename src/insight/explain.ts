@@ -103,6 +103,8 @@ export function explain(o: Outcome, b: Business, changes: Change[]): Explanation
     reasons.unshift(`It could cost ${money(about(Math.abs(Math.min(0, o.profitChange.low))), b.currency)} or earn ${money(about(Math.max(0, o.profitChange.high)), b.currency)} a week, so test it in a small way first.`);
     lead++;
   }
+  const seats = applyChanges(b, changes).seats;
+  if (seats > b.seats && b.seats > 0 && o.before.lost.full < 1) { reasons.unshift("Almost nobody leaves today because every seat is taken, so more seats bring almost nobody in."); lead++; }
   return { verdict, headline: headline(o, b.currency), reasons, cautions: cautions(b, changes), source: "template", lead };
 }
 
