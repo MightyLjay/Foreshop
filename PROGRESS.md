@@ -10,7 +10,7 @@ Phase 13: five improvements
 - [x] Unlikely numbers are pointed out before they are used
 - [x] New, unseen ways of asking questions are understood
 - [x] The town moves
-- [ ] More of a shop's seats are drawn
+- [x] More of a shop's seats are drawn
 
 ## Done
 

@@ -13,23 +13,30 @@ const board = (weekday: 0 | 1 | 2 | 3 | 4 | 5 | 6, ...changes: Change[]) => boar
 
 describe("seats in the street", () => {
   it("fills the room today and adds or removes exactly what a change says", () => {
-    expect(seatsShown(18, 18)).toBe(10);
-    expect(seatsShown(18, 22)).toBe(14);
-    expect(seatsShown(18, 12)).toBe(4);
+    expect(seatsShown(18, 18)).toBe(18);
+    expect(seatsShown(18, 26)).toBe(26);
+    expect(seatsShown(18, 12)).toBe(12);
     expect(seatsShown(6, 8)).toBe(8);
+    expect(seatsShown(36, 36)).toBe(ROOM.inside + ROOM.outside - 6);
+    expect(seatsShown(36, 42)).toBe(ROOM.inside + ROOM.outside);
     expect(seatsShown(18, 60)).toBe(ROOM.inside + ROOM.outside);
     expect(seatsShown(18, 0)).toBe(0);
   });
   it("puts the extra tables on the pavement and leaves a way past them", () => {
-    const plan = buildPlan(STYLES.cafe!, 2, 16);
+    const plan = buildPlan(STYLES.cafe!, 2, 26);
     const outside = plan.seats.filter((s) => s.at[1] > 0);
-    expect(plan.seats).toHaveLength(16);
-    expect(outside).toHaveLength(6);
+    expect(plan.seats).toHaveLength(26);
+    expect(outside).toHaveLength(10);
     for (const s of outside) {
-      expect(s.at[1]).toBeGreaterThan(1.9);
+      // At the kerb, or on a bench against the window, with a walkway between them.
+      expect(s.at[1] > 1.9 || s.at[1] < 0.6, `${s.at}`).toBe(true);
       expect(s.at[1]).toBeLessThan(3.55);
       expect(Math.abs(s.at[0] - plan.doorX)).toBeGreaterThan(1.5);
     }
+    // Nobody sits on top of anybody else.
+    for (const [i, a] of plan.seats.entries())
+      for (const b of plan.seats.slice(i + 1))
+        expect(Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1])).toBeGreaterThan(0.55);
     // The line outside the door does not run through a table.
     for (let d = 0; d < 14; d += 0.4) {
       const q = along(plan.queue, d).at;

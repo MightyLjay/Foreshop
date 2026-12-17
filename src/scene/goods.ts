@@ -216,6 +216,54 @@ const BUILD: Record<string, () => Part[]> = {
       roughness: 0.4,
     },
   ],
+  "@stool": () =>
+    [
+      {
+        geometry: fuse([
+          [tube(0.03, 0.68), 0, 0.36, 0],
+          [tube(0.2, 0.025, 24), 0, 0.012, 0],
+          [new THREE.TorusGeometry(0.14, 0.012, 6, 20).rotateX(Math.PI / 2), 0, 0.3, 0],
+        ]),
+        color: "#2a2d2e",
+        roughness: 0.4,
+        metalness: 0.85,
+      },
+      { geometry: tube(0.18, 0.05, 24), color: WOOD, roughness: 0.6 },
+    ].map((p, i) => (i ? { ...p, geometry: p.geometry.clone().translate(0, 0.72, 0) } : p)),
+  "@ledge": () => [
+    {
+      geometry: fuse([
+        [box(2.75, 0.045, 0.34, 0.006), 0, 1.02, 0],
+        [box(0.04, 0.22, 0.03), -1.1, 0.9, -0.15],
+        [box(0.04, 0.22, 0.03), 0, 0.9, -0.15],
+        [box(0.04, 0.22, 0.03), 1.1, 0.9, -0.15],
+      ]),
+      color: WOOD,
+      roughness: 0.6,
+    },
+  ],
+  "@bench": () => [
+    {
+      geometry: fuse([
+        [box(1.4, 0.05, 0.38, 0.008), 0, 0.45, 0],
+        [box(1.4, 0.09, 0.03, 0.006), 0, 0.68, -0.18],
+        [box(1.4, 0.09, 0.03, 0.006), 0, 0.84, -0.18],
+      ]),
+      color: WOOD,
+      roughness: 0.65,
+    },
+    {
+      geometry: fuse(
+        [-0.6, 0.6].flatMap((x): Piece[] => [
+          [box(0.05, 0.43, 0.34), x, 0.215, 0],
+          [box(0.05, 0.42, 0.03), x, 0.66, -0.18],
+        ]),
+      ),
+      color: "#2a2d2e",
+      roughness: 0.4,
+      metalness: 0.85,
+    },
+  ],
   "@shelf": () => [
     {
       geometry: fuse([

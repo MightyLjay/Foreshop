@@ -121,6 +121,9 @@ function drawProp(c: Pen, p: Prop) {
       box(c, 0, -0.24, 0.62, 0.16, "#3b413e");
     });
   else if (p.model.startsWith("potted_plant") && p.at[1] < 0.2) plant(c, x, z, 0.3 * (p.scale ?? 1));
+  else if (p.model === "@stool") disc(c, x, z, 0.19, "#cfa978", "#8a6444");
+  else if (p.model === "@bench") box(c, x, z, 1.4, 0.4, WOOD, "#a98a5f");
+  else if (p.model === "@ledge") turned(c, x, z, p.turn ?? 0, () => box(c, 0, 0, 2.75, 0.34, WOOD, "#a98a5f"));
   else if (p.model === "CashRegister_01") turned(c, x, z, p.turn ?? 0, () => box(c, 0, 0, 0.34, 0.3, "#3b413e"));
 }
 

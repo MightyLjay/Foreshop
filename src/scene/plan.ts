@@ -68,11 +68,17 @@ export interface ShopPlan {
 
 export const MAX_VISIBLE_STAFF = 6;
 /** Seats that fit inside, and on the pavement in front. */
-export const ROOM = { inside: 10, outside: 6 } as const;
+export const ROOM = { inside: 16, outside: 10 } as const;
+const ALL = ROOM.inside + ROOM.outside;
+/** Seats kept free on the pavement, so a change that adds some can show them. */
+const SPARE = 6;
 
-/** How many seats to draw. Today's shop fills the room. A change then adds or removes exactly as many as it says, as far as there is space. */
+/**
+ * How many seats to draw. Today's shop shows all of its seats, up to what fits with a few to spare. A change then
+ * adds or removes exactly as many as it says, as far as there is space.
+ */
 export const seatsShown = (today: number, now: number) =>
-  Math.max(0, Math.min(ROOM.inside + ROOM.outside, Math.min(ROOM.inside, today) + now - today));
+  Math.max(0, Math.min(ALL, Math.min(ALL - SPARE, today) + now - today));
 
 const FRONT = 0; // facing the street
 const BACK = Math.PI; // facing the back wall
@@ -137,6 +143,50 @@ function counter(style: ShopStyle, n: number, seatCount: number, stocked: Stocke
     );
   }
 
+  // Stools at a ledge along the wall, out of the way of the line.
+  const sit = (at: Vec2, face: number, via: Vec2[], seatHeight = 0.46): Spot => ({
+    at,
+    face,
+    sit: true,
+    seatHeight,
+    via,
+  });
+  const stools = [-1.85, -2.5, -3.15, -3.8];
+  if (seats.length < seatCount) props.push({ model: "@ledge", at: [-4.03, 0, -2.83], turn: RIGHT });
+  for (const z of stools) {
+    if (seats.length >= seatCount) break;
+    props.push({ model: "@stool", at: [-3.62, 0, z] });
+    seats.push(
+      sit(
+        [-3.62, z],
+        LEFT,
+        [
+          [-2.3, -3.95],
+          [-3.1, z],
+        ],
+        0.72,
+      ),
+    );
+  }
+
+  // A table in the corner beside the counter.
+  if (seats.length < seatCount) {
+    const x = -2.85,
+      z = -6.0;
+    props.push({ model: "outdoor_table_chair_set_01", at: [x, 0, z] });
+    for (const [dz, face] of [
+      [0.62, BACK],
+      [-0.6, FRONT],
+    ] as const)
+      if (seats.length < seatCount)
+        seats.push(
+          sit([x, z + dz], face, [
+            [-2.05, -4.55],
+            [-2.05, z + dz],
+          ]),
+        );
+  }
+
   // The rest sit at the kerb, where people can still walk past the window.
   for (const x of [2.7, 0.85, -1.0]) {
     if (seats.length >= seatCount) break;
@@ -147,6 +197,14 @@ function counter(style: ShopStyle, n: number, seatCount: number, stocked: Stocke
       { at: [x, z - 0.6], face: FRONT, sit: true, seatHeight: 0.46, via: [out, [x - 0.78, z - 0.6]] },
       { at: [x, z + 0.62], face: BACK, sit: true, seatHeight: 0.46, via: [out, [x - 0.78, z + 0.62]] },
     );
+  }
+
+  // Benches under the window, facing the street.
+  for (const x of [0.3, 2.0]) {
+    if (seats.length >= seatCount) break;
+    props.push({ model: "@bench", at: [x, 0, 0.42] });
+    for (const dx of [-0.35, 0.35])
+      if (seats.length < seatCount) seats.push(sit([x + dx, 0.5], FRONT, [[x + dx, 1.35]], 0.45));
   }
 
   // Up to four products share the glass case, each with its own section.
@@ -240,8 +298,8 @@ function counter(style: ShopStyle, n: number, seatCount: number, stocked: Stocke
       [-2.6, -3.1],
       [-3.0, -0.7],
       [-3.0, 0.75],
-      [-1.9, 1.0],
-      [4.0, 1.0],
+      [-1.9, 1.2],
+      [4.0, 1.2],
     ],
     seats,
     browse: [],
