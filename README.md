@@ -53,7 +53,7 @@ TypeScript, Next.js, React, three.js, Postgres and Zod. The 3D people, shopfront
 | `src/ask` | Reads questions and checks every change before it reaches the simulator |
 | `src/scene` | The street in 3D and as a floor plan. Where people walk is worked out once for both |
 | `src/server` | Accounts, permissions, saved shops, limits and the AI connection |
-| `evals` | 340 questions with the answer each should get |
+| `evals` | 520 questions with the answer each should get |
 | `e2e` | A visitor's path through the finished site in a real browser |
 
 ## Run it

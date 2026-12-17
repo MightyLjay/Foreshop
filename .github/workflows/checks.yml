@@ -39,7 +39,7 @@ jobs:
       - run: pnpm format:check
       - name: Tests on a Postgres server
         run: pnpm test
-      - name: 340 questions with known answers
+      - name: 520 questions with known answers
         run: pnpm evals
       - run: pnpm build
       - name: A visitor's path in a real browser

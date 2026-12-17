@@ -189,6 +189,13 @@ export function conditions(raw: string, b: Business, changes: Change[]): string[
     ...said(
       /\bonly (?:if|when|while|as long)\b|\bunless\b|\bprovided\b|\b(?:as|so) long as\b|\bdepend\w* on\b|\bin case\b/g,
     ),
+    // "For the first 50 people" is a limit, and a test cannot count people out.
+    ...said(
+      new RegExp(
+        `\\b(?:the )?first (?:\\d+|${NUM}) (?:people|customers|clients|visitors|shoppers|orders|cups)\\b`,
+        "g",
+      ),
+    ),
     // "Back to the normal price after that" makes it an offer, and those need days or hours.
     ...(timed
       ? []

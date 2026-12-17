@@ -124,6 +124,7 @@ describe("asking before testing", () => {
       "for members only, raise coffee prices by 5%",
       "pay 16 an hour unless the rent goes up",
       "hire a barista at 18 an hour",
+      "hire one more barista for the first 50 people",
     ])
       expect(read(q), q).not.toMatchObject({ ok: true, sure: true });
     expect(read("we charge $5 an hour for wifi")).not.toMatchObject({ ok: true, changes: [{ type: "wage" }] });

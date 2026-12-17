@@ -17,6 +17,7 @@ The log of what was built, what was checked and what is still weak. Each finishe
 | 10. Answers worth trusting | Done, live AI untested | `phase-10` |
 | 11. The decisions owners really face | Done | `phase-11` |
 | 12. Any device, any visitor | Done | `phase-12` |
+| 13. Five improvements | Done | `phase-13` |
 
 ## Phase 0: checks
 
@@ -283,6 +284,35 @@ A review of the whole system found that some answers could not be believed: almo
 - The frame rate is the same as before this phase.
 
 **Still weak**
-- The 3D street is still a 7 MB download.
+- The 3D street is still a 7 MB download. Fixed in phase 13.
+- A forgotten password cannot be reset until there is an email service.
+
+## Phase 13: five improvements
+
+A look over the whole system named five weaknesses. All five are done.
+
+- **Less than half the download.** The 3D models were compressed and their textures made smaller. A first visit fetches 2.90 MB instead of 6.95 MB, and pictures of the street before and after look the same.
+- **Numbers that look like a slip are pointed out.** When an owner builds a shop or enters real sales, a month typed as a week, a missing zero, a cost above its price or more customers than the staff could serve is named next to the number. Nothing is refused, because only the owner knows.
+- **New ways of asking are understood.** Three new sets of 60 questions were written by people who had not seen the rules: hurried phone messages, careful full sentences with numbers written as words, and twelve kinds of owner from voice typing to memos. The first two were scored before any change and the third after the rules had learned from them. A rewording step now puts slang, numbers in words, lists and self-corrections into plain words, and sets aside background such as "we have two baristas". A condition such as "only if it rains" always leads to "Do you mean…?".
+- **The town moves.** Cars and vans drive past, people walk along the far pavement and through the park or sit on its benches, and birds circle the church spire by day. Anything that would hide a shopfront steps aside. With reduced motion turned on, the town stands still.
+- **More seats are drawn.** A café showed at most 16 seats, so an 18-seat shop drew 10 and most of "add 8 seats" was invisible. Stools at a wall ledge, a corner table and two benches under the window make room for 26. Today's shop shows all of its seats up to 20, and a change can add six more.
+
+| Unseen set | First score | Wrong, all caught by "Do you mean…?" | Now |
+| --- | --- | --- | --- |
+| Hurried phone messages | 28 of 60 | 16 | 60 |
+| Careful full sentences | 24 of 60 | 16 | 60 |
+| Twelve kinds of owner | **35** of 60 | 11 | 60 |
+
+The same third set scored 28 with the rules from before this phase, so the gain is real, if smaller than the "Now" column suggests. All 520 questions with known answers are read right, and even the slowest of about 1,000 odd questions is read in a few hundredths of a second.
+
+**Checked**
+- Types, lint, formatting, 374 tests, the 520 questions, the build and a visitor's path in a real browser.
+- Every page at four widths, with no accessibility problems found by axe and no sideways scrolling.
+- 648 questions with a condition glued on, such as "but only if Costa closes": none is tested without asking first, unless the added words change nothing.
+- The street still runs at 60 frames a second with the moving town and the extra seats.
+
+**Still weak**
+- The rules still meet wording they have not seen. The free AI reader is meant for those, and it is still untested without a key.
+- A shop with more than 20 seats does not show all of them.
 - A forgotten password cannot be reset until there is an email service.
 
