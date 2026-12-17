@@ -8,8 +8,8 @@ Phase 13: five improvements
 
 - [x] The 3D street is a smaller download
 - [x] Unlikely numbers are pointed out before they are used
-- [ ] New, unseen ways of asking questions are understood
-- [ ] The town moves
+- [x] New, unseen ways of asking questions are understood
+- [x] The town moves
 - [ ] More of a shop's seats are drawn
 
 ## Done

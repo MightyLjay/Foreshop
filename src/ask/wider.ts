@@ -48,7 +48,13 @@ function periodIn(t: string): Period | null {
 }
 /** +1 for more, -1 for less, 0 when the words do not say. */
 function direction(t: string): 1 | -1 | 0 {
-  if (/\bmore\b|\bextra\b|\brises?\b|\brising\b/.test(t)) return 1;
+  if (
+    /\b(?:won'?t|will not|wouldn'?t|would not|don'?t|do not|no longer|stop)\b(?:\s+\w+){0,3}?\s+(?:com\w*|bother\w*|visit\w*|shop\w*)\b|\bstay(?:ing)? away\b|\b(?:put|scare\w*) off\b|\bdriv\w* away\b/.test(
+      t,
+    )
+  )
+    return -1;
+  if (/\bmore\b|\bextra\b|\banother\b|\brises?\b|\brising\b/.test(t)) return 1;
   if (/\bless\b|\bfewer\b|\bfalls?\b/.test(t)) return -1;
   if (/\b(?:los(?:e|es|ing|t))\b/.test(t)) return -1;
   if (/\b(?:gain\w*|attract\w*|bring\w*)\b/.test(t)) return 1;
@@ -60,8 +66,12 @@ const SHARE =
   /(?:\(|,|\bwho (?:are|make up)\b|\babout\b|\broughly\b|\baround\b|\s)*(\d+(?:\.\d+)?)\s*(?:%|percent|per cent)\s+of\s+(?:my |our |the |all )*(?:customers|people|visitors|clients)\)?/;
 
 function offers(t: string, b: Business): Read {
+  // "Scanners that get each customer through 30% faster" is about speed.
+  if (/\b(?:faster|quicker)\b/.test(t) && !/\b(?:off|pric\w*|discount\w*|cheap\w*)\b/.test(t)) return null;
   if (
-    new RegExp(`\\b(?:for|give|to)\\s+(?:the |my |our |all )*${STAFF}\\b`).test(t) &&
+    new RegExp(
+      `\\b(?:for|give|to)\\s+(?:the |my |our |all )*${STAFF}\\b|\\b(?:my|our|the) ${STAFF} (?:wants?|gets?|would (?:get|like)|(?:have |has )?ask\\w*)\\b`,
+    ).test(t) &&
     /\b(?:off|discount|free)\b/.test(t)
   )
     return "Foreshop simulates customers, so it cannot test a staff discount.";
@@ -157,7 +167,8 @@ function offers(t: string, b: Business): Read {
     return priced(percent);
   }
   if (!Number.isFinite(percent)) return "By how much? For example “10% off for students” or “20% off from 3 to 5 pm”.";
-  const way = direction(text) || (happy || groups.length ? -1 : 0);
+  // "Cheaper" and "off" say it outright, whatever else goes up in the same sentence.
+  const way = /\b(?:cheaper|off|discount\w*)\b/.test(text) ? -1 : direction(text) || (happy || groups.length ? -1 : 0);
   if (!way && percent > 0) return `Should prices go up or down by ${percent}% then?`;
   return priced(percent < 0 ? percent : way * percent);
 
@@ -177,7 +188,8 @@ function offers(t: string, b: Business): Read {
 function costs(t: string, b: Business): Read {
   const pct = percentIn(t),
     amount = Number.isFinite(pct) ? amountIn(t) : bareAmount(t),
-    way = direction(t);
+    // "The supplier is adding 8%" goes up.
+    way = direction(t) || (/\badd(?:s|ing|ed)?\b/.test(t) ? 1 : 0);
 
   const selling = /\b(?:add|sell\w*|offer|launch|introduc\w*|serv\w*|bak\w*|bottled)\b/.test(t);
   if (/\b(?:rent(?:ing)?|let(?:ting)?) out\b|\bsublet/.test(t))
@@ -192,7 +204,7 @@ function costs(t: string, b: Business): Read {
     if (
       /\b(?:to|at|is|be|becomes?)\s+[$€£₱¥₹]?\s*\d/.test(t) &&
       Number.isFinite(amount) &&
-      !/\bby\b|\bmore\b|\bless\b/.test(t)
+      !/\bby\b|\bmore\b|\bless\b|\bhigher\b|\blower\b|\bextra\b|\bup\b|\bdown\b/.test(t)
     )
       return `By how much does it change? For example “${bill} goes up by ${b.currency}200 a month”.`;
     if (Number.isFinite(amount))
@@ -205,8 +217,16 @@ function costs(t: string, b: Business): Read {
   const asks = new RegExp(`${STAFF}\\s+(?:wants?|asks? for|needs?|gets?|earns?)\\b.*\\d.*\\b(?:an|per) hour\\b`).test(
     t,
   );
+  // "Give the team 21 an hour." Not what one new person gets, or what something else costs.
+  const hourly =
+    /\d\s*(?:an|per|a|\/)\s*hour\b/.test(t) &&
+    !/\b(?:customers?|orders?|serv\w*|visitors?|rent\w*|clients?|hir\w*|charg\w*|costs?|park\w*|wifi|new|third|another)\b/.test(
+      t,
+    ) &&
+    !new RegExp(`\\b(?:a|one|1|extra|more) ${STAFF}\\b`).test(t);
   if (
     asks ||
+    hourly ||
     /\b(?:wages?|salar(?:y|ies)|pay rise|hourly rate|hourly pay)\b/.test(t) ||
     new RegExp(`\\b(?:pay|paying|paid)\\s+(?:the |my |our |each |every |all )*${STAFF}`).test(t)
   ) {
@@ -267,8 +287,11 @@ function room(t: string, b: Business): Read {
   const n = num(t.match(new RegExp(`\\b(${NUM})\\s+(?:\\w+\\s+){0,2}(?:seats?|tables?|chairs?|stools?)\\b`))?.[1]);
   if (/\bdoubl/.test(t)) return [{ type: "seats", count: b.seats * 2 }];
   if (!Number.isFinite(n)) return "How many? For example “add 10 seats”. Foreshop counts two seats for every table.";
-  const fewer = /\b(?:remov\w*|fewer|less|take (?:out|away)|lose|get rid)\b/.test(t),
-    more = /\b(?:add\w*|more|extra|another|new|put in|buy|get)\b/.test(t);
+  const more = /\b(?:add\w*|more|extra|another|new|put in|buy|get)\b/.test(t),
+    // "Three more tables if I lose the bookshelf" adds tables.
+    fewer =
+      /\b(?:remov\w*|fewer|less|take (?:out|away)|lose|get rid)\b/.test(t) &&
+      !/\b(?:more|extra|another)\s+(?:seats?|tables?|chairs?|stools?)\b/.test(t);
   const count = Math.max(0, fewer ? b.seats - n * per : more ? b.seats + n * per : n * per);
   if (count === b.seats) return "That is how many seats you have now.";
   // "Spend 600 on 3 new tables" has a price too.
@@ -290,11 +313,13 @@ function room(t: string, b: Business): Read {
   ];
 }
 
-const TOOL =
-  /\b(?:machines?|ovens?|equipment|kiosks?|dishwashers?|grinders?|self[- ]?(?:service|checkouts?)|checkouts?|order screens?|printers?)\b/;
+export const TOOL =
+  /\b(?:machines?|ovens?|equipment|kiosks?|dishwashers?|grinders?|self[- ]?(?:service|checkouts?)|checkouts?|order screens?|printers?|scanners?|card readers?|registers?)\b/;
 function speed(t: string, b: Business): Read {
   const faster = /\b(?:faster|quicker|speed\w*|twice as fast)\b/.test(t);
   if (!TOOL.test(t) && !faster) return null;
+  // "Raise coffee by 5% to pay for a new oven" is about the price.
+  if (!faster && /\bto (?:pay for|afford|fund|cover|buy)\b/.test(t) && percentIn(t)) return null;
   if (!TOOL.test(t) && !/\b(?:serv\w*|work|orders?|us|checkout|prepar\w*)\b/.test(t)) return null;
   const pct = /\b(?:twice|two times) as (?:fast|quick)\b|\bhalf the time\b/.test(t) ? 50 : percentIn(t);
   const price =
@@ -309,6 +334,8 @@ function speed(t: string, b: Business): Read {
   ];
 }
 
+const EVENT =
+  /\b(?:marathons?|festivals?|fiestas?|parades?|concerts?|carnivals?|tournaments?|match(?:es)?|fairs?|races?|events?)\b/;
 const ADS =
   /\b(?:ads?|adverts?|advertis\w*|marketing|flyers?|leaflets?|posters?|billboards?|campaigns?|influencers?|social media)\b/;
 /** Money spent on something, and people who come or stay away. */
@@ -323,7 +350,7 @@ function outside(t: string, b: Business): Read {
         : Number(t.match(MONEY)?.[1] ?? NaN);
   const crowd =
     /\b(?:customers?|people|visitors?|footfall|foot traffic|clients?|trade|business)\b/.test(t) &&
-    !/\b(?:hir\w*|staff|team|shift|employ\w*)\b/.test(t);
+    !/\b(?:hir\w*|staff|team|shift|employ\w*|cheaper|dearer|expensive)\b/.test(t);
 
   const heads = t.match(
     /\b\d+ (?:more|extra|fewer|less) (?:customers?|people|visitors?|clients?)\b(?!.*\b(?:on shift|on staff)\b)/,
@@ -332,7 +359,7 @@ function outside(t: string, b: Business): Read {
     return "Say it as a share of the customers you have now, for example “10% more customers”.";
 
   const rival =
-    /\b(?:rivals?|competitors?|competition|starbucks|another (?:\w+ )?(?:shop|store|caf[eé]|bakery|salon|place)|(?:new|big|large|discount) (?:\w+ )?(?:shop|store|caf[eé]|bakery|salon|supermarket|place|chain)|supermarket|chain store)\b/.test(
+    /\b(?:rivals?|competitors?|competition|starbucks|costa|greggs|pret|tim hortons|dunkin\w*|mcdonald'?s|jollibee|7-?eleven|aldi|lidl|tesco|walmart|(?:coffee|big|bakery|salon|supermarket) chains?|another (?:\w+ )?(?:shop|store|caf[eé]|bakery|salon|place)|(?:new|big|large|discount) (?:\w+ )?(?:shop|store|caf[eé]|bakery|salon|supermarket|place|chain)|supermarket|chain store)\b/.test(
       t,
     );
   if (
@@ -344,7 +371,9 @@ function outside(t: string, b: Business): Read {
     return "Foreshop cannot know how many people another shop's prices win or lose. Say how many, for example “10% more customers”.";
   if (
     rival &&
-    /\b(?:opens?|opening|opened|moves?|next door|nearby|across|street|corner|close by|takes?|steals?)\b/.test(t) &&
+    /\b(?:opens?|opening|opened|moves?|next door|doors? down|nearby|across|street|corner|close by|takes?|steals?)\b/.test(
+      t,
+    ) &&
     !/\b(?:i|we) (?:open|buy|move)\b/.test(t)
   ) {
     return [
@@ -357,7 +386,7 @@ function outside(t: string, b: Business): Read {
     ];
   }
   if (
-    /\b(?:rain\w*|pour(?:s|ing|ed)|wet weather|freezing|storm\w*|snow\w*|typhoons?|bad weather|cold weather|heat ?waves?)\b/.test(
+    /\b(?:rain\w*|pour(?:s|ing|ed)|wet weather|freezing|storm\w*|snow\w*|typhoons?|cold weather|heat ?waves?|(?:bad|grim|awful|terrible|horrible|miserable|rotten|foul|lousy|dreadful) weather|weather (?:\w+ ){0,2}(?:bad|grim|awful|terrible|horrible|miserable|rotten|foul|lousy|dreadful|worse))\b/.test(
       t,
     )
   ) {
@@ -375,7 +404,13 @@ function outside(t: string, b: Business): Read {
 
   const lift: Change[] =
     crowd && Number.isFinite(pct)
-      ? [{ type: "visitors", percent: (direction(t) || (ads ? 1 : 0)) * Math.abs(pct), because: ads ? "ads" : "other" }]
+      ? [
+          {
+            type: "visitors",
+            percent: (direction(t) || (ads ? 1 : 0)) * Math.abs(pct),
+            because: ads ? "ads" : EVENT.test(t) ? "event" : "other",
+          },
+        ]
       : [];
   if (lift[0]?.type === "visitors" && lift[0].percent === 0)
     return `Would ${pct}% more or ${pct}% fewer customers come?`;
@@ -394,24 +429,30 @@ function outside(t: string, b: Business): Read {
     /\b(?:spend|spending|pay|paying|invest\w*)\b.*?\b(?:on|for|in)\s+(?:a |an |the |some |new |better )*([a-z][a-z ]{1,28}?)(?=\s+(?:every|each|per|a (?:week|month|day|year)|that|which|to)\b|[.?!,]|$)/,
   )?.[1];
   if (on && Number.isFinite(amount) && period) return [spend(on), ...lift];
+  // "450 one off for a new sign out front."
+  const single = once ? bareAmount(t.replace(/\bone[- ](?:time|off)\b/g, "")) : NaN;
+  const thing = t.match(/\b(?:for|on)\s+(?:a |an |the |some |new )*([a-z]+(?: [a-z]+)?)/)?.[1];
+  if (Number.isFinite(single) && thing && !productsIn(t, b).length) return [spend(thing, single), ...lift];
   return null;
 
-  function spend(label: string): Change {
-    if (!period) return { type: "spend", amount, per: "once", on: label };
+  function spend(label: string, sum = amount): Change {
+    if (once || !period) return { type: "spend", amount: sum, per: "once", on: label };
     return period === "month"
       ? { type: "spend", amount, per: "month", on: label }
       : { type: "spend", amount: cents(amount * WEEKS[period ?? "week"]), per: "week", on: label };
   }
 }
 
-const DELIVERY =
-  /\b(?:deliver(?:y|ies|ing|oo)?|uber ?eats|door ?dash|grab ?food|(?:on|join|use) grab|food ?panda|just eat|glovo|takeaway apps?)\b/;
+export const DELIVERY =
+  /\b(?:deliver(?:y|ies|ing|oo)?|uber ?eats|door ?dash|grab ?food|(?:on|join|use) grab|food ?panda|just eat|glovo|takeaway apps?|rider ?apps?|delivery riders?|food apps?)\b/;
 function delivery(t: string): Read {
   if (!DELIVERY.test(t) || /\bsuppliers?\b/.test(t)) return null;
   const fee =
     t.match(/(\d+(?:\.\d+)?)\s*(?:%|percent)\s*(?:\w+\s+)?(?:commission|fees?|cut|share)\b/) ??
     t.match(/\b(?:commission|fees?|cut|keeps?|takes?|charges?)\s+(?:of |is |at |me |us )?(\d+(?:\.\d+)?)/);
-  const orders = t.match(/(\d+(?:\.\d+)?)\s*(?:%|percent)\s*(?:more|extra|new)?\s*(?:orders|customers|sales)\b/);
+  const orders = t.match(
+    /(\d+(?:\.\d+)?)\s*(?:%|percent)\s*(?:of (?:my |our |the |all )+)?(?:more|extra|new)?\s*(?:orders|customers|sales)\b/,
+  );
   return [
     {
       type: "delivery",

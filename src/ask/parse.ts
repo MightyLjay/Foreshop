@@ -1,6 +1,7 @@
 import { applyChanges, MAX_STAFF, type Business, type Change, type Product, type Weekday } from "@/engine";
+import { lists, rephrase } from "./rephrase";
 import { checkChanges } from "./schema";
-import { leftOver } from "./sure";
+import { conditions, leftOver } from "./sure";
 import {
   amountIn,
   clockTime,
@@ -19,7 +20,7 @@ import {
 } from "./words";
 import { describeAll } from "@/insight/describe";
 import type { Goal } from "@/insight/find";
-import { readGoal, readWider, staffForDays } from "./wider";
+import { DELIVERY, readGoal, readWider, staffForDays, TOOL } from "./wider";
 
 /**
  * What a question turned into. `sure` is false when some words were not understood or a number is
@@ -37,7 +38,7 @@ interface Already {
  * keeps the site working when the AI limit is reached, and is the baseline the AI must beat.
  */
 const VERB =
-  /\b(rais|increas|put up|bump|hik|cut|lower|reduc|drop|decreas|discount|slash|charge|sell|add|offer|introduc|hire|fire|lose|let go|remov|stop|open|clos|stay|bak|prepar|mak|stock|order|doubl|halv|halve|halving|run|have|work|employ|serve|get rid|discontinu|launch|start|lift|make|shut|need|use|skip|take|put|start|knock|giv)/;
+  /\b(rais|increas|put up|bring(?=.*\b(?:up|down)\b)|bump|hik|cut|lower|reduc|drop|decreas|discount|slash|charge|sell|add|offer|introduc|hire|fire|lose|let go|remov|stop|open|clos|stay|bak|prepar|mak|stock|order|doubl|halv|halve|halving|run|have|work|employ|serve|get rid|discontinu|launch|start|lift|make|shut|need|use|skip|take|put|start|knock|giv|bringing|consider|paying|to ask)/;
 export const SCOPE =
   "Foreshop can test prices and offers, opening hours, staff, products, stock, seats, costs, ads and delivery. Try “raise coffee prices by 10%” or “happy hour 20% off from 3 to 5”.";
 
@@ -60,9 +61,15 @@ function cannotTest(t: string): string | null {
   if (/\d\s*(?:-|–|to)\s*\d+(?:\.\d+)?\s*(?:%|percent|per cent)/.test(t) && !/\bfrom\b/.test(t)) return NO.range;
   if (/\b\d+\s*(?:-|–|to)\s*\d+\s+(?:more|extra|fewer)\b/.test(t)) return NO.range;
   if (/\bor\b(?!\s+(?:so|more|less)\b)/.test(t)) return NO.either;
+  if (
+    /\b(?:for themselves|their own (?:shopping|hair\w*|food|purchases|use|coffee|drinks|groceries)|(?:staff|employee|team) discount)\b/.test(
+      t,
+    )
+  )
+    return "Foreshop cannot test a discount for your own staff, because they are not among the simulated customers.";
   if (/\b(?:don't|do not|didn't|never|not)\s+(?:rais|increas|hir|cut|chang|add|touch|do\b)/.test(t)) return NO.nothing;
   if (
-    /\b(?:every other|once a (?:week|month)|(?:first|last) \w+ of the month|just for|for (?:a|an|one|two|three|four|\d+) (?:days?|weeks?)|vacation|christmas|black friday|(?:this|next) (?:week|month|weekend)|tomorrow|today only)\b/.test(
+    /\b(?:every other|once a (?:week|month)|(?:first|last) \w+ of the month|just for|for (?:a|an|one|two|three|four|\d+) (?:days?|weeks?)|vacation|christmas|black friday|(?:this|next) (?:week|month|weekend)|tomorrow|today only|(?:for|during|in|only|just) the (?:first|next|last) (?:\w+ )?(?:days?|weeks?|months?))\b/.test(
       t,
     )
   )
@@ -220,6 +227,19 @@ function priceChange(t: string, b: Business, last: Manner | null): { changes: Ch
   // Some but not all of the things in a group were recognised: "cut food" must not become "cut everything".
   if (!found.length && /\b(?:food|meals|snacks|sweets|desserts)\b/.test(t))
     return "Which products do you mean? Name them as they appear on the price board.";
+
+  // "Cut the bread by 20%" could be its price or how much is baked.
+  if (
+    Number.isFinite(pct) &&
+    /\b(?:cut|cutting|reduc\w*)\b/.test(t) &&
+    found.length > 0 &&
+    found.every((p) => p.dailyStock !== null) &&
+    !/\b(?:pric\w*|charg\w*|off|cost\w*|cheap\w*|sell\w*|sale)\b/.test(t) &&
+    !last
+  ) {
+    const name = found[0]!.name.toLowerCase();
+    return `The price of ${name}, or how much you prepare? For example “lower the price of ${name} by ${Math.abs(pct)}%” or “prepare ${Math.abs(pct)}% less ${name}”.`;
+  }
 
   if (Number.isFinite(pct)) {
     if (!told && !last && pct > 0 && !/\bdoubl|tripl/.test(t))
@@ -420,7 +440,9 @@ function readClause(
   const staffWord = new RegExp(`\\b${STAFF}\\b`).test(t) || /\b(myself|alone|on my own|just me)\b/.test(t);
   const priceWord = /\b(pric\w*|charge|cost|expensive|cheap|cheaper|discount\w*)\b|%\s*off|\boff\b/.test(t);
   const hoursWord =
-    /\b(open\w*|clos\w*|shut|hours?|until|till|stay|earlier|later|early|start(ing)? at)\b/.test(t) ||
+    /\b(open\w*|clos\w*|shut|hours?|until|till|stay|earlier|later|early|start(ing)? at|work\w* (?:from|until|till))\b/.test(
+      t,
+    ) ||
     (daysIn(t).length > 0 && /\d\s*(am|pm)?\s*(to|-|–)\s*\d/.test(t)) ||
     /24\/7/.test(t);
   const found = productsIn(t, b);
@@ -468,7 +490,7 @@ function readClause(
     if (/\b(?:have|run|with|keep)\b/.test(t)) return { already: `You already have ${b.staff.count} on shift.` };
   }
   if (
-    /\b(clos\w*|shut|not open|don'?t open|stop opening|day off|skip)\b/.test(t) &&
+    /\b(clos\w*|shut|not open|don'?t open|not opening|stop opening|day off|skip)\b/.test(t) &&
     daysIn(t).length &&
     !/\b(at|until|till|by|earlier|later|early|hours?)\b/.test(t)
   ) {
@@ -515,7 +537,10 @@ function readClause(
   const bare =
     found.length > 0 &&
     /\b(?:to|at|them|it|by)\s+\d/.test(t) &&
-    (last?.exact || /\b(rais\w*|lower\w*|cut|drop\w*|increas\w*|reduc\w*|put|set|make|chang\w*|mov\w*|bump)\b/.test(t));
+    (last?.exact ||
+      /\b(rais\w*|lower\w*|cut|drop\w*|increas\w*|reduc\w*|put|set|make|chang\w*|mov\w*|bump|sell\w*|bring\w*)\b/.test(
+        t,
+      ));
   if (priceWord || bare || Number.isFinite(percentIn(t)) || (found.length && Number.isFinite(amountIn(t))))
     return priceChange(t, b, last);
   return [];
@@ -592,11 +617,30 @@ function standsAlone(piece: string, before: string): boolean {
   return FOR_PEOPLE.test(piece) && (/\d/.test(before) || /\btwo for one\b/.test(before));
 }
 
+const BREAK =
+  /\s*(?:,|;|!+|:(?!\d)|\.(?!\d)|\band\b|\bbut\b|\bthen\b|\bplus\b|\bwhile\b|\bwhereas\b|\b(?:al)?though\b|\beven if\b|\byet\b|\bwhich is why\b|\bwhich makes me\b|\bso\b(?! (?:that|much|many|far|long)\b))\s*/;
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const TOO_MANY = /\b(?:one|two|\d) too many\b|\bmore than (?:we|i) need\b/;
+/** "Saturdays are mental" changes nothing, but it says which day the rest is about. */
+const isBackdrop = (c: string) =>
+  daysIn(c).length > 0 &&
+  !/[\d%]/.test(c) &&
+  !/\b(?:free|off|cheap\w*|half|price|discount|deal|only|just)\b/.test(c) &&
+  (TOO_MANY.test(c) ||
+    /\bnever (?:been )?(?:open|work|trad)\w*\b/.test(c) ||
+    (!VERB.test(c) && /\b(?:is|are|was|were|has|goes?|gets?|not sure|late night)\b/.test(c)));
+const THAT_DAY = /\b(?:on |for |of )?(?:that (?:same )?day|th(?:ose|ese)(?: two| three)? days)\b/;
+/** A stretch of the day on its own, waiting for what happens in it: "until ten on weekday mornings, …". */
+const ONLY_TIME = new RegExp(
+  String.raw`^(?:(?:from|between|after|before|until|till) )?${TIME}(?:\s*(?:to|until|till|and|-|–)\s*${TIME})?(?: (?:on|every) [a-z ]+)?$`,
+);
+
 export function parseQuestion(text: string, b: Business): Reading {
-  const original = text.trim().replace(/\s+/g, " ");
+  const original = lists(text.trim()).replace(/\s+/g, " ");
   if (original.length < 3)
     return { ok: false, message: "Type the change you are thinking about, such as “raise all prices by 10%”." };
-  const t = plain(original.toLowerCase().replace(/[’‘]/g, "'"))
+  const raw = original.toLowerCase().replace(/[’‘]/g, "'");
+  const t = plain(rephrase(raw, b))
     .replace(
       /^(what if|what happens if|what would happen if|should|could|can|how about|suppose|imagine|if)\s+(i|we|you)?\s*/,
       "",
@@ -641,15 +685,24 @@ export function parseQuestion(text: string, b: Business): Reading {
     .map((p) => p.name.toLowerCase())
     .filter((n) => n.includes(" and "))
     .reduce((s, n) => s.replaceAll(n, n.replace(" and ", " & ")), t);
-  for (const piece of whole
-    .split(/\s*(?:,|;|\.(?!\d)|\band\b|\bbut\b|\bthen\b|\bplus\b|\bwhile\b|\bso (?=i\b|we\b|let))\s*/)
-    .filter(
-      (p) =>
-        p &&
-        !/^(?:and )?(?:what (?:happens|would happen|then)|see what happens|is (?:it|that) (?:worth it|a good idea)|(?:good|bad) idea|worth it|thoughts|any good)$/.test(
-          p,
-        ),
-    )) {
+  const pieces = whole.split(/\s*;\s*/).flatMap((group, g) =>
+    group
+      .split(BREAK)
+      .filter(
+        (p) =>
+          p &&
+          !/^(?:and )?(?:what (?:happens|would happen|then)|see what happens|is (?:it|that) (?:worth it|a good idea)|(?:good|bad) idea|worth it|thoughts|any good)$/.test(
+            p,
+          ),
+      )
+      .map((p, i) => ({ p, item: g > 0 && i === 0 })),
+  );
+  for (const { p: piece, item } of pieces) {
+    // Each item of a list is a change of its own.
+    if (item && clauses.length && !isBackdrop(clauses.at(-1)!)) {
+      clauses.push(piece);
+      continue;
+    }
     // "Bread up 40 cents, milk down 10 cents" is two changes, because each names a product and an amount.
     const own = productsIn(piece, b).length > 0 && /\d/.test(piece) && clauses.length > 0 && /\d/.test(clauses.at(-1)!);
     const follows =
@@ -662,6 +715,40 @@ export function parseQuestion(text: string, b: Business): Reading {
         piece,
       ) ||
         /^(?:they|which|who)\b/.test(piece));
+    const prior = clauses.at(-1) ?? "";
+    if (isBackdrop(prior)) {
+      if (/[\d%]|\b(?:half price|two for one|more|extra|fewer|less|cheaper)\b/.test(piece) || VERB.test(piece))
+        clauses.push(piece);
+      else clauses[clauses.length - 1] += ` and ${piece}`;
+      continue;
+    }
+    const starts =
+      // "Snacks can go, and ready meals to 7.25."
+      (/^stop selling\b/.test(prior) && productsIn(piece, b).length > 0 && /\d/.test(piece)) ||
+      // "Priya is leaving, so 2 stylists only."
+      new RegExp(`^(?:only |just )?${NUM} ${STAFF}(?: only)?$`).test(piece) ||
+      // "Three on Saturdays, with everybody's pay going up to $15 an hour."
+      /^(?:with )?(?:my |our |the |all |everybody's |everyone's |staff )*(?:pay|wages?)\b.*\d/.test(piece);
+    if (clauses.length && starts) {
+      clauses.push(piece);
+      continue;
+    }
+    const joins =
+      // "A new machine costs 2,400, and orders go out a quarter faster with it."
+      (TOOL.test(prior) && !/\bfaster|quicker\b/.test(prior) && /\bfaster|quicker\b/.test(piece)) ||
+      // "A delivery service has offered… It keeps 22%, and 12% of our sales would go that way."
+      (DELIVERY.test(prior) &&
+        /\d\s*(?:%|percent)/.test(piece) &&
+        /\b(?:keeps?|takes?|commission|cut|fees?|orders?|sales)\b/.test(piece)) ||
+      // "Students are 20% of my customers. What if they get 12% off?"
+      (/%? of my (?:customers|clients|people|visitors)$/.test(prior) &&
+        FOR_PEOPLE.test(prior) &&
+        /\bthey\b/.test(piece)) ||
+      (ONLY_TIME.test(prior) && /[\d%]|\bhalf price\b/.test(piece));
+    if (joins) {
+      clauses[clauses.length - 1] += ` and ${piece}`;
+      continue;
+    }
     // "Open at 6 on weekdays and 8 on Saturdays" is two sets of hours. The second borrows its verb from the first.
     const before = clauses.at(-1) ?? "";
     // "Happy hour 3 to 5, 20% off cake" names the time first and the discount second.
@@ -724,7 +811,18 @@ export function parseQuestion(text: string, b: Business): Reading {
   let about: Product[] = [];
   let already: string | undefined;
   const missed: string[] = [];
+  let topic: Weekday[] = [],
+    assumed = false;
   for (let c of clauses) {
+    if (isBackdrop(c) && clauses.length > 1) {
+      topic = daysIn(c);
+      continue;
+    }
+    if (topic.length && !daysIn(c).length) {
+      // "That day" points back. Without it the day is a guess, so the owner is asked.
+      assumed ||= !THAT_DAY.test(c);
+      c = `${c.replace(THAT_DAY, "").trim()} on ${topic.map((d) => WEEKDAYS[d]).join(" and ")}`;
+    }
     // "Bake fewer croissants and sell them for $3.80": "them" is what the previous piece was about.
     if (/\b(?:them|it|those)\b/.test(c) && !productsIn(c, now).length && about.length === 1)
       c = c.replace(/\b(?:them|it|those)\b/, about[0]!.name.toLowerCase());
@@ -780,7 +878,11 @@ export function parseQuestion(text: string, b: Business): Reading {
   return {
     ok: true,
     changes: checked.changes,
-    sure: !guessed && !missed.length && leftOver(t, b, checked.changes).length === 0,
+    sure:
+      !guessed &&
+      !assumed &&
+      !missed.length &&
+      leftOver(t, b, checked.changes).length + conditions(raw, b, checked.changes).length === 0,
     ...(note ? { note } : {}),
   };
 }

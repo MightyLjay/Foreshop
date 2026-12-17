@@ -8,9 +8,23 @@ import { explainResult, readQuestion, talk, type Context } from "@/server/ai";
 import type { Db } from "@/server/db";
 import { testDb } from "./db";
 import { gemini, type Model } from "@/server/gemini";
-import { BLIND, BLIND2, CASES, FRESH, HELD_OUT, matches, MISREAD, OWNERS, REVIEWED } from "../evals/questions";
+import {
+  BLIND,
+  BLIND2,
+  BLIND3,
+  BLIND4,
+  BLIND5,
+  CASES,
+  FRESH,
+  HELD_OUT,
+  matches,
+  MISREAD,
+  OWNERS,
+  REVIEWED,
+} from "../evals/questions";
 
 const cafe = SAMPLES.cafe!;
+const EVERY = [CASES, HELD_OUT, MISREAD, FRESH, OWNERS, BLIND, BLIND2, BLIND3, BLIND4, BLIND5, REVIEWED].flat();
 const raise: Change[] = [{ type: "price", product: "all", percent: 10 }];
 const outcome = simulate(cafe, { title: "", changes: raise }, { futures: 40 });
 let db: Db;
@@ -35,10 +49,29 @@ function fake(answer: unknown | (() => unknown)) {
 
 describe("reading questions without AI", () => {
   it("reads every question in all sets", () => {
-    for (const c of [...CASES, ...HELD_OUT, ...MISREAD, ...FRESH, ...OWNERS, ...BLIND, ...BLIND2, ...REVIEWED]) {
+    for (const c of EVERY) {
       const r = parseQuestion(c.ask, SAMPLES[c.shop]!);
       expect(matches(r.ok ? r.changes : null, c.want), c.ask).toBe(true);
     }
+  });
+  it("stays quick on long and repetitive text", () => {
+    const parts = ["monday to ", "mon and tue 9 to 12 ", "a ", "stick 5% on ", "everything else ", "1 ", "and ", ", "];
+    parts.push(
+      "add matcha ",
+      "since ",
+      "charge 5 ",
+      "5% of my customers ",
+      "the last hour ",
+      "two for one ",
+      "$5 and ",
+    );
+    for (const a of parts)
+      for (const z of parts) {
+        const ask = (a + z).repeat(60).slice(0, 300),
+          start = performance.now();
+        parseQuestion(ask, cafe);
+        expect(performance.now() - start, ask).toBeLessThan(1500);
+      }
   });
   it("leaves days that already end earlier alone", () => {
     const b = { ...cafe, open: cafe.open.map((h, d) => (d === 6 ? { from: 8, to: 14 } : h)) };
@@ -83,6 +116,39 @@ describe("reading questions without AI", () => {
 
 describe("asking before testing", () => {
   const read = (q: string) => parseQuestion(q, cafe);
+  it("asks when a condition or an exception is not part of the test", () => {
+    for (const q of [
+      "raise coffee 5% but only if Costa closes",
+      "10% off tea when they buy a coffee",
+      "add matcha at 5 instead of croissants",
+      "for members only, raise coffee prices by 5%",
+      "pay 16 an hour unless the rent goes up",
+      "hire a barista at 18 an hour",
+    ])
+      expect(read(q), q).not.toMatchObject({ ok: true, sure: true });
+    expect(read("we charge $5 an hour for wifi")).not.toMatchObject({ ok: true, changes: [{ type: "wage" }] });
+  });
+  it("reads lists, corrections and what stays the same", () => {
+    expect(read("Plan: - tea to 3.00 - close Mondays")).toMatchObject({
+      ok: true,
+      sure: true,
+      changes: [
+        { type: "priceTo", product: "tea", price: 3 },
+        { type: "close", days: [1] },
+      ],
+    });
+    expect(read("1. raise tea by 5% 2. close on Mondays")).toMatchObject({
+      changes: [{ type: "price" }, { type: "close" }],
+    });
+    expect(read("tea up 10%, no sorry, 8%")).toMatchObject({
+      changes: [{ type: "price", product: "tea", percent: 8 }],
+    });
+    expect(read("open at 7. Actually no, make that half past six")).toMatchObject({
+      changes: [{ type: "hours", from: 6.5 }],
+    });
+    expect(read("tea stays, everything else up 5%")).toMatchObject({ ok: true, sure: true });
+    expect((read("tea stays, everything else up 5%") as { changes: Change[] }).changes).toHaveLength(6);
+  });
   it("goes straight ahead when every word was understood", () => {
     for (const q of [
       "raise all prices by 10%",
@@ -136,7 +202,7 @@ describe("asking before testing", () => {
       changes: [{ share: 0.15, guessed: true }],
     }));
   it("never misreads a question without asking first", () => {
-    for (const c of [...CASES, ...HELD_OUT, ...MISREAD, ...FRESH, ...OWNERS, ...BLIND, ...BLIND2, ...REVIEWED]) {
+    for (const c of EVERY) {
       const r = parseQuestion(c.ask, SAMPLES[c.shop]!);
       if (r.ok && r.sure) expect(matches(r.changes, c.want), c.ask).toBe(true);
     }

@@ -1,6 +1,9 @@
 import type { Change, Weekday } from "@/engine";
 import blind from "./blind.json";
 import blind2 from "./blind2.json";
+import blind3 from "./blind3.json";
+import blind4 from "./blind4.json";
+import blind5 from "./blind5.json";
 
 /** Questions with the change each one should become. `null` means it should ask or decline, not guess. */
 export interface Case {
@@ -510,6 +513,12 @@ export const REVIEWED: Case[] = [
 export const BLIND = blind as Case[];
 /** A second set by another writer, made after the rules had learned from the first. */
 export const BLIND2 = blind2 as Case[];
+/** Typed on a phone in a hurry: slang, abbreviations and slips. */
+export const BLIND3 = blind3 as Case[];
+/** Careful full sentences with the background first and numbers written as words. */
+export const BLIND4 = blind4 as Case[];
+/** Twelve kinds of owner, from voice typing to memos, written after the rules had learned from the two sets above. */
+export const BLIND5 = blind5 as Case[];
 
 const key = (c: Change) => {
   const x: Record<string, unknown> = { ...c };

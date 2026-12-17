@@ -18,6 +18,9 @@ const KNOWN = new RegExp(
   String.raw`^(?:${STAFF}|${NUM}|rais\w*|increas\w*|bump\w*|hik\w*|high\w*|expensive|dearer|pricier|charg\w*|lift\w*|cut\w*|low\w*|reduc\w*|drop\w*|decreas\w*|discount\w*|cheap\w*|less|few\w*|slash\w*|sale|sell\w*|add\w*|offer\w*|introduc\w*|launch\w*|hir\w*|fir\w*|los\w*|remov\w*|open\w*|clos\w*|shut\w*|stay\w*|bak\w*|prepar\w*|stock\w*|order\w*|doubl\w*|tripl\w*|halv\w*|half|run\w*|employ\w*|serv\w*|get rid|rid|discontinu\w*|skip\w*|knock\w*|replac\w*|swap\w*|chang\w*|set|mov\w*|buy\w*|bought|cost\w*|spend\w*|pay\w*|paid|wage\w*|salar\w*|minimum|hourly|rent\w*|bill\w*|landlord|electricity|energy|heating|insurance|tax\w*|loan|internet|water|supplier\w*|ingredient\w*|wholesale|goods|happy|between|after|until|till|noon|midnight|am|pm|early|earlier|late|later|long\w*|short\w*|minute\w*|month\w*|year\w*|daily|weekly|monthly|sun\w*|mon\w*|tue\w*|wed\w*|thu\w*|fri\w*|sat\w*|weekend\w*|weekday\w*|morning\w*|afternoon\w*|evening\w*|lunch\w*|student\w*|senior\w*|pensioner\w*|elderly|retired|kid\w*|child\w*|local\w*|member\w*|regular\w*|loyal\w*|tourist\w*|famil\w*|nurse\w*|teacher\w*|free|card\w*|stamp|punch|reward\w*|point\w*|program\w*|scheme\w*|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|quarter|percent\w*|cent\w*|pence|dollar\w*|euro\w*|pound\w*|peso\w*|buck\w*|menu|item\w*|product\w*|seat\w*|table\w*|chair\w*|stool\w*|machine\w*|equipment|oven\w*|kiosk\w*|till\w*|checkout\w*|self|fast\w*|quick\w*|speed\w*|twice|rival\w*|competit\w*|starbucks|supermarket|cafe|chain|nearby|door|street|rain\w*|storm\w*|snow\w*|weather|pour\w*|freezing|footfall|visitor\w*|client\w*|come|coming|ad|ads|advert\w*|marketing|instagram|facebook|google|tiktok|flyer\w*|leaflet\w*|poster\w*|campaign\w*|deliver\w*|uber|eats|doordash|grabfood|foodpanda|commission|fee\w*|shift|charge|nudge\w*|quit\w*|resign\w*|leav\w*|left|alone|myself|rise\w*|fall\w*|went|year\w*|everyone|coffee\w*|drink\w*|pastr\w*|manage|except|apart|excluding|other)$`,
 );
 
+/** Whether the rules know what to do with a word, or know that it changes nothing. */
+export const known = (w: string) => KNOWN.test(w) || HARMLESS.has(stem(w));
+
 /** Parts of the question that the changes say nothing about: a product, or a percentage. */
 function dropped(t: string, b: Business, changes: Change[]): string[] {
   const about = new Set(changes.flatMap((c) => ("product" in c ? [c.product] : [])));
@@ -170,6 +173,43 @@ export function unexplained(t: string, b: Business, changes: Change[]): string[]
   ];
 }
 
+const GROUPS =
+  "(?:students?|seniors?|pensioners?|oaps?|children|kids|locals?|members?|regulars?|tourists?|families|nurses?|teachers?)";
+/**
+ * Conditions and exceptions, looked for in the owner's own words before any of them are reworded. Nothing here can
+ * be tested in full, so the owner is always asked: "5% more, but only if the place next door closes".
+ */
+export function conditions(raw: string, b: Business, changes: Change[]): string[] {
+  const grouped = changes.some((c) => c.type === "offer" && c.group),
+    timed = changes.some((c) => c.type === "offer" && (c.from !== undefined || c.days));
+  const said = (re: RegExp) => [...raw.matchAll(re)];
+  const named = (text: string) => productsIn(text.split(/[,.;]|\b(?:and|but)\b/)[0]!, b).length > 0;
+  const whole = new Set(changes.map((c) => c.type)).size;
+  return [
+    ...said(
+      /\bonly (?:if|when|while|as long)\b|\bunless\b|\bprovided\b|\b(?:as|so) long as\b|\bdepend\w* on\b|\bin case\b/g,
+    ),
+    // "Back to the normal price after that" makes it an offer, and those need days or hours.
+    ...(timed
+      ? []
+      : said(
+          /\b(?:after (?:that|which)|afterwards|from then on|then|back to)\b[^.;]*\b(?:normal|usual|full|regular|old)\b/g,
+        )),
+    // "Students only" when nothing in the test is limited to students.
+    ...(grouped
+      ? []
+      : said(
+          new RegExp(`\\b(?:for|only|just)\\s+(?:(?:my|our|the|all|only)\\s+)*${GROUPS}\\b|\\b${GROUPS} only\\b`, "g"),
+        )),
+    // "Instead of croissants", "with any sandwich", "when they buy a coffee": a product that is not the one to change.
+    ...(whole > 1
+      ? []
+      : said(
+          /\b(?:instead of|rather than|not|with (?:any|every|each|a|an|their)|buy(?:s|ing)?|bought) ([^\d]{3,30})/g,
+        ).filter((m) => named(m[1]!) && !changes.some((c) => c.type === "offer" && c.twoForOne))),
+  ].map((m) => m[0]);
+}
+
 /** Words nothing in the reading explains. Any of them might be a condition that was missed. */
 export function leftOver(t: string, b: Business, changes: Change[]): string[] {
   const names = new Set(
@@ -186,13 +226,6 @@ export function leftOver(t: string, b: Business, changes: Change[]): string[] {
     ...unexplained(t, b, changes),
     ...t
       .split(/[^a-z0-9à-ÿ]+/)
-      .filter(
-        (w) =>
-          w.length > 1 &&
-          !/^\d+(?:am|pm|st|nd|rd|th)?$/.test(w) &&
-          !KNOWN.test(w) &&
-          !HARMLESS.has(stem(w)) &&
-          !names.has(stem(w)),
-      ),
+      .filter((w) => w.length > 1 && !/^\d+(?:am|pm|st|nd|rd|th)?$/.test(w) && !known(w) && !names.has(stem(w))),
   ];
 }

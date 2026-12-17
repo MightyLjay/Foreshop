@@ -86,7 +86,10 @@ export function productsIn(t: string, b: Business): Product[] {
   const used = new Set(scored.filter((s) => s.full).flatMap((s) => s.name));
   const found = scored.filter((s) => s.full || s.key.some((w) => words.includes(w) && !used.has(w)));
   // "Coffee prices" means every coffee, also the ones whose name never says so.
-  if (/\bcoffees?\b(?! (?:machine|beans?|shops?))/.test(t) && !found.some((s) => s.full && s.name.includes("coffe"))) {
+  if (
+    /\bcoffees?\b(?! (?:machine|beans?|shops?|chains?))/.test(t) &&
+    !found.some((s) => s.full && s.name.includes("coffe"))
+  ) {
     const coffees = b.products.filter((p) => COFFEE.test(p.name));
     if (coffees.length) return b.products.filter((p) => coffees.includes(p) || found.some((s) => s.p === p));
   }

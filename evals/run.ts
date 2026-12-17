@@ -6,7 +6,21 @@ import { parseQuestion } from "../src/ask/parse";
 import { readQuestion } from "../src/server/ai";
 import { openDb } from "../src/server/db";
 import { gemini } from "../src/server/gemini";
-import { BLIND, BLIND2, CASES, FRESH, HELD_OUT, matches, MISREAD, OWNERS, REVIEWED, type Case } from "./questions";
+import {
+  BLIND,
+  BLIND2,
+  BLIND3,
+  BLIND4,
+  BLIND5,
+  CASES,
+  FRESH,
+  HELD_OUT,
+  matches,
+  MISREAD,
+  OWNERS,
+  REVIEWED,
+  type Case,
+} from "./questions";
 
 try {
   process.loadEnvFile(".env.local");
@@ -58,6 +72,9 @@ const SETS: [name: string, cases: Case[]][] = [
   ["owners", OWNERS],
   ["blind", BLIND],
   ["blind2", BLIND2],
+  ["blind3", BLIND3],
+  ["blind4", BLIND4],
+  ["blind5", BLIND5],
   ["reviewed", REVIEWED],
 ];
 const out: Record<string, Score> = {};
@@ -81,7 +98,7 @@ fs.writeFileSync(
   JSON.stringify(
     {
       scores: out,
-      note: "The rules were improved using every set, so only the first run of each was on unseen questions. The tricky and reviewed sets were collected because the rules got them wrong. The blind set was written by someone who had not seen the rules.",
+      note: "The rules were improved using every set, so only the first run of each was on unseen questions. The tricky and reviewed sets were collected because the rules got them wrong. The five blind sets were written by people who had not seen the rules, and each first score was taken before the rules learned from it.",
       firstRun: before.firstRun,
     },
     null,

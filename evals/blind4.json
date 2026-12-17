@@ -1,0 +1,387 @@
+[
+  {
+    "shop": "cafe",
+    "ask": "If the croissants were priced at three dollars ninety and all the drinks at four percent above what we charge now, how would an ordinary week turn out?",
+    "want": [
+      { "type": "priceTo", "product": "croissant", "price": 3.9 },
+      { "type": "price", "product": "flat-white", "percent": 4 },
+      { "type": "price", "product": "filter-coffee", "percent": 4 },
+      { "type": "price", "product": "tea", "percent": 4 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "We have two baristas; I would like three on Saturdays, with everybody's pay going up to fifteen dollars an hour.",
+    "want": [
+      { "type": "staffOn", "days": [6], "count": 3 },
+      { "type": "wage", "perHour": 15 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Between two and four in the afternoon, Monday to Thursday, a slice of cake could be a third cheaper. Would that wake up the quiet part of the day?",
+    "want": [{ "type": "offer", "product": "cake-slice", "percent": -33, "days": [1, 2, 3, 4], "from": 14, "to": 16 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "The sourdough is gone long before lunch, which makes me wonder about baking one and a half times as many loaves each day.",
+    "want": [{ "type": "stock", "product": "sourdough-loaf", "percent": 50 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Supposing the weather stayed bad and we baked fifteen percent fewer croissants because of it, how much money would we lose?",
+    "want": [
+      { "type": "visitors", "percent": -10, "because": "weather" },
+      { "type": "stock", "product": "croissant", "percent": -15 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "From opening until eleven, filter coffee would be sold at ten percent below its normal price, and after that at the normal price again.",
+    "want": [{ "type": "offer", "product": "filter-coffee", "percent": -10, "from": 8, "to": 11 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Our landlord is adding $200 a month to the rent, so I would like to charge forty cents more for a sandwich to make up for it. Does that cover the difference?",
+    "want": [
+      { "type": "rent", "perWeek": 46.03 },
+      { "type": "priceTo", "product": "sandwich", "price": 7.9 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Not opening on Mondays any more, but staying until seven in the evening on Thursdays and Fridays: would we be better or worse off?",
+    "want": [
+      { "type": "close", "days": [1] },
+      { "type": "hours", "days": [4, 5], "from": 8, "to": 19 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "With everything we buy in costing us seven percent more, a 5% increase across the board seems the least we can do.",
+    "want": [
+      { "type": "unitCost", "product": "all", "percent": 7 },
+      { "type": "price", "product": "all", "percent": 5 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Were we to take down the wall at the back, there would be room for four more tables. Is there enough demand to fill them?",
+    "want": [{ "type": "seats", "count": 26 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "A new espresso machine costs $2,400, paid once, and the salesman promises that orders would go out a quarter faster with it. Is it worth the money?",
+    "want": [
+      { "type": "spend", "amount": 2400, "per": "once", "on": "espresso machine" },
+      { "type": "speed", "percent": 25 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "One of the big coffee chains is about to open two doors down from us. If I answered by bringing the flat white down to $3.90, would we hold our ground?",
+    "want": [
+      { "type": "visitors", "percent": -15, "because": "rival" },
+      { "type": "priceTo", "product": "flat-white", "price": 3.9 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Cake has never earned its place in the display, and I would sooner take it off the menu and make a fifth more sandwiches every day instead.",
+    "want": [
+      { "type": "removeProduct", "product": "cake-slice" },
+      { "type": "stock", "product": "sandwich", "percent": 20 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "I had fifty cents in mind as the increase for tea, but on reflection that is too much, so let us say thirty cents.",
+    "want": [{ "type": "priceTo", "product": "tea", "price": 3.1 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Students are about one in five of our customers. What would it do to the profit if they paid twelve percent less for whatever they order?",
+    "want": [{ "type": "offer", "product": "all", "percent": -12, "group": "students", "share": 0.2 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "On Tuesdays, which are dreadfully slow, anyone buying a sandwich would get a second one at no extra charge, in other words two for the price of one.",
+    "want": [{ "type": "offer", "product": "sandwich", "percent": -25, "twoForOne": true, "days": [2] }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "People keep asking for hot chocolate, which we do not have. It would sell for $4.60 a cup and the ingredients would come to about $1.20.",
+    "want": [{ "type": "addProduct", "name": "Hot Chocolate", "price": 4.6, "unitCost": 1.2 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "An agency wants $150 a week to run our ads and claims this would bring in eight percent more customers. If they are right, do we come out ahead?",
+    "want": [
+      { "type": "spend", "amount": 150, "per": "week", "on": "ads" },
+      { "type": "visitors", "percent": 8, "because": "ads" }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Sunday has always been our day of rest, yet I am tempted to open then too, from nine in the morning until one.",
+    "want": [{ "type": "hours", "days": [0], "from": 9, "to": 13 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Fridays and Saturdays are when the street is full, so on those two days we would close half an hour later than we do now and have one more barista on shift.",
+    "want": [
+      { "type": "hours", "days": [5, 6], "from": 8, "to": 17.5 },
+      { "type": "staffOn", "days": [5, 6], "count": 3 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Until ten o'clock on weekday mornings, seniors would have fifteen percent taken off everything they buy; can we afford to be that kind?",
+    "want": [
+      {
+        "type": "offer",
+        "product": "all",
+        "percent": -15,
+        "days": [1, 2, 3, 4, 5],
+        "from": 8,
+        "to": 10,
+        "group": "seniors",
+        "share": 0.15
+      }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "I have the feeling that our prices have fallen behind the rest of the neighbourhood, so what would happen if we raised them a little?",
+    "want": null
+  },
+  {
+    "shop": "cafe",
+    "ask": "Would it be wiser to take on a third barista, or to keep the two we have and pay them seventeen dollars an hour?",
+    "want": null
+  },
+  {
+    "shop": "cafe",
+    "ask": "The lunch rush is more than two people can handle, and I would like a third barista to be there from twelve until two and at no other time.",
+    "want": null
+  },
+  {
+    "shop": "cafe",
+    "ask": "Whenever it rains, and only then, filter coffee would be sold at half price to tempt people in from the street.",
+    "want": null
+  },
+  {
+    "shop": "cafe",
+    "ask": "What if the first fifty people through the door each morning were given a croissant without having to pay for it?",
+    "want": null
+  },
+  {
+    "shop": "cafe",
+    "ask": "How many flat whites did we sell last Thursday, and was that more than on the Thursday before?",
+    "want": null
+  },
+  {
+    "shop": "cafe",
+    "ask": "Tomato soup at six dollars a bowl would be lovely, though it would only be on the menu from November to February.",
+    "want": null
+  },
+  {
+    "shop": "cafe",
+    "ask": "Softer music, a few plants and warmer lamps might persuade people to linger; what difference would that make to our takings?",
+    "want": null
+  },
+  {
+    "shop": "cafe",
+    "ask": "We really ought to stay open later on Saturdays, given how many people are still walking past when we lock the door.",
+    "want": null
+  },
+
+  {
+    "shop": "grocery",
+    "ask": "Milk is the one price that everybody remembers, so it would stay where it is, while everything else on the shelves goes up by four percent.",
+    "want": [
+      { "type": "price", "product": "fresh-bread", "percent": 4 },
+      { "type": "price", "product": "fruit-and-veg", "percent": 4 },
+      { "type": "price", "product": "snacks", "percent": 4 },
+      { "type": "price", "product": "drinks", "percent": 4 },
+      { "type": "price", "product": "ready-meal", "percent": 4 }
+    ]
+  },
+  {
+    "shop": "grocery",
+    "ask": "Far too much food ends up in the bin. Suppose a quarter less fruit and veg were put out each day, and a tenth less bread were baked; how much would that save?",
+    "want": [
+      { "type": "stock", "product": "fruit-and-veg", "percent": -25 },
+      { "type": "stock", "product": "fresh-bread", "percent": -10 }
+    ]
+  },
+  {
+    "shop": "grocery",
+    "ask": "During the last two hours before we close, ready meals would be marked down by forty percent, every day of the week.",
+    "want": [{ "type": "offer", "product": "ready-meal", "percent": -40, "from": 18, "to": 20 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "At present we shut at eight. From Thursday, or rather from Friday, through Sunday I would like to stay open until ten at night.",
+    "want": [{ "type": "hours", "days": [0, 5, 6], "from": 7, "to": 22 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "A delivery service has offered to bring our groceries to people's homes. It would keep twenty-two percent of each order, and I reckon twelve percent of our sales would go that way.",
+    "want": [{ "type": "delivery", "orders": 12, "fee": 22 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "Could we afford to give members, who make up half of the people shopping here, six percent off their whole basket on Saturdays and Sundays?",
+    "want": [{ "type": "offer", "product": "all", "percent": -6, "days": [0, 6], "group": "members", "share": 0.5 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "The queue is too much for two cashiers, which is why I am considering a third on every shift, even if that means paying $13.75 an hour to all of them.",
+    "want": [
+      { "type": "staff", "count": 3 },
+      { "type": "wage", "perHour": 13.75 }
+    ]
+  },
+  {
+    "shop": "grocery",
+    "ask": "Now that our supplier is charging us nine percent less for snacks, it would be only fair to make them five percent cheaper for the customer too.",
+    "want": [
+      { "type": "unitCost", "product": "snacks", "percent": -9 },
+      { "type": "price", "product": "snacks", "percent": -5 }
+    ]
+  },
+  {
+    "shop": "grocery",
+    "ask": "The road works in front of the shop will probably cost us eleven percent of our customers, though the landlord has agreed to take $60 a week off the rent in return.",
+    "want": [
+      { "type": "visitors", "percent": -11, "because": "other" },
+      { "type": "rent", "perWeek": -60 }
+    ]
+  },
+  {
+    "shop": "grocery",
+    "ask": "Fresh flowers by the till, sold at $8.50 a bunch, five dollars of which would go to the grower: is there any profit in that for us?",
+    "want": [{ "type": "addProduct", "name": "Fresh Flowers", "price": 8.5, "unitCost": 5 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "Commuters pass our door at dawn on their way to the station. Would opening at six rather than seven, Monday through Friday, pay for the extra hour of wages?",
+    "want": [{ "type": "hours", "days": [1, 2, 3, 4, 5], "from": 6, "to": 20 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "If milk ran short again, how would it affect us to allow each household no more than two bottles?",
+    "want": null
+  },
+  {
+    "shop": "grocery",
+    "ask": "Our cashiers have asked for fifteen percent off their own shopping, and before I say yes I would like to know what it costs us.",
+    "want": null
+  },
+  {
+    "shop": "grocery",
+    "ask": "At what price would the fresh bread leave us with the most money at the end of the week?",
+    "want": null
+  },
+  {
+    "shop": "grocery",
+    "ask": "I have been wondering for some time whether cutting the bread by twenty percent would do us any good.",
+    "want": null
+  },
+
+  {
+    "shop": "salon",
+    "ask": "A haircut is $34 today and a beard trim $16. Were they to become $38 and $18, would our clients start looking for someone else?",
+    "want": [
+      { "type": "priceTo", "product": "haircut", "price": 38 },
+      { "type": "priceTo", "product": "beard-trim", "price": 18 }
+    ]
+  },
+  {
+    "shop": "salon",
+    "ask": "Having three stylists on Tuesdays and Wednesdays is one too many, so two would do on those days, whereas on Saturdays there should be four.",
+    "want": [
+      { "type": "staffOn", "days": [2, 3], "count": 2 },
+      { "type": "staffOn", "days": [6], "count": 4 }
+    ]
+  },
+  {
+    "shop": "salon",
+    "ask": "What if a wash and style were a quarter off from noon until three, but only from Tuesday to Thursday, since the end of the week fills up by itself?",
+    "want": [{ "type": "offer", "product": "wash-and-style", "percent": -25, "days": [2, 3, 4], "from": 12, "to": 15 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "Each colour appointment is going to cost us eighteen percent more in materials, and I am inclined to ask seven dollars more for it as a result.",
+    "want": [
+      { "type": "unitCost", "product": "colour", "percent": 18 },
+      { "type": "priceTo", "product": "colour", "price": 85 }
+    ]
+  },
+  {
+    "shop": "salon",
+    "ask": "Suppose we were to give up beard trims altogether and, by being better organised, served all the other clients ten percent faster.",
+    "want": [
+      { "type": "removeProduct", "product": "beard-trim" },
+      { "type": "speed", "percent": 10 }
+    ]
+  },
+  {
+    "shop": "salon",
+    "ask": "Is there a case for working on Mondays as well, keeping to the same hours as on the other days?",
+    "want": [{ "type": "hours", "days": [1], "from": 9, "to": 18 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "My stylists have not had a raise in two years. An extra dollar fifty an hour for each of them is what I have in mind; can the salon carry it?",
+    "want": [{ "type": "wage", "perHour": 20.5 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "Hardly anyone on the other side of town has heard of us, and for that reason I would set aside $500 a month for advertising.",
+    "want": [{ "type": "spend", "amount": 500, "per": "month", "on": "ads" }]
+  },
+  {
+    "shop": "salon",
+    "ask": "Children pay the full price at the moment, but a haircut for them at half price on Saturdays, from the time we open until noon, might bring in whole families.",
+    "want": [
+      {
+        "type": "offer",
+        "product": "haircut",
+        "percent": -50,
+        "days": [6],
+        "from": 9,
+        "to": 12,
+        "group": "children",
+        "share": 0.1
+      }
+    ]
+  },
+  {
+    "shop": "salon",
+    "ask": "Nobody books at nine, so instead of nine to six we would work from half past ten in the morning to half past seven in the evening.",
+    "want": [{ "type": "hours", "days": [2, 3, 4, 5, 6], "from": 10.5, "to": 19.5 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "Which would earn us more: opening on Sundays, or closing two hours later on Fridays?",
+    "want": null
+  },
+  {
+    "shop": "salon",
+    "ask": "We turn clients away on Saturdays for want of a free chair. With two more, making seven altogether, could we take all of them?",
+    "want": null
+  },
+  {
+    "shop": "salon",
+    "ask": "During the first month after we reopen, and not a day longer, colour would be offered at sixty dollars.",
+    "want": null
+  },
+  { "shop": "salon", "ask": "How likely are we to be fully booked in the week before Christmas?", "want": null },
+  {
+    "shop": "salon",
+    "ask": "A hair mask at twenty dollars, done on Thursdays and on no other day of the week: would there be enough interest?",
+    "want": null
+  }
+]

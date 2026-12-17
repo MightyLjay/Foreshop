@@ -88,6 +88,11 @@ function Errors({ e }: { e: { engine: number; recentAverage: number; repeatLastM
 export default function Proof() {
   const { bakery, coffee, prices } = accuracy;
   const first = scores.firstRun;
+  const blind = [first.blind, first.blind2, first.blind3, first.blind4, first.blind5];
+  const late = [first.blind3, first.blind4, first.blind5].reduce(
+    (n, x) => ({ wrong: n.wrong + x.wrong, caught: n.caught + x.caught }),
+    { wrong: 0, caught: 0 },
+  );
   const total = Object.entries(scores.scores)
     .filter(([name]) => name.startsWith("rules"))
     .reduce((n, [, x]) => n + x.total, 0);
@@ -221,19 +226,27 @@ export default function Proof() {
 
       <h2>Does it understand the question?</h2>
       <p>
-        Without AI, built-in rules read what you type. Two sets of 60 questions were written without any knowledge of
-        those rules. On the first set they got {first.blind.right} of {first.blind.total} right. After improvements,
-        they got {first.blind2.right} of {first.blind2.total} on a second set they had never seen.
+        Without AI, built-in rules read what you type. Five sets of 60 questions were written by people who had not seen
+        those rules, and each set was scored once before the rules learned from it. In the order they were written, the
+        rules got{" "}
+        {blind
+          .map((x) => x.right)
+          .join(", ")
+          .replace(/, (?=[^,]*$)/, " and ")}{" "}
+        of 60 right. The third and fourth sets were harder on purpose: hurried phone messages full of slang, and long
+        careful sentences with the numbers written as words. The fifth mixed twelve kinds of owner, from voice typing to
+        memos.
       </p>
       <p>
         A wrong reading matters more than a missing one. When a word is not understood or a number had to be filled in,
-        Foreshop asks “Do you mean…?” before it tests anything. That caught {first.blind2.caught} of the{" "}
-        {first.blind2.wrong} misreadings in the second set.
+        Foreshop asks “Do you mean…?” before it tests anything. In the last three sets, that caught {late.caught} of the{" "}
+        {late.wrong} misreadings.
       </p>
       <p>
         A later review went looking for everyday questions that still went wrong. It found {first.reviewed.quiet} that
         were tested as something else without asking. They are fixed, and Foreshop now also asks when a day, a time, an
-        amount or a count in the question was not used.
+        amount or a count in the question was not used, or when the question sets a condition that a test cannot keep,
+        such as “only if it rains”.
       </p>
       <p>
         The rules now read or decline all {total} questions we have correctly. They were improved on those same
