@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { simulateInTurns, TYPICAL_PRICE_SENSITIVITY, type Change } from "@/engine";
 import { describeAll, explain } from "@/insight";
 import { toBusiness, type Draft } from "@/insight/draft";
@@ -32,11 +32,20 @@ const withBelief = (business: ReturnType<typeof toBusiness>, belief: { mean: num
   ...business,
   priceSensitivity: belief?.mean ?? TYPICAL_PRICE_SENSITIVITY,
 });
-/** Saving a shop or a test runs the simulator, so each person gets a generous daily share. */
+/**
+ * Saving a shop or a test runs the simulator on the server. Free hosting allows only a few hours of server
+ * time a month, so each person gets a fair daily share and the whole site has a daily ceiling.
+ */
+const PER_PERSON = 60;
+const PER_SITE = Math.max(1, Number(process.env.SAVES_DAILY_LIMIT) || 200);
 const fair = async (d: Db, userId: string) => {
-  if (!(await allow(d, `work:${userId}`, 300)))
+  if (!(await allow(d, `work:${userId}`, PER_PERSON)))
     throw new Refused(429, "You have saved a lot today. Try again tomorrow.");
+  if (!(await allow(d, "work:site", PER_SITE)))
+    throw new Refused(429, "Foreshop has saved as much as it can for today. Try again tomorrow.");
 };
+/** Open invitation links a shop can have at once. */
+const OPEN_INVITES = 20;
 
 export async function listShops(d: Db, userId: string) {
   return d
@@ -228,6 +237,14 @@ export async function listPeople(d: Db, userId: string, shopId: string) {
 }
 export async function invite(d: Db, userId: string, shopId: string, role: Role): Promise<string> {
   await shopFor(d, userId, shopId, "owner");
+  // Links that ran out are no use to anyone. Live ones are capped, so a loop cannot fill the database.
+  await d.delete(invites).where(and(eq(invites.shopId, shopId), lt(invites.expiresAt, new Date())));
+  const [open] = await d
+    .select({ n: sql<number>`count(*)::int` })
+    .from(invites)
+    .where(and(eq(invites.shopId, shopId), isNull(invites.usedAt)));
+  if ((open?.n ?? 0) >= OPEN_INVITES)
+    throw new Refused(409, `A shop can have ${OPEN_INVITES} unused invitations at once. Wait for some to be used.`);
   const token = secret();
   await d.insert(invites).values({ token, shopId, role, expiresAt: new Date(Date.now() + 7 * 864e5) });
   return token;
@@ -252,7 +269,12 @@ export async function acceptInvite(d: Db, userId: string, token: string): Promis
       .where(usable(token))
       .returning({ shopId: invites.shopId, role: invites.role });
     if (!used) throw new Refused(410, "This invitation was already used or has expired. Ask for a new link.");
-    // Someone who already has access keeps the role they have.
+    // Someone who already has access keeps their role, unless the link makes a viewer an owner.
+    if (used.role === "owner")
+      await t
+        .update(members)
+        .set({ role: "owner" })
+        .where(and(eq(members.shopId, used.shopId), eq(members.userId, userId)));
     await t.insert(members).values({ shopId: used.shopId, userId, role: used.role }).onConflictDoNothing();
     return used.shopId;
   });

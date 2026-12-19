@@ -12,7 +12,9 @@ import { aiCache } from "./schema";
 
 /** Daily limits. The whole site shares one free allowance, so one visitor cannot use it all. */
 const PER_VISITOR = 40;
-const PER_SITE = Number(process.env.AI_DAILY_LIMIT ?? 400);
+// A setting that is not a number falls back to the usual limit rather than turning the AI off.
+const setting = Number(process.env.AI_DAILY_LIMIT);
+const PER_SITE = process.env.AI_DAILY_LIMIT && Number.isFinite(setting) && setting >= 0 ? setting : 400;
 export interface Context {
   db: Db;
   model: Model | null;

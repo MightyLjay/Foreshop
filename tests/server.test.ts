@@ -168,6 +168,30 @@ describe("who can do what", () => {
       await expect(attempt()).rejects.toMatchObject({ status: 403 });
     }
   });
+  it("makes a viewer an owner with an owner's link, and never the other way", async () => {
+    const shared = await createShop(d, owner, draft);
+    const promoted = await person("promoted"),
+      kept = await person("kept");
+    await acceptInvite(d, promoted, await invite(d, owner, shared, "viewer"));
+    await acceptInvite(d, promoted, await invite(d, owner, shared, "owner"));
+    await acceptInvite(d, kept, await invite(d, owner, shared, "owner"));
+    await acceptInvite(d, kept, await invite(d, owner, shared, "viewer"));
+    expect((await shopFor(d, promoted, shared, "owner")).role).toBe("owner");
+    expect((await shopFor(d, kept, shared, "owner")).role).toBe("owner");
+  });
+  it("refuses to start on Vercel without a Postgres address", async () => {
+    process.env.VERCEL = "1";
+    try {
+      await expect(openDb("", null)).rejects.toThrow(/DATABASE_URL/);
+    } finally {
+      delete process.env.VERCEL;
+    }
+  });
+  it("caps the unused invitations a shop can have", async () => {
+    const busy = await createShop(d, owner, draft);
+    for (let i = 0; i < 20; i++) await invite(d, owner, busy, "viewer");
+    await expect(invite(d, owner, busy, "viewer")).rejects.toMatchObject({ status: 409 });
+  });
   it("uses each invitation once, even when two people click together", async () => {
     const a = await person("racer-a"),
       b = await person("racer-b");

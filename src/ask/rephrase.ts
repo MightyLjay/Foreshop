@@ -150,6 +150,15 @@ const WHEN = String.raw`(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*|to|and|-|from|u
 
 /** Everyday verbs, and several ways of saying one thing. */
 const SAYINGS: Swap[] = [
+  // "Sales drop by 10%" is read as fewer customers. The reading is shown before it is tested.
+  [
+    /\b(?:(?:our|my|the) )?(?:sales|takings|revenue|turnover|trade|business) (?:drops?|dropped|falls?|fell|dips?|dipped|goes down|go down|went down|shrinks?|(?:is|are|was|were) down) (?:by )?(\d+(?:\.\d+)?%)/g,
+    "we lose $1 of our customers",
+  ],
+  [
+    /\blose (\d+(?:\.\d+)?%) of (?:our |my |the )?(?:sales|takings|revenue|turnover|trade|business)\b/g,
+    "lose $1 of our customers",
+  ],
   // Ending a product.
   [
     /\b(?:bin(?:ning)?|scrap(?:ping)?|ditch(?:ing)?|axe|axing|give up|giving up|get shot of)\s+(?=(?:the |my |our )?[a-z])/g,

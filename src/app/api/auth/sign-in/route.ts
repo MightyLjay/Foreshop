@@ -14,7 +14,8 @@ export const POST = route(input, async ({ email, password }, request) => {
   const d = await db(),
     who = visitorKey(request);
   // Limited by visitor as well as by account, so nobody can lock a stranger out by guessing.
-  if (!(await allow(d, `sign-in:${who}:${digest(email).slice(0, 16)}`, 15)) || !(await allow(d, `sign-in:${who}`, 60)))
+  // The visitor's own limit comes first, so a visitor past it adds nothing more to the database.
+  if (!(await allow(d, `sign-in:${who}`, 60)) || !(await allow(d, `sign-in:${who}:${digest(email).slice(0, 16)}`, 15)))
     throw new Refused(429, "Too many attempts today. Try again tomorrow.");
   const [user] = await d
     .select({ id: users.id, password: users.password })

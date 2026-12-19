@@ -658,7 +658,10 @@ export function parseQuestion(text: string, b: Business): Reading {
   if (refuse) return { ok: false, message: refuse };
 
   // "Everything except tea": read the first half, then spell out every product it still covers.
-  const but = t.match(/^(.*?)\s*\b(?:except(?: for)?|apart from|excluding|other than|but not|not including)\b\s*(.*)$/);
+  // "But not if it rains" is a condition, not a product left out.
+  const but = t.match(
+    /^(.*?)\s*\b(?:except(?: for)?|apart from|excluding|other than|but not(?! (?:if|when|whenever|while|unless)\b)|not including)\b\s*(.*)$/,
+  );
   if (but) {
     // "Everything except coffee goes up 5%" puts the change after the exception.
     const after = but[2]!.match(/^(.*?)\s+((?:goes?|going|up|down|by|should)\b.*)$/);

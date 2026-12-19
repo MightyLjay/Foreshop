@@ -125,9 +125,25 @@ describe("asking before testing", () => {
       "pay 16 an hour unless the rent goes up",
       "hire a barista at 18 an hour",
       "hire one more barista for the first 50 people",
+      "raise coffee prices by 5% but not if Costa closes",
+      "raise coffee prices by 5% but not on weekends",
     ])
       expect(read(q), q).not.toMatchObject({ ok: true, sure: true });
     expect(read("we charge $5 an hour for wifi")).not.toMatchObject({ ok: true, changes: [{ type: "wage" }] });
+    // Weather cannot be picked by a test, whatever the change it comes with.
+    for (const q of ["add 8 seats but only if it rains", "put 4 tables outside but not if it rains"])
+      expect(read(q), q).toMatchObject({ ok: false, message: expect.stringMatching(/some weather/) });
+    // The reading offered is the right one, even when it still asks.
+    expect(read("put 4 tables outside")).toMatchObject({
+      ok: true,
+      sure: false,
+      changes: [{ type: "seats", count: 26 }],
+    });
+    expect(read("sales drop by 10%")).toMatchObject({
+      ok: true,
+      sure: false,
+      changes: [{ type: "visitors", percent: -10 }],
+    });
   });
   it("reads lists, corrections and what stays the same", () => {
     expect(read("Plan: - tea to 3.00 - close Mondays")).toMatchObject({

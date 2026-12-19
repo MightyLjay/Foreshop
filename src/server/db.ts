@@ -40,6 +40,9 @@ export async function openDb(
     );
     return drizzle(sql, { schema }) as unknown as Db;
   }
+  // A host whose disk is read-only or thrown away, such as Vercel, would lose every account. It needs a server.
+  if (process.env.VERCEL)
+    throw new Error("DATABASE_URL is not set. Add a Postgres address to the host's environment variables.");
   const [{ PGlite }, { drizzle }] = await Promise.all([import("@electric-sql/pglite"), import("drizzle-orm/pglite")]);
   if (folder) mkdirSync(folder, { recursive: true });
   const lite = folder ? new PGlite(folder) : new PGlite();

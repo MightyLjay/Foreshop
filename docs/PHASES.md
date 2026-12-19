@@ -311,6 +311,11 @@ The same third set scored 28 with the rules from before this phase, so the gain 
 - 648 questions with a condition glued on, such as "but only if Costa closes": none is tested without asking first, unless the added words change nothing.
 - The street still runs at 60 frames a second with the moving town and the extra seats.
 
+**A check before going live**
+- A fresh security review found no way into another person's shop, no leaks in error messages, and forged requests from other sites refused. It found five smaller problems, all fixed: no limit on saves for the whole site, no limit on invitation links, an owner's link that could not make a viewer an owner, a sign-in limit checked in the wrong order, and a missing database address that would only show as errors once online.
+- Four question wordings were read badly but still asked first: "add 8 seats but only if it rains", "put 4 tables outside", "sales drop by 10%" and "but not if…". All four are fixed.
+- The README says how to put Foreshop online with free Vercel and Neon plans.
+
 **Still weak**
 - The rules still meet wording they have not seen. The free AI reader is meant for those, and it is still untested without a key.
 - A shop with more than 20 seats does not show all of them.

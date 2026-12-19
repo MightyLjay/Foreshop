@@ -50,4 +50,6 @@ Why things are the way they are, newest last. Change one by adding a new entry t
 46. **A condition always leads to a question.** "Only if", "unless", "instead of", "for members only" and "back to normal after that" name something a test may not keep. They are looked for in the owner's own words, before any rewording, so a mistake in the rewording cannot hide them.
 47. **Nothing stands in front of the shops for long.** The street is there to show two shops, so cars, vans and people that would hide a shopfront fade or step aside, and vans turn off before they reach the shops.
 48. **Today's shop shows every seat, up to 20.** Six places on the pavement stay free so that a change that adds seats can show them. The numbers always count every seat, drawn or not.
+49. **Saving has a daily ceiling for the whole site.** Saving a shop or a test runs the simulator on the server, and free hosting allows only a few hours of server time a month. Each person can save 60 times a day and the site 200 times, set by `SAVES_DAILY_LIMIT`. Testing on the street runs in the visitor's browser and has no limit.
+50. **No database address, no start on Vercel.** Without one, the site would keep accounts on a disk the host throws away. Failing at once with a clear message is better than losing people's work later.
 

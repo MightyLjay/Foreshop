@@ -71,4 +71,15 @@ Every push runs all of these checks on GitHub, against a real Postgres server.
 
 No setup is needed. Data is saved in `.data`, and the AI parts use built-in rules. To use a real Postgres database or an AI key, copy `.env.example` to `.env.local` and fill in what you need.
 
+## Put it online
+
+Foreshop runs on free plans of [Vercel](https://vercel.com) and [Neon](https://neon.com).
+
+1. Create a Neon project and copy its pooled connection string, the one with `-pooler` in the host name.
+2. Import this repository into Vercel. It finds Next.js by itself.
+3. In the Vercel project's environment variables, set `DATABASE_URL` to the Neon address and `VISITOR_SALT` to any long random text. Add `GEMINI_API_KEY` to turn on the AI parts.
+4. Deploy. The database tables are created on the first visit.
+
+Without `DATABASE_URL` the site refuses to start on Vercel, because it has nowhere to keep accounts.
+
 Progress is tracked in [docs/PHASES.md](docs/PHASES.md), choices in [docs/DECISIONS.md](docs/DECISIONS.md) and open questions in [docs/QUESTIONS.md](docs/QUESTIONS.md).

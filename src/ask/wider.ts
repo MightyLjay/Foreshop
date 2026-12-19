@@ -287,7 +287,8 @@ function room(t: string, b: Business): Read {
   const n = num(t.match(new RegExp(`\\b(${NUM})\\s+(?:\\w+\\s+){0,2}(?:seats?|tables?|chairs?|stools?)\\b`))?.[1]);
   if (/\bdoubl/.test(t)) return [{ type: "seats", count: b.seats * 2 }];
   if (!Number.isFinite(n)) return "How many? For example “add 10 seats”. Foreshop counts two seats for every table.";
-  const more = /\b(?:add\w*|more|extra|another|new|put in|buy|get)\b/.test(t),
+  // "Put 4 tables outside" and "squeeze in 6 stools" add them.
+  const more = /\b(?:add\w*|more|extra|another|new|put|buy|get|squeeze|fit|set (?:up|out))\b/.test(t),
     // "Three more tables if I lose the bookshelf" adds tables.
     fewer =
       /\b(?:remov\w*|fewer|less|take (?:out|away)|lose|get rid)\b/.test(t) &&
@@ -390,7 +391,12 @@ function outside(t: string, b: Business): Read {
       t,
     )
   ) {
-    if (/\boff\b|\bpric\w*|\bdiscount\w*|\bcheaper\b|\bopen\b|\bclos\w*|\bhir\w*|\bstaff\b/.test(t))
+    // Weather that comes with a change of the owner's own is a condition, and a test cannot pick the weather.
+    if (
+      /\boff\b|\bpric\w*|\bdiscount\w*|\bcheaper\b|\bopen\b|\bclos\w*|\bhir\w*|\bstaff\b|\badd\b|\b(?:seats?|tables?|chairs?|stools?|bench(?:es)?|wages?|menu|stock|deliver\w*|machines?|ovens?|sell(?:ing)?)\b/.test(
+        t,
+      )
+    )
       return "Foreshop cannot test a change that only applies in some weather. Pick days or times instead, for example “10% off on Mondays”.";
     return [
       {

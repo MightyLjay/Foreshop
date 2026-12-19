@@ -187,7 +187,11 @@ export function conditions(raw: string, b: Business, changes: Change[]): string[
   const whole = new Set(changes.map((c) => c.type)).size;
   return [
     ...said(
-      /\bonly (?:if|when|while|as long)\b|\bunless\b|\bprovided\b|\b(?:as|so) long as\b|\bdepend\w* on\b|\bin case\b/g,
+      /\bonly (?:if|when|while|as long)\b|\bnot (?:if|when|whenever|while)\b|\bunless\b|\bprovided\b|\b(?:as|so) long as\b|\bdepend\w* on\b|\bin case\b/g,
+    ),
+    // Sales are read as customers, which is close but not the same, so the owner is asked.
+    ...said(
+      /\b(?:sales|takings|revenue|turnover|trade|business) (?:drops?|dropped|falls?|fell|dips?|dipped|goes down|go down|went down|shrinks?|(?:is|are|was|were) down)\b|\blose \S+ of (?:our |my |the )?(?:sales|takings|revenue|turnover|trade|business)\b/g,
     ),
     // "For the first 50 people" is a limit, and a test cannot count people out.
     ...said(
