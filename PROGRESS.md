@@ -1,17 +1,13 @@
 # Progress
 
-Phases 0 to 12 are on `main`. Phase 13 happens on the branch `feature/phase-13`. Details of each phase are in [docs/PHASES.md](docs/PHASES.md).
+Phases 0 to 13 are on `main`. Details of each phase are in [docs/PHASES.md](docs/PHASES.md).
 
 ## Doing
 
-Phase 13: five improvements
+Going live
 
-- [x] The 3D street is a smaller download
-- [x] Unlikely numbers are pointed out before they are used
-- [x] New, unseen ways of asking questions are understood
-- [x] The town moves
-- [x] More of a shop's seats are drawn
-- [x] A check before going live: security review, limits for free hosting, and how to put it online
+- [ ] Free accounts on Vercel and Neon, which only the owner can create
+- [ ] The site online, with a public link
 
 ## Done
 
@@ -20,6 +16,8 @@ Phase 13: five improvements
 - [x] Phase 11: offers, seats, costs, ads, delivery and rivals, in the numbers and in the street
 - [x] Phase 12: works on any device, shares well, keeps a guest's work, and tests itself
 - [x] A final review of everything, with all 12 problems it found fixed
+- [x] Phase 13: a lighter street, warnings about slips, new ways of asking, a moving town and more seats
+- [x] A check before going live: security review, limits for free hosting, and how to put it online
 
 ## To improve
 
