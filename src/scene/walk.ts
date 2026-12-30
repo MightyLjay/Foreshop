@@ -1,6 +1,6 @@
 import type { DayResult } from "@/engine";
 import { hash } from "@/engine/random";
-import { castActors, goalAt, route, THOUGHTS, waiting, type Actor, type Goal } from "./crowd";
+import { castActors, CROSSING, goalAt, route, startOf, THOUGHTS, waiting, type Actor, type Goal } from "./crowd";
 import { lookFor, type Look } from "./look";
 import type { ShopPlan, Vec2 } from "./plan";
 
@@ -52,8 +52,10 @@ export function makeCrowd(
   plan: ShopPlan,
   staffCount: number,
   open: { from: number; to: number } | null,
+  /** The shop people may cross over from or to: how far away it is, and who ends up there. */
+  other: { x: number; gone?: ReadonlySet<number> } = { x: 0 },
 ): Crowd {
-  const actors = castActors(day, plan);
+  const actors = castActors(day, plan, other.gone);
   const bodies = new Map<number, Body>();
   let lastTime = -1,
     lastCut = 0;
@@ -72,7 +74,7 @@ export function makeCrowd(
 
     for (const actor of actors) {
       const v = actor.visit;
-      if (t < v.arrive - 12 * rate || t > Math.max(v.leave, v.serveStart) + 16 * rate) {
+      if (t < v.arrive - 15 * rate || t > Math.max(v.leave, v.serveStart) + 16 * rate) {
         bodies.delete(v.customer.id);
         continue;
       }
@@ -85,9 +87,7 @@ export function makeCrowd(
         }
       }
       if (!body) {
-        const start: Vec2 = jumped
-          ? goal.spot.at
-          : [plan.width * 0.75 * actor.side + plan.doorX * 0.2, 1.4 + (v.customer.id % 5) * 0.22];
+        const start: Vec2 = jumped ? goal.spot.at : startOf(actor, plan, other.x);
         body = makeBody(v.customer.seed, start, goal, actor);
         bodies.set(v.customer.id, body);
       }
@@ -99,6 +99,15 @@ export function makeCrowd(
       if (goal.phase === "deciding" && v.reason && bubbles.length < 5) {
         bubbles.push({ id: v.customer.id, text: THOUGHTS[v.reason], x: body.x, y: 2.02 * body.look.scale, z: body.z });
       }
+      // On the pavement between the two doors.
+      if (v.from && goal.phase === "entering" && body.z > 0.4 && bubbles.length < 5)
+        bubbles.push({
+          id: v.customer.id,
+          text: CROSSING[v.because ?? "taste"],
+          x: body.x,
+          y: 2.02 * body.look.scale,
+          z: body.z,
+        });
       here.push(body);
     }
 

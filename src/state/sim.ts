@@ -1,6 +1,6 @@
 import type { Draft } from "@/insight/draft";
 import type { Option } from "@/insight/find";
-import type { Belief, Business, Change, DayStory, Outcome, Weekday, WeekNumbers } from "@/engine";
+import type { AnswerKind, Belief, Business, Change, DayStory, Outcome, Weekday, WeekNumbers } from "@/engine";
 import type { Answer, Job } from "./sim.worker";
 
 /** Runs simulations off the main thread, so the 3D street never stutters while it thinks. */
@@ -29,8 +29,14 @@ function send(job: Job): Promise<Answer> {
   });
 }
 
-export async function playDay(business: Business, changes: Change[], weekday?: Weekday): Promise<DayStory> {
-  const a = await send({ id: next++, kind: "day", business, changes, weekday });
+/** One day to watch. With an answer, the rival gives it halfway through the day. */
+export async function playDay(
+  business: Business,
+  changes: Change[],
+  weekday?: Weekday,
+  answer?: AnswerKind,
+): Promise<DayStory> {
+  const a = await send({ id: next++, kind: "day", business, changes, weekday, answer });
   if (a.kind !== "day") throw new Error("Unexpected answer");
   return a.story;
 }

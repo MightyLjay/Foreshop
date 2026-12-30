@@ -1,6 +1,14 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { TWO_FOR_ONE_PULL, VISITOR_CAUSES, WEEKDAY_NAMES, type Business, type Change, type Outcome } from "@/engine";
+import {
+  RIVAL_NEWS,
+  TWO_FOR_ONE_PULL,
+  VISITOR_CAUSES,
+  WEEKDAY_NAMES,
+  type Business,
+  type Change,
+  type Outcome,
+} from "@/engine";
 import { knowledge, plainReply, type Line, type Scene } from "@/ask/characters";
 import { parseQuestion, SCOPE, type Reading } from "@/ask/parse";
 import { changeSchema, checkChanges } from "@/ask/schema";
@@ -80,7 +88,8 @@ Allowed changes:
 - addProduct: name, price, unitCost. Estimate unitCost from the shop's other products when it is not given.
 - removeProduct: product id
 - offer: product id or "all", percent, for a price that only holds sometimes or for some people. Give days, from and to (24-hour time), or group and share (the part of customers in that group, 0 to 1) when they apply. Two for one is twoForOne true with percent ${TWO_FOR_ONE_PULL}. A loyalty card where every tenth purchase is free is percent -10, group "loyalty", share 0.4.
-- visitors: percent, because (rival, weather, ads, event or other), when more or fewer people come for a reason outside the shop
+- rival: another shop of the same kind. news ("opens" when it is new or opening, "prices" when it changes its prices, "none" when it is simply there), price (its prices compared with the owner's in percent, negative when cheaper, 0 when the same or not said), walk (minutes on foot: 0 next door, 1 across the street, 3 when not said), and closes (24-hour time) and staff only when the owner names them. How many customers it takes and how it reacts are worked out by the simulator, so leave them out. At most one rival.
+- visitors: percent, because (rival, weather, ads, event or other), when more or fewer people come for a reason outside the shop. Use it for a rival only when the owner says what share of the customers it takes, or when that shop sells something else.
 - spend: amount, per (week, month or once), on (what it pays for), such as ads or a new machine
 - wage: perHour (the new hourly pay)
 - rent: perWeek (how much more or less rent and bills cost a week)
@@ -88,7 +97,7 @@ Allowed changes:
 - seats: count (the new total, two for each table)
 - speed: percent (how much less time each order takes), for faster equipment
 - delivery: orders and fee, both in percent. Orders are compared with today's customers.
-Set guessed to true on any offer, visitors or delivery change where the owner did not give the share, percent or fee and you filled in a typical one.
+Set guessed to true on any offer, visitors, delivery or rival change where the owner did not give the share, percent, fee, or the rival's price or place and you filled in a typical one.
 Use only product ids from the shop. A word like "coffee" can mean several products: return one change for each.
 Never drop a condition to make a question fit. Set understood to false and say what cannot be tested in one short sentence when it asks for:
 - staff for only a few hours, or closing in the middle of the day
@@ -133,6 +142,10 @@ const ASK_SCHEMA = {
           perWeek: { type: "NUMBER" },
           orders: { type: "NUMBER" },
           fee: { type: "NUMBER" },
+          news: { type: "STRING", enum: [...RIVAL_NEWS] },
+          walk: { type: "NUMBER" },
+          closes: { type: "NUMBER" },
+          staff: { type: "INTEGER" },
         },
       },
     },

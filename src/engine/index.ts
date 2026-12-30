@@ -3,6 +3,7 @@ export * from "./scenario";
 export * from "./simulate";
 export * from "./fit";
 export * from "./story";
+export * from "./rival";
 export {
   drawCustomers,
   runDay,

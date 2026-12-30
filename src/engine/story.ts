@@ -1,14 +1,28 @@
 import { drawCustomers, EXPECTED, reachCap, runDay, staffOn } from "./day";
 import { hash } from "./random";
+import {
+  answersTo,
+  drawStreet,
+  EXPECTED_CHOICE,
+  runWorld,
+  sawBefore,
+  streetOf,
+  UNDERCUT,
+  type AnswerKind,
+  type Street,
+} from "./rival";
 import { applyChanges } from "./scenario";
-import type { Business, Change, DayResult, LeaveReason, Visit, Weekday } from "./types";
+import type { Business, Change, DayResult, LeaveReason, RivalNews, Visit, Weekday } from "./types";
 import { WEEKDAYS } from "./types";
 
 export type Side = "today" | "change";
-export type MomentKind = "queue" | LeaveReason | "gained" | "extraHours" | "staff" | "offer" | "seats";
+/** Everywhere there is something to see. */
+export type Place = Side | "rival";
+export type MomentKind =
+  "queue" | LeaveReason | "gained" | "extraHours" | "staff" | "offer" | "seats" | "won" | "answer";
 export interface Moment {
   time: number;
-  side: Side;
+  side: Place;
   kind: MomentKind;
   text: string;
   customer?: number;
@@ -19,9 +33,46 @@ export interface DayStory {
   before: DayResult;
   after: DayResult;
   moments: Moment[];
+  /** The shop next to the changed one, on the same day. */
+  rival?: RivalDay;
+}
+export interface RivalDay {
+  news: RivalNews;
+  shop: Business;
+  day: DayResult;
+  /** Its day without your decision. Null when it only opens because of the question. */
+  still: DayResult | null;
+  /** What it does halfway through the day, when it answers. */
+  answer: { kind: AnswerKind; at: number; shop: Business } | null;
 }
 
 const TRIES = 14;
+
+/** One day in the street with a rival. The rival answers halfway, so the same day shows both sides of it. */
+function streetDay(s: Street, day: Weekday, seed: number, keep = false, kind: AnswerKind = "nothing") {
+  const { still, decided } = s;
+  const change = answersTo(still.mine, decided.mine, decided.rival!).find((x) => x.kind === kind && kind !== "nothing");
+  const worlds = [
+    still,
+    decided,
+    ...(s.was ? [s.was] : []),
+    ...(change ? [{ mine: decided.mine, rival: change.shop }] : []),
+  ];
+  const people = drawStreet(s, day, seed, EXPECTED, EXPECTED_CHOICE, worlds);
+  const first = sawBefore(s, day, people, EXPECTED, EXPECTED_CHOICE);
+  const usual = runWorld(s, still, day, people, EXPECTED, EXPECTED_CHOICE, first, keep);
+  const run = (answer?: { at: number; shop: Business }) =>
+    runWorld(s, decided, day, people, EXPECTED, EXPECTED_CHOICE, first ?? usual.looked, keep, answer);
+  let now = run();
+  let answer: RivalDay["answer"] = null;
+  if (change && keep) {
+    const came = [...now.mine.visits, ...now.rival!.visits].map((v) => v.arrive).sort((x, y) => x - y);
+    const middle = came[Math.floor(came.length / 2)] ?? 12 * 3600;
+    answer = { kind, at: Math.round(middle / 900) * 900, shop: change.shop };
+    now = run(answer);
+  }
+  return { before: usual.mine, after: now.mine, rival: now.rival!, still: usual.rival, answer };
+}
 
 function oneDay(business: Business, changed: Business, day: Weekday, seed: number, keep = false) {
   const cap = Math.max(reachCap(business, EXPECTED), reachCap(changed, EXPECTED));
@@ -37,14 +88,21 @@ function oneDay(business: Business, changed: Business, day: Weekday, seed: numbe
  * keeps the one whose result is closest to the average. Without a chosen weekday, it uses the
  * one the decision affects most.
  */
-export function typicalDay(business: Business, changes: Change[], weekday?: Weekday, seed = 7): DayStory {
-  const changed = applyChanges(business, changes);
+export function typicalDay(
+  business: Business,
+  changes: Change[],
+  weekday?: Weekday,
+  seed = 7,
+  answer: AnswerKind = "nothing",
+): DayStory {
+  const changed = applyChanges(business, changes),
+    street = streetOf(business, changes);
   const days = weekday === undefined ? WEEKDAYS.filter((d) => business.open[d] || changed.open[d]) : [weekday];
   let best = { day: days[0] ?? 1, effect: -1, seed, gap: Infinity };
   for (const day of days as Weekday[]) {
     const runs = Array.from({ length: TRIES }, (_, i) => {
       const s = hash(hash(seed, day), i);
-      const r = oneDay(business, changed, day, s);
+      const r = street ? streetDay(street, day, s) : oneDay(business, changed, day, s);
       return { s, profit: r.after.profit - r.before.profit, served: r.before.served };
     });
     const mean = (pick: (r: (typeof runs)[number]) => number) => runs.reduce((a, r) => a + pick(r), 0) / runs.length;
@@ -58,14 +116,15 @@ export function typicalDay(business: Business, changes: Change[], weekday?: Week
     const typical = runs.reduce((a, r) => (gap(r) < gap(a) ? r : a));
     best = { day, effect, seed: typical.s, gap: gap(typical) };
   }
-  const { before, after } = oneDay(business, changed, best.day as Weekday, best.seed, true);
-  return {
-    weekday: best.day as Weekday,
-    seed: best.seed,
-    before,
-    after,
-    moments: findMoments(business, changed, best.day as Weekday, before, after),
-  };
+  const day = best.day as Weekday;
+  if (street) {
+    const { before, after, rival, still, answer: answered } = streetDay(street, day, best.seed, true, answer);
+    const next = { news: street.news, shop: street.decided.rival!, day: rival, still, answer: answered };
+    const moments = findMoments(business, changed, day, before, after, next);
+    return { weekday: day, seed: best.seed, before, after, moments, rival: next };
+  }
+  const { before, after } = oneDay(business, changed, day, best.seed, true);
+  return { weekday: day, seed: best.seed, before, after, moments: findMoments(business, changed, day, before, after) };
 }
 
 /** Longest line of the day: how many people are waiting, and when. */
@@ -135,6 +194,7 @@ export function findMoments(
   weekday: Weekday,
   before: DayResult,
   after: DayResult,
+  rival?: RivalDay,
 ): Moment[] {
   const out: Moment[] = [];
   const days = { today: before, change: after } as const;
@@ -150,7 +210,7 @@ export function findMoments(
         time: here.time,
         side,
         kind: "queue",
-        text: `${people(here.length)} waiting in ${where(side)}, ${there === 0 ? "nobody" : there} next door`,
+        text: `${people(here.length)} waiting in ${where(side)}, ${there === 0 ? "nobody" : there} ${rival ? `in ${where(other(side))}` : "next door"}`,
       });
       break;
     }
@@ -183,7 +243,7 @@ export function findMoments(
     const lost = days[side].visits.filter((v) => !v.bought && v.reason === reason && twin.get(v.customer.id)?.bought);
     return { first: lost[0], count: lost.length };
   };
-  const lines: Record<Exclude<LeaveReason, "soldout" | "away">, (n: number, s: Side) => string> = {
+  const lines: Record<Exclude<LeaveReason, "soldout" | "away" | "rival">, (n: number, s: Side) => string> = {
     price: (n, s) =>
       `The first customer leaves ${where(s)} over the price. ${n === 1 ? "Nobody else does" : `${n} will by closing time`}`,
     queue: (n, s) =>
@@ -257,7 +317,9 @@ export function findMoments(
     });
   }
 
-  const gained = after.visits.filter((v) => v.bought && v.isNew);
+  if (rival) out.push(...rivalMoments(rival, after, changed.open[weekday] ?? null, weekday));
+
+  const gained = after.visits.filter((v) => v.bought && v.isNew && !v.from);
   const draw = changed.products.find((p) => p.id === gained[0]?.wanted);
   const why = draw?.isNew
     ? `for the ${draw.name.toLowerCase()}`
@@ -293,6 +355,9 @@ export function findMoments(
 
   // One moment of each kind is enough, spaced so every one can be watched.
   const order: MomentKind[] = [
+    "answer",
+    "rival",
+    "won",
     "queue",
     "price",
     "offer",
@@ -315,6 +380,64 @@ export function findMoments(
   }
   return kept.sort((a, b) => a.time - b.time);
 }
+
+const WHY: Record<NonNullable<Visit["because"]>, string> = {
+  price: ", because it is cheaper",
+  queue: ", because the queue is shorter",
+  closed: ", because it is open",
+  taste: "",
+};
+
+/** What the rival does, and the first people who cross over in each direction. */
+function rivalMoments(
+  rival: RivalDay,
+  after: DayResult,
+  open: { from: number; to: number } | null,
+  weekday: Weekday,
+): Moment[] {
+  const out: Moment[] = [];
+  const { answer } = rival;
+  if (answer) {
+    const text: Record<AnswerKind, string> = {
+      nothing: "",
+      match: "The rival answers. It now asks the same prices as you",
+      undercut: `The rival answers. It goes ${UNDERCUT}% below your prices`,
+      longer: "The rival answers. It stays open an hour longer than you",
+    };
+    const closes = rival.shop.open[weekday]?.to ?? open?.to;
+    out.push({
+      time: answer.kind === "longer" && closes ? closes * 3600 + 120 : answer.at + 60,
+      side: "rival",
+      kind: "answer",
+      text: text[answer.kind],
+    });
+  }
+  const crossed = (day: DayResult | null | undefined, from: Visit["from"]) =>
+    (day?.visits ?? []).filter((v) => v.from === from && v.bought && switchedShop(v));
+  const total = (n: number) => (n === 1 ? "Nobody else does" : `${n} do that day`);
+  const left = crossed(rival.day, "you");
+  if (left[0] && left.length > crossed(rival.still, "you").length)
+    out.push({
+      time: left[0].arrive,
+      side: "rival",
+      kind: "rival",
+      text: `The first of your customers goes to the rival${WHY[left[0].because ?? "taste"]}. ${total(left.length)}`,
+      customer: left[0].customer.id,
+    });
+  const won = crossed(after, "rival");
+  if (won[0])
+    out.push({
+      time: won[0].arrive,
+      side: "change",
+      kind: "won",
+      text: `The first customer leaves the rival for your shop${WHY[won[0].because ?? "taste"]}. ${total(won.length)}`,
+      customer: won[0].customer.id,
+    });
+  return out;
+}
+
+/** Left the shop they usually go to for the other one. Others came out only because of a lower price, and belong to neither. */
+export const switchedShop = (v: Visit) => v.from !== undefined && v.customer.threshold < 1;
 
 /** Running totals up to a moment in the day, for the tills above each shop. */
 export function tally(day: DayResult, t: number): { served: number; sales: number; left: number } {

@@ -4,12 +4,16 @@ import { about, money, price } from "./money";
 import { hoursFor, openDays } from "./suggest";
 
 /** A question that asks for the best choice instead of naming one. Foreshop answers it by trying many. */
-export type Goal =
+export type Goal = (
   | { find: "price"; product: string }
   | { find: "staff" }
   | { find: "hours" }
   | { find: "anything" }
-  | { find: "compare"; list: { label: string; changes: Change[] }[] };
+  | { find: "compare"; list: { label: string; changes: Change[] }[] }
+) & {
+  /** What is already happening, such as a rival that opens. Every choice is tried in that situation. */
+  given?: Change[];
+};
 export interface Option {
   label: string;
   changes: Change[];
@@ -28,6 +32,12 @@ const many = (n: number, title: string) => `${n} ${title}${n === 1 ? "" : "s"}`;
 
 /** The choices worth trying for a goal. An option without changes is the shop as it is today. */
 export function optionsFor(b: Business, goal: Goal): Option[] {
+  const { given } = goal;
+  return given?.length
+    ? choicesFor(b, goal).map((o) => (o.changes.length ? { ...o, changes: [...given, ...o.changes] } : o))
+    : choicesFor(b, goal);
+}
+function choicesFor(b: Business, goal: Goal): Option[] {
   const open = openDays(b);
   switch (goal.find) {
     case "compare":
@@ -162,6 +172,9 @@ export function verdictFor(options: Option[], currency: string): { pick: Option 
 }
 
 export function goalTitle(goal: Goal, b: Business): string {
+  return goal.given?.some((c) => c.type === "rival") ? `${titleOf(goal, b)}, with the rival` : titleOf(goal, b);
+}
+function titleOf(goal: Goal, b: Business): string {
   switch (goal.find) {
     case "price": {
       const p = b.products.find((x) => x.id === goal.product);

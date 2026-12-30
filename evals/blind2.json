@@ -103,7 +103,7 @@
     "shop": "cafe",
     "ask": "a new cafe is opening across the street, so I dropped the flat white to 3.90. what happens?",
     "want": [
-      { "type": "visitors", "percent": -15, "because": "rival" },
+      { "type": "rival", "news": "opens", "price": 0, "walk": 1 },
       { "type": "priceTo", "product": "flat-white", "price": 3.9 }
     ]
   },

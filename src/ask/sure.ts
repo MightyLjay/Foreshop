@@ -18,6 +18,8 @@ const KNOWN = new RegExp(
   String.raw`^(?:${STAFF}|${NUM}|rais\w*|increas\w*|bump\w*|hik\w*|high\w*|expensive|dearer|pricier|charg\w*|lift\w*|cut\w*|low\w*|reduc\w*|drop\w*|decreas\w*|discount\w*|cheap\w*|less|few\w*|slash\w*|sale|sell\w*|add\w*|offer\w*|introduc\w*|launch\w*|hir\w*|fir\w*|los\w*|remov\w*|open\w*|clos\w*|shut\w*|stay\w*|bak\w*|prepar\w*|stock\w*|order\w*|doubl\w*|tripl\w*|halv\w*|half|run\w*|employ\w*|serv\w*|get rid|rid|discontinu\w*|skip\w*|knock\w*|replac\w*|swap\w*|chang\w*|set|mov\w*|buy\w*|bought|cost\w*|spend\w*|pay\w*|paid|wage\w*|salar\w*|minimum|hourly|rent\w*|bill\w*|landlord|electricity|energy|heating|insurance|tax\w*|loan|internet|water|supplier\w*|ingredient\w*|wholesale|goods|happy|between|after|until|till|noon|midnight|am|pm|early|earlier|late|later|long\w*|short\w*|minute\w*|month\w*|year\w*|daily|weekly|monthly|sun\w*|mon\w*|tue\w*|wed\w*|thu\w*|fri\w*|sat\w*|weekend\w*|weekday\w*|morning\w*|afternoon\w*|evening\w*|lunch\w*|student\w*|senior\w*|pensioner\w*|elderly|retired|kid\w*|child\w*|local\w*|member\w*|regular\w*|loyal\w*|tourist\w*|famil\w*|nurse\w*|teacher\w*|free|card\w*|stamp|punch|reward\w*|point\w*|program\w*|scheme\w*|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|quarter|percent\w*|cent\w*|pence|dollar\w*|euro\w*|pound\w*|peso\w*|buck\w*|menu|item\w*|product\w*|seat\w*|table\w*|chair\w*|stool\w*|machine\w*|equipment|oven\w*|kiosk\w*|till\w*|checkout\w*|self|fast\w*|quick\w*|speed\w*|twice|rival\w*|competit\w*|starbucks|supermarket|cafe|chain|nearby|door|street|rain\w*|storm\w*|snow\w*|weather|pour\w*|freezing|footfall|visitor\w*|client\w*|come|coming|ad|ads|advert\w*|marketing|instagram|facebook|google|tiktok|flyer\w*|leaflet\w*|poster\w*|campaign\w*|deliver\w*|uber|eats|doordash|grabfood|foodpanda|commission|fee\w*|shift|charge|nudge\w*|quit\w*|resign\w*|leav\w*|left|alone|myself|rise\w*|fall\w*|went|year\w*|everyone|coffee\w*|drink\w*|pastr\w*|manage|except|apart|excluding|other)$`,
 );
 
+/** Whether a word can be skipped without changing what is tested. */
+export const harmless = (w: string) => HARMLESS.has(stem(w));
 /** Whether the rules know what to do with a word, or know that it changes nothing. */
 export const known = (w: string) => KNOWN.test(w) || HARMLESS.has(stem(w));
 
@@ -118,6 +120,8 @@ function numbersFor(c: Change, b: Business): number[] {
     }
     case "delivery":
       return [c.orders, c.fee];
+    case "rival":
+      return [Math.abs(c.price), c.walk, c.closes ?? 0, c.staff ?? 0];
   }
 }
 

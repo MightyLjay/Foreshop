@@ -1,8 +1,9 @@
-import type { Business, Change, LeaveReason, Outcome } from "@/engine";
+import type { Business, Change, Effect, LeaveReason, Outcome } from "@/engine";
 import { applyChanges, LEAVE_REASONS } from "@/engine";
 import { cautions } from "./cautions";
 import { describeAll } from "./describe";
 import { about, money, price } from "./money";
+import { answerText, UNTIL } from "./rival";
 import { breakEven, breakEvenText, deliveryText, isBet, isDecision, onceOver, paybackText, worthOf } from "./worth";
 
 /**
@@ -25,17 +26,18 @@ export interface Explanation {
 }
 
 /** A gain or loss is only called when most simulated futures agree on the direction. */
-export function verdictOf(o: Outcome): Verdict {
-  const { likely } = o.profitChange;
+export function verdictOf(o: Outcome, effect: Effect = o): Verdict {
+  const { likely } = effect.profitChange;
   // What an ad brings cannot be known in advance, so its cost alone is not a verdict.
-  if (isBet(o.scenario.changes) || tiny(o)) return "unclear";
-  if (likely > 0 && o.chanceBetter >= 0.7) return "gain";
-  if (likely < 0 && o.chanceBetter <= 0.3) return "loss";
+  if (isBet(o.scenario.changes) || tiny(o, effect)) return "unclear";
+  if (likely > 0 && effect.chanceBetter >= 0.7) return "gain";
+  if (likely < 0 && effect.chanceBetter <= 0.3) return "loss";
   return "unclear";
 }
 /** Too small to matter: every likely result is within a third of a percent of weekly sales. */
-export const tiny = (o: Outcome) =>
-  Math.max(Math.abs(o.profitChange.low), Math.abs(o.profitChange.high)) <= Math.max(1, o.before.revenue * 0.003);
+export const tiny = (o: Outcome, effect: Effect = o) =>
+  Math.max(Math.abs(effect.profitChange.low), Math.abs(effect.profitChange.high)) <=
+  Math.max(1, o.before.revenue * 0.003);
 const certain = (o: Outcome) =>
   o.profitChange.low > 0 || o.profitChange.high < 0 || o.chanceBetter >= 0.9 || o.chanceBetter <= 0.1;
 
@@ -48,6 +50,14 @@ export function headline(o: Outcome, currency: string): string {
   if (isBet(o.scenario.changes)) {
     const needed = Math.max(1, Math.round(breakEven(o)?.needed ?? 0));
     return `Pays for itself with ${needed.toLocaleString("en-US")} more customer${needed === 1 ? "" : "s"} a week`;
+  }
+  const answer = o.rival?.answer;
+  if (o.rival?.first && answer && answer !== "nothing") {
+    const until = UNTIL[answer];
+    if (verdictOf(o, o.rival.first) === "gain" && v !== "gain") return `Pays only until the rival ${until}`;
+    if (v !== "unclear")
+      return `${certain(o) ? "Likely" : "Probably"} about ${n} ${v === "gain" ? "more" : "less"} profit a week${v === "gain" ? ", even after" : " once"} the rival ${until}`;
+    return `Too close to call once the rival ${until}`;
   }
   if (tiny(o))
     return o.profitChange.low === 0 && o.profitChange.high === 0
@@ -75,6 +85,7 @@ const LOST: Record<LeaveReason, [more: string, fewer: string]> = {
     "fewer customers a week leave because every seat is taken",
   ],
   away: ["fewer customers a week set out for the shop at all", "more customers a week set out for the shop"],
+  rival: ["more customers a week go to the rival", "fewer customers a week go to the rival"],
 };
 
 /** Why somebody who does not come today would come with this change. */
@@ -120,6 +131,13 @@ export function facts(o: Outcome, b: Business, changes: Change[] = []): Fact[] {
       y.gained * perCustomer,
       `${Math.round(y.gained)} new customers a week come for ${newReason(b, changes)}`,
     );
+  const won = Math.round((y.won ?? 0) - (x.won ?? 0));
+  if (won !== 0)
+    add(
+      "won",
+      won * perCustomer,
+      `${Math.abs(won)} ${won > 0 ? "more" : "fewer"} customers a week come over from the rival`,
+    );
   const wages = y.wages - x.wages;
   if (Math.abs(wages) >= 1)
     add("wages", wages, `Wages go ${wages > 0 ? "up" : "down"} by ${money(Math.abs(wages), c)} a week`);
@@ -161,8 +179,13 @@ export function explain(o: Outcome, b: Business, changes: Change[]): Explanation
   }
   if (!certain(o) && reasons.length && !isBet(changes) && !tiny(o)) {
     reasons.unshift(
-      `It could cost ${money(about(Math.abs(Math.min(0, o.profitChange.low))), b.currency)} or earn ${money(about(Math.max(0, o.profitChange.high)), b.currency)} a week, so test it in a small way first.`,
+      `It could cost ${money(about(Math.abs(Math.min(0, o.profitChange.low))), b.currency)} or earn ${money(about(Math.max(0, o.profitChange.high)), b.currency)} a week${isDecision(changes) ? ", so test it in a small way first" : ""}.`,
     );
+    lead++;
+  }
+  const answer = answerText(o, b.currency);
+  if (answer) {
+    reasons.unshift(answer);
     lead++;
   }
   const seats = applyChanges(b, changes).seats;
@@ -198,6 +221,8 @@ export function brief(o: Outcome, b: Business, changes: Change[]) {
 
 /** The sentence for the result, or null when there is nothing to weigh up. */
 export function breakEvenOf(o: Outcome, changes: Change[], currency: string): string | null {
+  // With a rival the question is what it answers, and how many customers come depends on that.
+  if (o.rival) return null;
   const total = onceOver(o, changes);
   if (total !== null)
     return `An average customer adds ${price(worthOf(o.after), currency)} to your profit. So this has to bring about ${total.toLocaleString("en-US")} people who would not have come otherwise, in total.`;

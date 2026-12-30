@@ -1,0 +1,387 @@
+[
+  {
+    "shop": "cafe",
+    "ask": "new coffee place opening next door, am i in trouble",
+    "want": [{ "type": "rival", "news": "opens", "price": 0, "walk": 0 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "A Starbucks is opening across the street from us. How bad will it be?",
+    "want": [{ "type": "rival", "news": "opens", "price": 0, "walk": 1 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "what hapens if a costa opens 5 mins away n its 10% cheaper then me",
+    "want": [{ "type": "rival", "news": "opens", "price": -10, "walk": 5 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Right, so I've just heard there's another café moving in a few doors down, and they'll be charging about 15% less than we do. Should I be losing sleep over it?",
+    "want": [{ "type": "rival", "news": "opens", "price": -15, "walk": 0 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "Lidl opens down the road, 20% cheaper than us. What happens to my shop?",
+    "want": [{ "type": "rival", "news": "opens", "price": -20, "walk": 3 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "Please assess the impact of a competing grocery store commencing trade opposite our premises, with prices 5% above ours.",
+    "want": [{ "type": "rival", "news": "opens", "price": 5, "walk": 1 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "My friend tell me that one new supermarket will open near to my shop. It stay open until 23:00. How many customers I will lose?",
+    "want": [{ "type": "rival", "news": "opens", "price": 0, "walk": 3, "closes": 23 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "another hairdresser is opening on our street, same prices as me. do I need to worry?",
+    "want": [{ "type": "rival", "news": "opens", "price": 0, "walk": 3 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "new salon opposite, opens next month, 4 stylists, 10% cheaper than mine",
+    "want": [{ "type": "rival", "news": "opens", "price": -10, "walk": 1, "staff": 4 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "okay so um there's a new salon opening round the corner and they're gonna be open till eight in the evening what does that do to us",
+    "want": [{ "type": "rival", "news": "opens", "price": 0, "walk": 3, "closes": 20 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Uh-oh, the empty unit next door has been let to another coffee shop and they'll be undercutting us. How many customers do we lose?",
+    "want": [{ "type": "rival", "news": "opens", "price": -10, "walk": 0 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "What would it do to my takings if a competitor with 3 baristas opened a block away?",
+    "want": [{ "type": "rival", "news": "opens", "price": 0, "walk": 2, "staff": 3 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "the old bank is turning into a tesco express. its 2 minutes away. how screwed are we lol",
+    "want": [{ "type": "rival", "news": "opens", "price": 0, "walk": 2 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "If a fancy salon opened across the road charging 20% more than us, would we even notice?",
+    "want": [{ "type": "rival", "news": "opens", "price": 20, "walk": 1 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Our competitor just opened a coffee shop 8 minutes' walk from here, 5% cheaper than ours. What does it mean for my profit?",
+    "want": [{ "type": "rival", "news": "opens", "price": -5, "walk": 8 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "so a corner shop has just opened next door to mine, stays open til 11pm and it's 10 percent dearer than me. do i lose anyone?",
+    "want": [{ "type": "rival", "news": "opens", "price": 10, "walk": 0, "closes": 23 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "omg the guys next door are turning their shop into a hair salon!! will it hurt us??",
+    "want": [{ "type": "rival", "news": "opens", "price": 0, "walk": 0 }]
+  },
+
+  {
+    "shop": "cafe",
+    "ask": "Starbucks is opening opposite. What if I drop all my prices by 5%?",
+    "want": [
+      { "type": "rival", "news": "opens", "price": 0, "walk": 1 },
+      { "type": "price", "product": "all", "percent": -5 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "if i take on a third barista and a new cafe opens next door, do i still make money",
+    "want": [
+      { "type": "rival", "news": "opens", "price": 0, "walk": 0 },
+      { "type": "staff", "count": 3 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Costa moving in down the road, 10% cheaper than me. thinking of staying open till 7pm every day we're open, worth it?",
+    "want": [
+      { "type": "rival", "news": "opens", "price": -10, "walk": 3 },
+      { "type": "hours", "days": [1, 2, 3, 4, 5, 6], "from": 8, "to": 19 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "New café opening across the street, they'll charge 10% less than me. What if I just match their prices?",
+    "want": [
+      { "type": "rival", "news": "opens", "price": -10, "walk": 1 },
+      { "type": "price", "product": "all", "percent": -10 }
+    ]
+  },
+  {
+    "shop": "grocery",
+    "ask": "Aldi opens 5 minutes away with prices 20% lower than ours, and we go down to one cashier. Can we survive that?",
+    "want": [
+      { "type": "rival", "news": "opens", "price": -20, "walk": 5 },
+      { "type": "staff", "count": 1 }
+    ]
+  },
+  {
+    "shop": "grocery",
+    "ask": "Suppose a Lidl opens round the corner and we stay open until 10pm every night. Does that help?",
+    "want": [
+      { "type": "rival", "news": "opens", "price": 0, "walk": 3 },
+      { "type": "hours", "days": [0, 1, 2, 3, 4, 5, 6], "from": 7, "to": 22 }
+    ]
+  },
+  {
+    "shop": "salon",
+    "ask": "A new salon is opening next door. I want to put my haircuts up to £38 anyway, am I mad?",
+    "want": [
+      { "type": "rival", "news": "opens", "price": 0, "walk": 0 },
+      { "type": "priceTo", "product": "haircut", "price": 38 }
+    ]
+  },
+  {
+    "shop": "salon",
+    "ask": "I'd like to hire one more stylist, but there's a salon opening across the road next month. Good idea or not?",
+    "want": [
+      { "type": "rival", "news": "opens", "price": 0, "walk": 1 },
+      { "type": "staff", "count": 4 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Flat white down to £3.80 because a coffee shop is opening a few doors down, worth it?",
+    "want": [
+      { "type": "rival", "news": "opens", "price": 0, "walk": 0 },
+      { "type": "priceTo", "product": "flat-white", "price": 3.8 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Memo: competitor to open 4 minutes from our site at prices equal to ours. Proposal: reduce all our prices by 5%. Please estimate the effect on profit.",
+    "want": [
+      { "type": "rival", "news": "opens", "price": 0, "walk": 4 },
+      { "type": "price", "product": "all", "percent": -5 }
+    ]
+  },
+  {
+    "shop": "grocery",
+    "ask": "New supermarkt will open opposite, is 15% cheaper than me, close at 22:00. I put 3 cashiers every day. Is enough?",
+    "want": [
+      { "type": "rival", "news": "opens", "price": -15, "walk": 1, "closes": 22 },
+      { "type": "staff", "count": 3 }
+    ]
+  },
+  {
+    "shop": "salon",
+    "ask": "right there's a salon opening 2 minutes from us and they're undercutting us by 15 percent so what if I knock 10 percent off everything",
+    "want": [
+      { "type": "rival", "news": "opens", "price": -15, "walk": 2 },
+      { "type": "price", "product": "all", "percent": -10 }
+    ]
+  },
+
+  {
+    "shop": "cafe",
+    "ask": "the cafe next door just knocked 15% off everything, how much will it cost me?",
+    "want": [{ "type": "rival", "news": "prices", "price": -15, "walk": 0 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "what if starbucks across the road puts its prices up 10%",
+    "want": [{ "type": "rival", "news": "prices", "price": 10, "walk": 1 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "Lidl down the road is dropping its prices by 5% next week. how many customers go?",
+    "want": [{ "type": "rival", "news": "prices", "price": -5, "walk": 3 }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "Our competitor 6 minutes away is raising its prices by 8%. Will we gain customers?",
+    "want": [{ "type": "rival", "news": "prices", "price": 8, "walk": 6 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "What if the salon opposite starts undercutting me by 20%?",
+    "want": [{ "type": "rival", "news": "prices", "price": -20, "walk": 1 }]
+  },
+  {
+    "shop": "salon",
+    "ask": "the other hairdresser on our street slashed their prices 25%, should i be scared",
+    "want": [{ "type": "rival", "news": "prices", "price": -25, "walk": 3 }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "If Costa round the corner cuts its prices by 10% and I do the same, how do I end up?",
+    "want": [
+      { "type": "rival", "news": "prices", "price": -10, "walk": 3 },
+      { "type": "price", "product": "all", "percent": -10 }
+    ]
+  },
+  {
+    "shop": "grocery",
+    "ask": "Aldi cuts its prices by 10%. We leave ours alone but add one more cashier. Does it work out?",
+    "want": [
+      { "type": "rival", "news": "prices", "price": -10, "walk": 3 },
+      { "type": "staff", "count": 3 }
+    ]
+  },
+  {
+    "shop": "salon",
+    "ask": "salon next door is putting everything up by 5%. can i get away with putting colour up 5% too?",
+    "want": [
+      { "type": "rival", "news": "prices", "price": 5, "walk": 0 },
+      { "type": "price", "product": "colour", "percent": 5 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "They've dropped their prices 10% at the coffee shop opposite, so I'm thinking croissants down 20%. Sensible?",
+    "want": [
+      { "type": "rival", "news": "prices", "price": -10, "walk": 1 },
+      { "type": "price", "product": "croissant", "percent": -20 }
+    ]
+  },
+
+  {
+    "shop": "cafe",
+    "ask": "There's a café across the road that's 12% cheaper than me. What if I came down to their prices?",
+    "want": [
+      { "type": "rival", "news": "none", "price": -12, "walk": 1 },
+      { "type": "price", "product": "all", "percent": -12 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "We've already got a Costa next door. What if I put all my prices up 5%?",
+    "want": [
+      { "type": "rival", "news": "none", "price": 0, "walk": 0 },
+      { "type": "price", "product": "all", "percent": 5 }
+    ]
+  },
+  {
+    "shop": "grocery",
+    "ask": "I compete with an Aldi 10 minutes away that is 20% cheaper than me. What happens if I cut my fruit and veg by 10%?",
+    "want": [
+      { "type": "rival", "news": "none", "price": -20, "walk": 10 },
+      { "type": "price", "product": "fruit-and-veg", "percent": -10 }
+    ]
+  },
+  {
+    "shop": "salon",
+    "ask": "The salon opposite charges the same as me. What if I go 5% below them?",
+    "want": [
+      { "type": "rival", "news": "none", "price": 0, "walk": 1 },
+      { "type": "price", "product": "all", "percent": -5 }
+    ]
+  },
+  {
+    "shop": "grocery",
+    "ask": "theres a lidl near us that shuts at 10pm. what if we stay open til 10pm as well every day",
+    "want": [
+      { "type": "rival", "news": "none", "price": 0, "walk": 3, "closes": 22 },
+      { "type": "hours", "days": [0, 1, 2, 3, 4, 5, 6], "from": 7, "to": 22 }
+    ]
+  },
+  {
+    "shop": "salon",
+    "ask": "What if I stay open until 8pm every day we work? The salon round the corner is already open until 8pm.",
+    "want": [
+      { "type": "rival", "news": "none", "price": 0, "walk": 3, "closes": 20 },
+      { "type": "hours", "days": [2, 3, 4, 5, 6], "from": 9, "to": 20 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "shall i hire a 3rd barista? the starbucks 2 min away has 4 of them on and never a queue",
+    "want": [
+      { "type": "rival", "news": "none", "price": 0, "walk": 2, "staff": 4 },
+      { "type": "staff", "count": 3 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "I want to raise the sandwich by 15%. The other coffee shop on my street, it is already 5% more expensive than me. Is good idea?",
+    "want": [
+      { "type": "rival", "news": "none", "price": 5, "walk": 3 },
+      { "type": "price", "product": "sandwich", "percent": 15 }
+    ]
+  },
+  {
+    "shop": "grocery",
+    "ask": "The guys next door sell the same stuff 10% cheaper than us. If I let one cashier go and run with just one, do I come out ahead?",
+    "want": [
+      { "type": "rival", "news": "none", "price": -10, "walk": 0 },
+      { "type": "staff", "count": 1 }
+    ]
+  },
+  {
+    "shop": "cafe",
+    "ask": "Can I charge £4.50 for a flat white when the café opposite is cheaper than me?",
+    "want": [
+      { "type": "rival", "news": "none", "price": -10, "walk": 1 },
+      { "type": "priceTo", "product": "flat-white", "price": 4.5 }
+    ]
+  },
+  {
+    "shop": "salon",
+    "ask": "Given that a competing salon operates five minutes from our premises at prices 10% above ours, what would be the effect of raising all our prices by 10%?",
+    "want": [
+      { "type": "rival", "news": "none", "price": 10, "walk": 5 },
+      { "type": "price", "product": "all", "percent": 10 }
+    ]
+  },
+
+  {
+    "shop": "cafe",
+    "ask": "If a Starbucks opens across the road and pinches a quarter of my customers, do I still break even?",
+    "want": [{ "type": "visitors", "percent": -25, "because": "rival" }]
+  },
+  {
+    "shop": "grocery",
+    "ask": "Aldi's coming to town and I reckon we'll lose 30% of our customers to them. can we cope",
+    "want": [{ "type": "visitors", "percent": -30, "because": "rival" }]
+  },
+  {
+    "shop": "salon",
+    "ask": "suppose new salon near me steals 15 percent of my clients, how much money i lose each week",
+    "want": [{ "type": "visitors", "percent": -15, "because": "rival" }]
+  },
+  {
+    "shop": "cafe",
+    "ask": "The new coffee place takes 10% of our customers and I put all my prices up 5% to make up for it. Smart or stupid?",
+    "want": [
+      { "type": "visitors", "percent": -10, "because": "rival" },
+      { "type": "price", "product": "all", "percent": 5 }
+    ]
+  },
+
+  {
+    "shop": "cafe",
+    "ask": "The café next door is closing down for good. How many of their customers will come to us?",
+    "want": null
+  },
+  {
+    "shop": "grocery",
+    "ask": "thinking of opening a second shop of my own on the other side of town, would it pay?",
+    "want": null
+  },
+  { "shop": "cafe", "ask": "a gym is opening next door, will that bring people in?", "want": null },
+  {
+    "shop": "salon",
+    "ask": "What if I raise my prices, but only if the salon opposite raises theirs first?",
+    "want": null
+  },
+  {
+    "shop": "cafe",
+    "ask": "Starbucks round the corner sells its flat white for £3.50. how does that affect me?",
+    "want": null
+  },
+  {
+    "shop": "salon",
+    "ask": "The salon across the road is cheaper than us and I'm worried sick. What should I do about it?",
+    "want": null
+  }
+]

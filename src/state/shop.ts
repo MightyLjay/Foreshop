@@ -6,7 +6,7 @@ import {
   type Change,
   type DayStory,
   type Outcome,
-  type Side,
+  type Place,
   type Visit,
   type Weekday,
 } from "@/engine";
@@ -36,11 +36,11 @@ export interface Finding {
   options: Option[];
   failed?: boolean;
 }
-export type Focus = "wide" | Side | { point: [number, number, number] };
+export type Focus = "wide" | Place | { point: [number, number, number] };
 export type Picked =
   /** `follow` asks the camera to go to them, because nobody clicked on them in the street. */
-  | { kind: "customer"; side: Side; visit: Visit; twin: Visit | undefined; follow?: boolean }
-  | { kind: "staff"; side: Side; index: number };
+  | { kind: "customer"; side: Place; visit: Visit; twin: Visit | undefined; follow?: boolean }
+  | { kind: "staff"; side: Place; index: number };
 
 interface State {
   shop: Shop | null;
@@ -87,7 +87,10 @@ interface State {
 
 export function dayBounds(s: Pick<State, "shop" | "changed" | "story">): { from: number; to: number } {
   const d = s.story?.weekday ?? 1;
-  const hours = [s.shop?.business.open[d], s.changed?.open[d]].filter((h) => h != null);
+  const { rival } = s.story ?? {};
+  const hours = [s.shop?.business.open[d], s.changed?.open[d], rival?.shop.open[d], rival?.answer?.shop.open[d]].filter(
+    (h) => h != null,
+  );
   if (!hours.length) return { from: 8 * 3600, to: 18 * 3600 };
   return {
     from: (Math.min(...hours.map((h) => h.from)) - 0.25) * 3600,
@@ -193,7 +196,8 @@ export const useShop = create<State>((set, get) => ({
     set({ busy: true, error: null, finding: null, picked: null, touring: false, taken: false, tab: "day" });
     try {
       const changed = applyChanges(shop.business, changes);
-      const story = await playDay(shop.business, changes, weekday);
+      // A saved result already knows what the rival does. A new one finds out below, while the day plays.
+      const story = await playDay(shop.business, changes, weekday, known?.outcome.rival?.answer);
       if (mine !== ticket) return;
       // The shops start acting out the day at once. The full set of futures takes about a second more.
       set({
@@ -217,6 +221,13 @@ export const useShop = create<State>((set, get) => ({
         tab: "result",
       });
       if (known) return;
+      const answer = outcome.rival?.answer;
+      if (answer && answer !== "nothing") {
+        // The same people on the same day, now with the rival's answer halfway through it.
+        const now = get().story,
+          day = now && (await playDay(shop.business, changes, now.weekday, answer));
+        if (mine === ticket && day && get().story === now) set({ story: day });
+      }
       const better = await explainBetter(shop.business, changes, outcome);
       if (mine === ticket && better) set({ explanation: better });
     } catch (e) {
@@ -262,7 +273,7 @@ export const useShop = create<State>((set, get) => ({
     const { shop, changes } = get();
     if (!shop) return;
     const mine = ++dayTicket;
-    const story = await playDay(shop.business, changes, weekday);
+    const story = await playDay(shop.business, changes, weekday, get().outcome?.rival?.answer);
     // Another day, another test or another shop may have been chosen while this day was worked out.
     if (mine !== dayTicket || get().changes !== changes || get().shop !== shop) return;
     set({ story, weekday, moment: null, picked: null });
@@ -298,13 +309,13 @@ export const useShop = create<State>((set, get) => ({
       met = new Set();
       metIn = story;
     }
-    const sides: Side[] = !changed
+    const sides: Place[] = !changed
       ? ["today"]
-      : focus === "today" || focus === "change"
+      : focus === "today" || focus === "change" || focus === "rival"
         ? [focus]
         : typeof focus === "object" && picked
           ? [picked.side]
-          : ["change", "today"];
+          : ["change", ...(story.rival ? (["rival"] as const) : []), "today"];
     const m = nextToMeet(story, sides, clock.time, met);
     if (!m) return;
     met.add(meetingKey(m));

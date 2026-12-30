@@ -88,7 +88,7 @@
   {
     "shop": "cafe",
     "ask": "a new coffee shop is opening next door",
-    "want": [{ "type": "visitors", "percent": -15, "because": "rival" }]
+    "want": [{ "type": "rival", "news": "opens", "price": 0, "walk": 0 }]
   },
   {
     "shop": "cafe",
@@ -142,7 +142,7 @@
     "shop": "cafe",
     "ask": "another cafe just opened on our street, so i'm cutting tea by 10% and cake by 5%",
     "want": [
-      { "type": "visitors", "percent": -15, "because": "rival" },
+      { "type": "rival", "news": "opens", "price": 0, "walk": 3 },
       { "type": "price", "product": "tea", "percent": -10 },
       { "type": "price", "product": "cake-slice", "percent": -5 }
     ]
@@ -219,7 +219,7 @@
   {
     "shop": "grocery",
     "ask": "a big supermarket is opening round the corner",
-    "want": [{ "type": "visitors", "percent": -15, "because": "rival" }]
+    "want": [{ "type": "rival", "news": "opens", "price": 0, "walk": 3 }]
   },
   { "shop": "grocery", "ask": "can i open another shop across town", "want": null },
   { "shop": "grocery", "ask": "cut prices a bit", "want": null },

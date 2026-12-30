@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_STAFF, VISITOR_CAUSES, type Business, type Change, type Weekday } from "@/engine";
+import { MAX_STAFF, RIVAL_NEWS, VISITOR_CAUSES, type Business, type Change, type Weekday } from "@/engine";
 
 const day = z
   .number()
@@ -86,6 +86,18 @@ export const changeSchema = z.discriminatedUnion("type", [
     fee: z.number().min(0).max(60),
     guessed,
   }),
+  z.object({
+    type: z.literal("rival"),
+    news: z.enum(RIVAL_NEWS),
+    price: z
+      .number()
+      .min(-60, "Foreshop can test a rival that is up to 60% cheaper")
+      .max(100, "Foreshop can test a rival that is up to twice as expensive"),
+    walk: z.number().min(0).max(30, "A shop more than half an hour away is hardly a rival"),
+    closes: hour.positive().optional(),
+    staff: crew.optional(),
+    guessed,
+  }),
 ]);
 export const changesSchema = z.array(changeSchema).min(1).max(16);
 /** Sliders write the question themselves, and sixteen changes take more words than a person would type. */
@@ -122,6 +134,8 @@ export function checkChanges(b: Business, raw: unknown): { changes: Change[] } |
     if (c.type === "offer" && c.percent === 0)
       return { problem: "How much should the price change? For example “10% off”." };
   }
+  if (parsed.data.filter((c) => c.type === "rival").length > 1)
+    return { problem: "Foreshop can simulate one rival at a time" };
   if (parsed.data.filter((c) => c.type === "removeProduct").length >= b.products.length)
     return { problem: "The shop needs to sell at least one thing" };
   return { changes: parsed.data };

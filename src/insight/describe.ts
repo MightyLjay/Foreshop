@@ -49,6 +49,26 @@ const CAUSE = {
   other: ["", ""],
 } as const;
 
+export const whereIs = (walk: number) =>
+  walk < 0.5 ? "next door" : walk < 1.5 ? "across the street" : `${Math.round(walk)} minutes away`;
+
+function describeRival(b: Business, c: Extract<Change, { type: "rival" }>): string {
+  const n = Math.abs(c.price),
+    where = whereIs(c.walk),
+    than = `${n}% ${c.price < 0 ? "cheaper" : "dearer"} than you`;
+  const extras = [
+    c.closes !== undefined ? `open until ${hourName(c.closes)}` : "",
+    c.staff !== undefined ? `with ${c.staff} ${b.staff.title}${c.staff === 1 ? "" : "s"}` : "",
+  ].filter(Boolean);
+  const main =
+    c.news === "opens"
+      ? `A rival opens ${where}, ${c.price ? than : "with the same prices as you"}`
+      : c.news === "prices" && c.price
+        ? `The rival ${where} ${c.price < 0 ? "cuts" : "raises"} its prices by ${n}%`
+        : `There is a rival ${where} ${c.price ? `that is ${than}` : "with the same prices as you"}`;
+  return [main, ...extras].join(", ");
+}
+
 /** One change in plain words, checked against the real shop so it can show old and new values. */
 export function describeChange(b: Business, c: Change): string {
   const named = (id: string) => b.products.find((p) => p.id === id);
@@ -96,6 +116,8 @@ export function describeChange(b: Business, c: Change): string {
       return `Serve every order ${c.percent}% faster`;
     case "delivery":
       return `Take delivery orders worth ${c.orders}% of today's customers, for a ${c.fee}% fee`;
+    case "rival":
+      return describeRival(b, c);
   }
 }
 

@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Line } from "@/ask/characters";
 import { talkTo } from "@/ask/client";
-import { staffBusy, staffOn } from "@/engine";
-import { personaOf, visitStory } from "@/insight";
+import { staffBusy, staffOn, switchedShop, type Place, type Visit } from "@/engine";
+import { namesOf, personaOf, visitStory } from "@/insight";
 import { useShop, type Picked } from "@/state/shop";
 import { Icon } from "./Icon";
 
@@ -63,6 +63,8 @@ const QUESTIONS = {
 function Customer({ picked }: { picked: Extract<Picked, { kind: "customer" }> }) {
   const shop = useShop((s) => s.shop);
   const changed = useShop((s) => s.changed);
+  const rival = useShop((s) => s.story?.rival);
+  const names = namesOf(useShop((s) => s.changes));
   const [lines, setLines] = useState<Line[]>([]);
   const [text, setText] = useState("");
   const [waiting, setWaiting] = useState(false);
@@ -73,15 +75,22 @@ function Customer({ picked }: { picked: Extract<Picked, { kind: "customer" }> })
   if (!shop) return null;
 
   const who = personaOf(picked.visit, picked.side === "change" && changed ? changed : shop.business);
-  const today = (picked.side === "today" ? picked.visit : picked.twin) ?? null;
-  const change = changed ? ((picked.side === "change" ? picked.visit : picked.twin) ?? null) : null;
+  const { visit, side } = picked;
+  const there = side === "rival" && rival ? visit : null;
+  // One of the owner's customers at the rival. What they did in the owner's shop is that they left it.
+  const switched: Visit | null =
+    there?.from === "you" && switchedShop(there) ? { ...there, bought: false, reason: "rival" } : null;
+  /** Somebody who always goes to the rival has nothing to say about this shop. */
+  const stranger = there !== null && !switched;
+  const today = (side === "today" ? visit : picked.twin) ?? null;
+  const change = changed ? ((side === "change" ? visit : side === "rival" ? switched : picked.twin) ?? null) : null;
   const say = async (message: string) => {
     if (!message.trim() || waiting) return;
     setText("");
     setWaiting(true);
     setLines((l) => [...l, { from: "you", text: message }]);
     const reply = await talkTo(
-      { persona: who, business: shop.business, changed, today, change, side: picked.side },
+      { persona: who, business: shop.business, changed, today, change, side: side === "today" ? "today" : "change" },
       lines,
       message,
     );
@@ -91,13 +100,24 @@ function Customer({ picked }: { picked: Extract<Picked, { kind: "customer" }> })
   return (
     <Card title={who.name} note={`Simulated customer, ${who.traits.join(", ")}`}>
       <div className="story">
-        <p>
-          <b>Today&apos;s shop.</b>{" "}
-          {today ? visitStory(today, shop.business) : "Would not have come to the shop as it is today."}
-        </p>
-        {changed && (
+        {!stranger && (
+          <p>
+            <b>{changed ? `${names.today.full}.` : "Today's shop."}</b>{" "}
+            {today
+              ? visitStory(today, shop.business)
+              : switchedShop(visit)
+                ? "Goes to the rival."
+                : "Would not have come to the shop as it is today."}
+          </p>
+        )}
+        {changed && !stranger && (
           <p className="change">
-            <b>With your change.</b> {change ? visitStory(change, changed) : "Never comes in."}
+            <b>{names.change.full}.</b> {change ? visitStory(change, changed) : "Never comes in."}
+          </p>
+        )}
+        {there && rival && (
+          <p className="rival">
+            <b>At the rival.</b> {visitStory(there, rival.shop)}
           </p>
         )}
       </div>
@@ -116,9 +136,9 @@ function Customer({ picked }: { picked: Extract<Picked, { kind: "customer" }> })
           <div ref={end} />
         </div>
       )}
-      {lines.length === 0 && (
+      {lines.length === 0 && !stranger && (
         <div className="ideas" style={{ marginTop: 0 }}>
-          {QUESTIONS[picked.visit.bought ? "bought" : "left"]
+          {QUESTIONS[visit.bought && !switched ? "bought" : "left"]
             .filter((q) => changed || !q.includes("next door"))
             .map((q) => (
               <button key={q} onClick={() => void say(q)}>
@@ -127,52 +147,58 @@ function Customer({ picked }: { picked: Extract<Picked, { kind: "customer" }> })
             ))}
         </div>
       )}
-      <form
-        className="talk"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void say(text);
-        }}
-      >
-        <input
-          value={text}
-          maxLength={300}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={`Ask ${who.name} something`}
-          aria-label={`Ask ${who.name} something`}
-          autoComplete="off"
-        />
-        <button className="btn plain" disabled={!text.trim() || waiting}>
-          Ask
-        </button>
-      </form>
+      {!stranger && (
+        <form
+          className="talk"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void say(text);
+          }}
+        >
+          <input
+            value={text}
+            maxLength={300}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={`Ask ${who.name} something`}
+            aria-label={`Ask ${who.name} something`}
+            autoComplete="off"
+          />
+          <button className="btn plain" disabled={!text.trim() || waiting}>
+            Ask
+          </button>
+        </form>
+      )}
       <p className="source" style={{ marginTop: 0 }}>
-        The story is simulated. The words are an illustration.
+        {stranger ? "The story is simulated." : "The story is simulated. The words are an illustration."}
       </p>
     </Card>
   );
 }
 
 /** Staff show how busy they are, which is what a staffing decision comes down to. */
-function Worker({ side, index }: { side: "today" | "change"; index: number }) {
+function Worker({ side, index }: { side: Place; index: number }) {
   const shop = useShop((s) => s.shop);
   const changed = useShop((s) => s.changed);
   const story = useShop((s) => s.story);
   if (!shop || !story) return null;
-  const here = side === "today" ? shop.business : (changed ?? shop.business);
-  const day = side === "today" ? story.before : story.after;
+  const { rival } = story;
+  const here = side === "rival" && rival ? rival.shop : side === "today" ? shop.business : (changed ?? shop.business);
+  const day = side === "rival" && rival ? rival.day : side === "today" ? story.before : story.after;
   const served = day.visits.filter((v) => v.bought && v.server === index);
   const hours = here.open[story.weekday];
   const busy = hours ? served.reduce((t, v) => t + v.serveEnd - v.serveStart, 0) / ((hours.to - hours.from) * 3600) : 0;
   const pct = (n: number) => `${Math.round(Math.min(1, n) * 100)}%`;
   const title = here.staff.title[0]!.toUpperCase() + here.staff.title.slice(1);
   return (
-    <Card title={`${title} ${index + 1} of ${staffOn(here, story.weekday)}`} note="Simulated staff">
+    <Card
+      title={`${title} ${index + 1} of ${staffOn(here, story.weekday)}`}
+      note={side === "rival" ? "Simulated staff of the rival" : "Simulated staff"}
+    >
       <div className="story">
         <p className={side}>
           Serves {served.length} customers this day and is busy {pct(busy)} of the time.
         </p>
-        {changed && (
+        {changed && side !== "rival" && (
           <p>
             Across the team: {pct(staffBusy(shop.business, story.weekday, story.before))} busy today,{" "}
             {pct(staffBusy(changed, story.weekday, story.after))} with your change.

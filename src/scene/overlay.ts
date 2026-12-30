@@ -1,4 +1,4 @@
-import type { Side } from "@/engine";
+import type { Place } from "@/engine";
 import type { Thought } from "./walk";
 
 /**
@@ -7,9 +7,9 @@ import type { Thought } from "./walk";
  */
 export const BUBBLES = 5;
 export const overlay: {
-  tags: Record<Side, HTMLElement | null>;
-  bubbles: Record<Side, (HTMLElement | null)[]>;
-} = { tags: { today: null, change: null }, bubbles: { today: [], change: [] } };
+  tags: Record<Place, HTMLElement | null>;
+  bubbles: Record<Place, (HTMLElement | null)[]>;
+} = { tags: { today: null, change: null, rival: null }, bubbles: { today: [], change: [], rival: [] } };
 
 /** Where the chosen person stands right now, measured from the middle of their shop. */
 export interface Standing {
@@ -17,6 +17,10 @@ export interface Standing {
   x: number;
   z: number;
 }
-export const chosen: Record<Side, Standing | null> = { today: null, change: null };
+export const chosen: Record<Place, Standing | null> = { today: null, change: null, rival: null };
 
-export const thoughts: Record<Side, { current: Thought[] }> = { today: { current: [] }, change: { current: [] } };
+export const thoughts: Record<Place, { current: Thought[] }> = {
+  today: { current: [] },
+  change: { current: [] },
+  rival: { current: [] },
+};

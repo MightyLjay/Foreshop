@@ -1,7 +1,37 @@
-import { DEFAULT_SPREAD, drawAssumptions, drawCustomers, EXPECTED, reachCap, runDay, type Spread } from "./day";
+import {
+  crowdOf,
+  DEFAULT_SPREAD,
+  drawAssumptions,
+  drawCustomers,
+  EXPECTED,
+  reachCap,
+  runDay,
+  type Spread,
+} from "./day";
 import { hash } from "./random";
+import {
+  answersTo,
+  drawChoosing,
+  drawStreet,
+  NOTICES,
+  runWorld,
+  sawBefore,
+  streetOf,
+  WORTH_IT,
+  type Answer,
+  type AnswerKind,
+  type Street,
+} from "./rival";
 import { applyChanges } from "./scenario";
-import { LEAVE_REASONS, WEEKDAYS, type Business, type DayTotals, type LeaveReason, type Scenario } from "./types";
+import {
+  LEAVE_REASONS,
+  WEEKDAYS,
+  type Business,
+  type DayTotals,
+  type LeaveReason,
+  type RivalNews,
+  type Scenario,
+} from "./types";
 
 export const WEEKS_AHEAD = 26;
 
@@ -23,11 +53,12 @@ export interface WeekNumbers {
   wages: number;
   fixed: number;
   lost: Record<LeaveReason, number>;
+  /** Customers who came over from a rival. */
+  won?: number;
 }
-export interface Outcome {
-  scenario: Scenario;
-  /** Average week in each version of the shop. */
-  before: WeekNumbers;
+/** What a decision changes, compared with not taking it. */
+export interface Effect {
+  /** Average week with the decision. */
   after: WeekNumbers;
   /** Change in weekly profit across simulated futures: 10th, 50th and 90th percentile. */
   profitChange: Range;
@@ -35,10 +66,43 @@ export interface Outcome {
   servedChange: Range;
   /** Share of simulated futures in which the decision made more profit. */
   chanceBetter: number;
+}
+export interface Choice {
+  kind: AnswerKind;
+  /** What it adds to the rival's weekly profit, compared with doing nothing. For longer hours it is what your decision adds, because the rival could always have opened longer. */
+  gain: number;
+  /** What your decision would then be worth to you a week. */
+  yours: number;
+}
+/** What a simulated rival does and what becomes of it. */
+export interface RivalOutcome {
+  /** True when the question also holds a decision, so there is something to answer. */
+  decision: boolean;
+  news: RivalNews;
+  answer: AnswerKind;
+  /** False when the decision hardly touches the rival, so it goes on as before. */
+  noticed: boolean;
+  /** Everything the rival could do, with nothing first. */
+  choices: Choice[];
+  /** Share of the futures it was tried in where no other answer was clearly better for the rival. */
+  sure: number;
+  /** The decision while the rival does nothing. Only there when it answers. */
+  first?: Effect;
+  /** The rival's own average week: without your decision, with it, and after its answer. */
+  still: WeekNumbers | null;
+  decided: WeekNumbers;
+  answered: WeekNumbers;
+}
+export interface Outcome extends Effect {
+  scenario: Scenario;
+  /** Average week without the decision. */
+  before: WeekNumbers;
   /** Every simulated change in weekly profit, sorted, for drawing the spread. */
   spread: number[];
   futures: number;
   seed: number;
+  /** Only there when a rival shop was part of the test. The rest of the result is then what is left after its answer. */
+  rival?: RivalOutcome;
 }
 
 export interface SimulateOptions {
@@ -80,6 +144,8 @@ const weeksFor = (b: Business) => (b.demand.reduce((s, d, i) => s + (b.open[i] ?
 
 function* futuresOf(business: Business, scenario: Scenario, options: SimulateOptions): Generator<undefined, Outcome> {
   const { futures = 160, weeks = weeksFor(business), seed = 20261216, spread = DEFAULT_SPREAD } = options;
+  const street = streetOf(business, scenario.changes);
+  if (street) return yield* futuresWithRival(street, scenario, { futures, seed, spread, weeks: options.weeks ?? 1 });
   const changed = applyChanges(business, scenario.changes);
   const before = emptyWeek();
   const after = emptyWeek();
@@ -96,8 +162,9 @@ function* futuresOf(business: Business, scenario: Scenario, options: SimulateOpt
       for (const day of WEEKDAYS) {
         // The same people walk past both versions of the shop.
         const customers = drawCustomers(business, day, hash(hash(seed, f), w * 7 + day + 100), a, cap);
-        add(x, runDay(business, business, day, customers, a), weeks);
-        add(y, runDay(changed, business, day, customers, a), weeks);
+        const crowd = crowdOf(customers);
+        add(x, runDay(business, business, day, customers, a, false, crowd), weeks);
+        add(y, runDay(changed, business, day, customers, a, false, crowd), weeks);
       }
     }
     profit.push(y.profit - x.profit);
@@ -121,6 +188,151 @@ function* futuresOf(business: Business, scenario: Scenario, options: SimulateOpt
     spread: [...profit].sort((m, n) => m - n),
     futures,
     seed,
+  };
+}
+
+/** Futures in which the rival tries each answer. Every answer meets the same customers, so this is enough to rank them. */
+const TRIALS = 32;
+
+const averageOf = (weeks: WeekNumbers[]) => {
+  const total = emptyWeek();
+  for (const w of weeks) merge(total, w, weeks.length);
+  finishWait(total);
+  return total;
+};
+const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / Math.max(1, xs.length);
+
+/** The average of `after`, and how it differs from `before` future by future. */
+function effectOf(before: WeekNumbers[], after: WeekNumbers[]): Effect & { spread: number[] } {
+  const change = (pick: (w: WeekNumbers) => number) => after.map((w, f) => pick(w) - pick(before[f]!));
+  const profit = change((w) => w.profit);
+  return {
+    after: averageOf(after),
+    profitChange: range(profit),
+    revenueChange: range(change((w) => w.revenue)),
+    servedChange: range(change((w) => w.served)),
+    chanceBetter: profit.filter((p) => p > 0).length / profit.length,
+    spread: profit.sort((m, n) => m - n),
+  };
+}
+
+/**
+ * The same test with a rival in the street. First the rival tries each of its answers and keeps the one that earns
+ * it the most. Then every future is played three times with the same people: without the decision, with it, and
+ * after the answer.
+ */
+function* futuresWithRival(
+  s: Street,
+  scenario: Scenario,
+  { futures, weeks, seed, spread }: Required<SimulateOptions>,
+): Generator<undefined, Outcome> {
+  const { still, decided } = s;
+  const answers: Answer[] = s.decision
+    ? answersTo(still.mine, decided.mine, decided.rival!)
+    : [{ kind: "nothing" as const, shop: decided.rival! }];
+  type Pair = { mine: WeekNumbers; rival: WeekNumbers };
+  const before: Pair[] = [],
+    after = new Map<AnswerKind, Pair[]>(answers.map((x) => [x.kind, []])),
+    /** What the rival would earn with a step it could have taken without the decision. */
+    anyway = new Map<AnswerKind, WeekNumbers[]>();
+
+  const trials = answers.length > 1 ? Math.min(futures, TRIALS) : 0;
+  /** Plays one future without the decision, and once with each of the given answers to it. */
+  const play = (f: number, tried: typeof answers) => {
+    const a = drawAssumptions(hash(seed, f), spread),
+      ch = drawChoosing(hash(seed, f));
+    const worlds = tried.map((x) => ({ mine: decided.mine, rival: x.shop }));
+    const pair = (): Pair => ({ mine: emptyWeek(), rival: emptyWeek() });
+    const x = pair(),
+      ys = tried.map(pair),
+      extra = f < trials ? tried.filter((t) => t.anyway) : [],
+      zs = extra.map(emptyWeek);
+    for (let w = 0; w < weeks; w++) {
+      for (const day of WEEKDAYS) {
+        const people = drawStreet(s, day, hash(hash(seed, f), w * 7 + day + 100), a, ch, [
+          still,
+          ...(s.was ? [s.was] : []),
+          ...worlds,
+        ]);
+        const first = sawBefore(s, day, people, a, ch),
+          usual = runWorld(s, still, day, people, a, ch, first),
+          seen = first ?? usual.looked;
+        add(x.mine, usual.mine, weeks);
+        if (usual.rival) add(x.rival, usual.rival, weeks);
+        worlds.forEach((world, n) => {
+          const now = runWorld(s, world, day, people, a, ch, seen);
+          add(ys[n]!.mine, now.mine, weeks);
+          add(ys[n]!.rival, now.rival!, weeks);
+        });
+        extra.forEach((t, n) => {
+          const now = runWorld(s, { mine: still.mine, rival: t.anyway! }, day, people, a, ch, seen);
+          add(zs[n]!, now.rival!, weeks);
+        });
+      }
+    }
+    before[f] = x;
+    tried.forEach((t, n) => (after.get(t.kind)![f] = ys[n]!));
+    extra.forEach((t, n) => anyway.set(t.kind, [...(anyway.get(t.kind) ?? []), zs[n]!]));
+  };
+  for (let f = 0; f < trials; f++) {
+    play(f, answers);
+    yield;
+  }
+  let answer: AnswerKind = "nothing",
+    noticed = false,
+    sure = 1;
+  const quiet = after.get("nothing")!;
+  const gainIn = (kind: AnswerKind, f: number) =>
+    after.get(kind)![f]!.rival.profit -
+    quiet[f]!.rival.profit -
+    Math.max(0, (anyway.get(kind)?.[f]?.profit ?? 0) - before[f]!.rival.profit) * (anyway.has(kind) ? 1 : 0);
+  const gains = answers.map(({ kind }) => ({ kind, gain: mean(quiet.map((_, f) => gainIn(kind, f))) }));
+  if (trials) {
+    const was = averageOf(before.map((p) => p.rival)),
+      now = averageOf(quiet.map((p) => p.rival));
+    noticed =
+      Math.abs(now.served - was.served) >= was.served * NOTICES ||
+      Math.abs(now.profit - was.profit) >= Math.abs(was.profit) * NOTICES;
+    const top = gains.reduce((x, y) => (y.gain > x.gain ? y : x));
+    if (noticed && top.gain > now.revenue * WORTH_IT) answer = top.kind;
+    const close = now.revenue * WORTH_IT,
+      best = (f: number) => Math.max(...answers.map((x) => gainIn(x.kind, f)));
+    sure = quiet.filter((_, f) => gainIn(answer, f) >= best(f) - close).length / trials;
+  }
+  const kept = answers.filter((x) => x.kind === "nothing" || x.kind === answer);
+  for (let f = trials; f < futures; f++) {
+    play(f, kept);
+    yield;
+  }
+
+  const mine = (list: Pair[]) => list.map((p) => p.mine),
+    rivals = (list: Pair[]) => list.map((p) => p.rival);
+  const final = after.get(answer)!,
+    first = effectOf(mine(before), mine(quiet)) as Effect & { spread?: number[] };
+  // Only the final result draws its spread.
+  delete first.spread;
+  return {
+    scenario,
+    before: averageOf(mine(before)),
+    ...effectOf(mine(before), mine(final)),
+    futures,
+    seed,
+    rival: {
+      decision: s.decision,
+      news: s.news,
+      answer,
+      noticed,
+      choices: gains.map((g) => ({
+        ...g,
+        // The answers it does not give were only tried in some of the futures.
+        yours: mean(after.get(g.kind)!.map((p, f) => p.mine.profit - before[f]!.mine.profit)),
+      })),
+      sure,
+      ...(answer === "nothing" ? {} : { first }),
+      still: still.rival ? averageOf(rivals(before)) : null,
+      decided: averageOf(rivals(quiet)),
+      answered: averageOf(rivals(final)),
+    },
   };
 }
 
@@ -231,16 +443,22 @@ const SUMS = [
   "wages",
   "fixed",
 ] as const;
+/** Kept apart, so a week without a rival looks exactly as it always did. */
+const addWon = (week: WeekNumbers, n: number | undefined) => {
+  if (n) week.won = (week.won ?? 0) + n;
+};
 
 function add(week: WeekNumbers, day: DayTotals, weeks: number) {
   for (const k of SUMS) week[k] += day[k] / weeks;
   week.waitMinutes += day.waitSeconds / 60 / weeks;
+  addWon(week, (day.won ?? 0) / weeks);
   for (const k of LEAVE_REASONS) week.lost[k] += day.lost[k] / weeks;
 }
 
 function merge(total: WeekNumbers, week: WeekNumbers, futures: number) {
   for (const k of SUMS) total[k] += week[k] / futures;
   total.waitMinutes += week.waitMinutes / futures;
+  addWon(total, (week.won ?? 0) / futures);
   for (const k of LEAVE_REASONS) total.lost[k] += week.lost[k] / futures;
 }
 

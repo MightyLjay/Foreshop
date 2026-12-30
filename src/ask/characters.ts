@@ -92,6 +92,7 @@ export function plainReply(s: Scene, message: string): string {
       missing: "You stopped selling the one thing I come for.",
       full: "I wanted to sit down and every seat was taken.",
       away: "I went somewhere else that day.",
+      rival: `I went to the other shop${visit?.because ? { price: ". It was cheaper", queue: ". The queue was shorter", closed: ". You were closed", taste: ". I like it better there" }[visit.because] : ""}.`,
     };
     return why[visit?.reason ?? "closed"];
   }

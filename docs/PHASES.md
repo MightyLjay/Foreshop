@@ -18,6 +18,7 @@ The log of what was built, what was checked and what is still weak. Each finishe
 | 11. The decisions owners really face | Done | `phase-11` |
 | 12. Any device, any visitor | Done | `phase-12` |
 | 13. Five improvements | Done | `phase-13` |
+| 14. The street answers back | Done, not merged yet | |
 
 ## Phase 0: checks
 
@@ -293,7 +294,7 @@ A look over the whole system named five weaknesses. All five are done.
 
 - **Less than half the download.** The 3D models were compressed and their textures made smaller. A first visit fetches 2.90 MB instead of 6.95 MB, and pictures of the street before and after look the same.
 - **Numbers that look like a slip are pointed out.** When an owner builds a shop or enters real sales, a month typed as a week, a missing zero, a cost above its price or more customers than the staff could serve is named next to the number. Nothing is refused, because only the owner knows.
-- **New ways of asking are understood.** Three new sets of 60 questions were written by people who had not seen the rules: hurried phone messages, careful full sentences with numbers written as words, and twelve kinds of owner from voice typing to memos. The first two were scored before any change and the third after the rules had learned from them. A rewording step now puts slang, numbers in words, lists and self-corrections into plain words, and sets aside background such as "we have two baristas". A condition such as "only if it rains" always leads to "Do you mean…?".
+- **New ways of asking are understood.** Three new sets of 60 questions were written separately, without seeing the rules: hurried phone messages, careful full sentences with numbers written as words, and twelve kinds of owner from voice typing to memos. The first two were scored before any change and the third after the rules had learned from them. A rewording step now puts slang, numbers in words, lists and self-corrections into plain words, and sets aside background such as "we have two baristas". A condition such as "only if it rains" always leads to "Do you mean…?".
 - **The town moves.** Cars and vans drive past, people walk along the far pavement and through the park or sit on its benches, and birds circle the church spire by day. Anything that would hide a shopfront steps aside. With reduced motion turned on, the town stands still.
 - **More seats are drawn.** A café showed at most 16 seats, so an 18-seat shop drew 10 and most of "add 8 seats" was invisible. Stools at a wall ledge, a corner table and two benches under the window make room for 26. Today's shop shows all of its seats up to 20, and a change can add six more.
 
@@ -321,3 +322,31 @@ The same third set scored 28 with the rules from before this phase, so the gain 
 - A shop with more than 20 seats does not show all of them.
 - A forgotten password cannot be reset until there is an email service.
 
+## Phase 14: the street answers back
+
+A rival used to be a number the owner had to guess. Now it is a shop.
+
+- **A rival is really simulated.** It runs in the same engine with its own prices, hours, staff, seats and customers. Each customer weighs price, waiting time, distance and habit, and picks one shop or neither.
+- **It answers.** After a decision the rival tries doing nothing, matching the prices, going 5% below them and staying open longer, and takes what pays it best. The result shows all four, with what each earns the rival and leaves the owner.
+- **Before and after its answer.** Three columns stand side by side, and the headline names the catch. A café that cuts its prices by 10% beside an equal rival earns about $490 more a week, until the rival goes 5% below it. Then it earns about $840 less than today.
+- **It stands in the street.** The rival has its own ochre shopfront. People who switch cross over from one door to the other and say why, its new prices appear on its board, and its answer is a moment the camera visits. The floor plan shows the same.
+- **What could I do about it?** When a rival opens or cuts its prices, four replies are one click away: match it, go below it, open longer or add staff.
+- **Questions about rivals are understood.** Two new sets were written without seeing the rules and scored before any change.
+
+| Unseen set | First score | Wrong | Caught by "Do you mean…?" | Now |
+| --- | --- | --- | --- | --- |
+| Rivals, everyday wording | 40 of 60 | 13 | 10 | 60 |
+| Rivals, harder wording | 18 of 40 | 12 | 11 | 40 |
+
+**Checked**
+- Results without a rival are exactly what they were, compared for 13 decisions in three shops.
+- The same question gives the same result, both shops' books add up, nobody buys in two shops, and a rival that changes nothing moves nobody.
+- 410 unit tests, all 620 questions, the build, a visitor's path in a real browser and 40 page checks.
+- A first visit downloads 2.92 MB, up from 2.90 MB. The third shop reuses the models of the other two.
+- With an answering rival, a test takes 2.5 seconds for the café and 4.7 for the grocery on the laptop it was built on. Without one it takes 1.1 and 1.9.
+
+**Still weak**
+- How customers split and how a rival reacts are assumptions. The result, this log and the accuracy page all say so.
+- The rival starts as a copy of the owner's shop, and it answers only once.
+- The second set was read right less than half the time at first, so new wording about rivals will still be missed. Nearly all of those misreadings lead to a question.
+- The frame rate was compared without a window, because the screen was asleep: 35 frames a second with two shops and 33 to 35 with three. The usual 60 in a real window still has to be confirmed.

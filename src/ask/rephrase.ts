@@ -1,6 +1,6 @@
 import type { Business } from "@/engine";
 import { known } from "./sure";
-import { daysIn, NUM, num, productsIn, STAFF, stem } from "./words";
+import { daysIn, distance, NUM, num, productsIn, STAFF, stem } from "./words";
 
 /**
  * Owners explain, abbreviate and change their mind halfway. This says the same thing in the words the rules
@@ -100,24 +100,19 @@ function numbers(t: string): string {
       new RegExp(`\\b(?:(?:a|one) )?(half|third|quarter|fifth|tenth) (?:of )(?:my |our |the |all )*(${CROWD})\\b`, "g"),
       (_, part, who) => `${PART[part!]}% of my ${who}`,
     ],
+    [
+      new RegExp(`\\b(half|a third|a quarter|a fifth|a tenth) (?:my|our|the) (${CROWD})\\b`, "g"),
+      (_, part, who) => `${PART[part!.replace("a ", "")]}% of my ${who}`,
+    ],
+    [
+      new RegExp(`\\b(${SMALL}|\\d+) (${CROWD}) (?:in|out of) (?:every )?(${SMALL}|\\d+)\\b`, "g"),
+      (_, n, who, of) => `${Math.round((num(n) / num(of)) * 100)}% of my ${who}`,
+    ],
     [/\bmake up (?=\d+% of my)/g, "are "],
   ]);
 }
 
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-/** Letters to add, remove, change or swap to turn one word into the other. */
-function distance(a: string, b: string): number {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
-  for (let j = 1; j <= b.length; j++) d[0]![j] = j;
-  for (let i = 1; i <= a.length; i++)
-    for (let j = 1; j <= b.length; j++) {
-      const same = a[i - 1] === b[j - 1] ? 0 : 1;
-      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + same);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
-        d[i]![j] = Math.min(d[i]![j]!, d[i - 2]![j - 2]! + 1);
-    }
-  return d[a.length]![b.length]!;
-}
 /** Corrects "croisants" and "wensday". Only words nobody knows, and only when one name is clearly the nearest. */
 function spelling(t: string, b: Business): string {
   const names = [
@@ -178,6 +173,10 @@ const SAYINGS: Swap[] = [
   [/\s+(?:altogether|entirely|completely|for good)\b/g, ""],
   // Asking for the result is what every question does.
   [
+    /^(?:so )?what (?:would|will|might|is|could) (?:be )?(?:the |its )?(?:likely |overall )?(?:effect|impact|result|consequence)s? (?:be )?(?:of|if)\s+/,
+    "",
+  ],
+  [
     /^(?:(?:please|kindly|can you|could you)\s+)*(?:model|simulate|work out|calculate|estimate|quantify|show me|tell me)(?: (?:the|what) (?:effect|impact|result|difference)s?(?: (?:of|would be(?: of)?|if))?)?\s+/,
     "",
   ],
@@ -197,6 +196,13 @@ const SAYINGS: Swap[] = [
     /^how much (?:more |less )?(?:money )?(?:do |would |will |can |could )?(?:i|we) (?:win|earn|make|gain|lose|get)(?: more| less)?(?: money)? if\s+/,
     "",
   ],
+  [/\s*\b(?:pay for|be worth) (?:themsel\w+|itself|himself|herself)\b/g, ""],
+  [/\btrim(?:ming)? (?=[^.;]*%)/g, "lower "],
+  [
+    /\bextend(?:ing)? (?:my |our |the )?(?:own )?(?:closing|opening) (?:time|hours?) (?:to|until|till)\b/g,
+    "stay open until",
+  ],
+  [/,\s*(?:seven|7) days a week\b/g, " every day"],
   [/\bwill (?:i|we) lose (?:people|customers|clients|business|trade|regulars)(?: if| when)\s+/g, ""],
   // What stays as it is.
   [
@@ -489,6 +495,14 @@ function people(t: string): string {
   const said = t.match(new RegExp(`\\b${STAFF}\\b`))?.[0];
   if (!said) return t;
   return swaps(t, [
+    // "Let one cashier go and run with just one."
+    [
+      new RegExp(
+        `\\b(?:run|manage|cope|make do|carry on|get by|work) with (?:just |only )?(${SMALL}|\\d+)(?=$|[.,;?!]| (?:and|on|every)\\b)`,
+        "g",
+      ),
+      "have $1 staff",
+    ],
     [new RegExp(`\\b(?:a|one) (?:second|third|fourth|fifth) (${STAFF})\\b`, "g"), "one more $1"],
     [
       /\ba (?:second|third|fourth|fifth)(?= on (?:every|each) shift\b| on (?:mon|tue|wed|thu|fri|sat|sun|week)| all week| every day)/g,
@@ -573,6 +587,9 @@ export function lists(text: string): string {
     .replace(/[:,]\s*;/g, ";")
     .replace(/^\s*;\s*/, "");
 }
+
+/** Short forms and number words, written out. */
+export const spelledOut = (raw: string) => numbers(swaps(raw, SHORT));
 
 export function rephrase(raw: string, b: Business): string {
   let t = spelling(swaps(raw, SHORT), b);

@@ -35,8 +35,8 @@ export function ideas(b: Business): Idea[] {
       : { question: `Add one more ${b.staff.title}`, changes: [{ type: "staff", count: 2 }] },
     { question: "Raise all prices by 10%", changes: [{ type: "price", product: "all", percent: 10 }] },
     {
-      question: "A rival opens nearby and takes 15% of my customers",
-      changes: [{ type: "visitors", percent: -15, because: "rival" }],
+      question: "A rival opens next door, 10% cheaper than me",
+      changes: [{ type: "rival", news: "opens", price: -10, walk: 0 }],
     },
     {
       question: `Happy hour, 20% off from ${hourName(quiet)} to ${hourName(quiet + 2)}`,

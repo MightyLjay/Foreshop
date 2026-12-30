@@ -1,4 +1,5 @@
 import { hash, rng } from "@/engine/random";
+import { row } from "./views";
 import { PARK } from "./layout";
 
 /**
@@ -121,9 +122,8 @@ export function makeTraffic(seed = 7): Traffic {
 }
 
 type V3 = { x: number; y: number; z: number };
-/** Half the width of the two shops, and how high above their pavement something may reach before it hides them. */
-const SHOPS = 9.6,
-  LOW = 0.8,
+/** How high above the shops' pavement something may reach before it hides them. */
+const LOW = 0.8,
   FRONT = 1.5;
 /**
  * Whether something on the road stands between the viewer and the shops. It looks along the line from the
@@ -136,7 +136,9 @@ export function hides(eye: V3, at: { x: number; z: number }, half: number, tall:
   const k = (eye.z - FRONT) / away;
   if (eye.y - (eye.y - tall) * k < LOW) return false;
   // Stepping aside takes a moment, so it starts a little early.
-  return Math.abs(eye.x + (at.x - eye.x) * k) < SHOPS + (half + 4) * k;
+  const x = eye.x + (at.x - eye.x) * k,
+    room = 0.2 + (half + 4) * k;
+  return x > row.left - room && x < row.right + room;
 }
 
 /** Somebody out for a walk, or on a park bench. */

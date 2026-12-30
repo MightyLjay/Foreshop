@@ -1,6 +1,6 @@
 "use client";
-import { tally } from "@/engine";
-import { money } from "@/insight";
+import { rivalOf, tally, type Place } from "@/engine";
+import { money, namesOf, whereIs } from "@/insight";
 import { BUBBLES, overlay } from "@/scene/overlay";
 import { useShop } from "@/state/shop";
 import { useClock } from "./hooks";
@@ -10,9 +10,18 @@ export function Tags() {
   const story = useShop((s) => s.story);
   const changed = useShop((s) => s.changed);
   const currency = useShop((s) => s.shop?.business.currency ?? "$");
+  const changes = useShop((s) => s.changes);
   const { time } = useClock(4);
-  const plate = (side: "today" | "change") => {
-    const day = side === "today" ? story?.before : story?.after;
+  const names = namesOf(changes),
+    walk = rivalOf(changes)?.walk ?? 0;
+  const label = {
+    today: names.today.full,
+    change: names.change.full,
+    // It is always drawn next door, so its real place is written on it.
+    rival: walk < 0.5 ? "The rival" : `The rival, ${whereIs(walk)}`,
+  };
+  const plate = (side: Place) => {
+    const day = side === "today" ? story?.before : side === "change" ? story?.after : story?.rival?.day;
     const t = day ? tally(day, time) : null;
     return (
       <div
@@ -20,9 +29,9 @@ export function Tags() {
         ref={(el) => {
           overlay.tags[side] = el;
         }}
-        style={side === "change" && !changed ? { display: "none" } : undefined}
+        style={(side === "change" && !changed) || (side === "rival" && !day) ? { display: "none" } : undefined}
       >
-        <b>{side === "today" ? "Today" : "With your change"}</b>
+        <b>{label[side]}</b>
         {t && (
           <span className="num">
             {t.served} served, {money(t.sales, currency)}
@@ -35,7 +44,8 @@ export function Tags() {
     <div className="pins" aria-hidden="true">
       {plate("today")}
       {plate("change")}
-      {(["today", "change"] as const).flatMap((side) =>
+      {plate("rival")}
+      {(["today", "change", "rival"] as const).flatMap((side) =>
         Array.from({ length: BUBBLES }, (_, i) => (
           <div
             key={side + i}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LEAVE_REASONS, type Outcome } from "@/engine";
+import { ANSWERS, LEAVE_REASONS, RIVAL_NEWS, type Outcome } from "@/engine";
 import { businessSchema } from "@/ask/business";
 import { changesSchema, checkChanges } from "@/ask/schema";
 import { explainResult } from "@/server/ai";
@@ -20,19 +20,37 @@ const week = z.object({
   wages: n,
   fixed: n,
   lost: z.record(z.enum(LEAVE_REASONS), n),
+  won: n.optional(),
 });
 const range = z.object({ low: n, likely: n, high: n });
+const effect = z.object({
+  after: week,
+  profitChange: range,
+  revenueChange: range,
+  servedChange: range,
+  chanceBetter: n.min(0).max(1),
+});
+const answer = z.enum(ANSWERS);
 const input = z.object({
   business: businessSchema,
   changes: changesSchema,
-  outcome: z.object({
+  outcome: effect.extend({
     before: week,
-    after: week,
-    profitChange: range,
-    revenueChange: range,
-    servedChange: range,
-    chanceBetter: n.min(0).max(1),
     futures: n.int().min(1).max(1000),
+    rival: z
+      .object({
+        decision: z.boolean(),
+        news: z.enum(RIVAL_NEWS),
+        answer,
+        noticed: z.boolean(),
+        choices: z.array(z.object({ kind: answer, gain: n, yours: n })).max(ANSWERS.length),
+        sure: n.min(0).max(1),
+        first: effect.optional(),
+        still: week.nullable(),
+        decided: week,
+        answered: week,
+      })
+      .optional(),
   }),
 });
 export const POST = route(input, async ({ business, changes, outcome }, request) => {

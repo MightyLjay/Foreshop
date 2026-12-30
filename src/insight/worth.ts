@@ -61,7 +61,8 @@ const share = (n: number, of: number) => {
 const COSTS = new Set<Change["type"]>(["wage", "rent", "unitCost", "spend"]);
 export const onlyCosts = (changes: Change[]) => changes.length > 0 && changes.every((c) => COSTS.has(c.type));
 /** A new rival or bad weather is not something to weigh up, so it has no break-even point. */
-export const isDecision = (changes: Change[]) => changes.some((c) => c.type !== "visitors" || c.because === "ads");
+export const isDecision = (changes: Change[]) =>
+  changes.some((c) => c.type !== "rival" && (c.type !== "visitors" || c.because === "ads"));
 
 /** The break-even point in one or two sentences. */
 export function breakEvenText(e: BreakEven, changes: Change[] = []): string {

@@ -6,6 +6,8 @@ Foreshop is a business flight simulator for small shops. Ask "What if I raise pr
 
 ![Two versions of the same café side by side, one with today's prices and one with prices raised by 10%](docs/images/street.jpg)
 
+![A rival opens next door. A customer leaves the café for it, because it is cheaper](docs/images/rival.jpg)
+
 ![The same street seen from above, with rooftops, gardens, parked cars and a park](docs/images/neighbourhood.jpg)
 
 ![The floor plan of both cafés at noon. One barista fewer leaves twelve people waiting instead of seven](docs/images/floor-plan.jpg)
@@ -13,7 +15,8 @@ Foreshop is a business flight simulator for small shops. Ask "What if I raise pr
 ## What it does
 
 - **Any shop.** Describe it in a sentence, upload a sales file or start from one of 15 kinds. Sales files are read in the browser and never uploaded.
-- **The decisions owners really face.** Prices and offers, opening hours, staff, products and stock, seats, rent, wages, supplier costs, ads, delivery, and a rival opening nearby. Type a question or use sliders.
+- **The decisions owners really face.** Prices and offers, opening hours, staff, products and stock, seats, rent, wages, supplier costs, ads and delivery. Type a question or use sliders.
+- **A rival that answers back.** Ask “What if a café opens next door and undercuts me by 10%?” The rival is a real shop in the same simulation. Customers choose between the two, and it answers your decision with whatever pays it best. You see what a price cut earns before and after that.
 - **Honest answers.** Each test runs 160 possible futures and shows the whole spread, not one number. It also says what has to be true for the decision to pay, such as “as long as you lose fewer than 87 customers a week”.
 - **The best choice.** Ask “What is the best price?” and it tries a range, then recommends one only if nearly every future agrees.
 - **Customers you can talk to.** Click anyone in the street to see what they did in each shop and ask them why.
@@ -53,7 +56,7 @@ TypeScript, Next.js, React, three.js, Postgres and Zod. The 3D people, shopfront
 | `src/ask` | Reads questions and checks every change before it reaches the simulator |
 | `src/scene` | The street in 3D and as a floor plan. Where people walk is worked out once for both |
 | `src/server` | Accounts, permissions, saved shops, limits and the AI connection |
-| `evals` | 520 questions with the answer each should get |
+| `evals` | 620 questions with the answer each should get |
 | `e2e` | A visitor's path through the finished site in a real browser |
 
 ## Run it

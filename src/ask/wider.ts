@@ -359,33 +359,6 @@ function outside(t: string, b: Business): Read {
   if (heads && crowd && /\b(?:came|comes?|coming|visit\w*|walk\w*|customers?|visitors?|clients?)\b/.test(t))
     return "Say it as a share of the customers you have now, for example “10% more customers”.";
 
-  const rival =
-    /\b(?:rivals?|competitors?|competition|starbucks|costa|greggs|pret|tim hortons|dunkin\w*|mcdonald'?s|jollibee|7-?eleven|aldi|lidl|tesco|walmart|(?:coffee|big|bakery|salon|supermarket) chains?|another (?:\w+ )?(?:shop|store|caf[eé]|bakery|salon|place)|(?:new|big|large|discount) (?:\w+ )?(?:shop|store|caf[eé]|bakery|salon|supermarket|place|chain)|supermarket|chain store)\b/.test(
-      t,
-    );
-  if (
-    rival &&
-    !Number.isFinite(amount) &&
-    /\b(?:pric\w*|cheap\w*|discount\w*|sale|rais\w*|cuts?|lower\w*)\b/.test(t) &&
-    !crowd
-  )
-    return "Foreshop cannot know how many people another shop's prices win or lose. Say how many, for example “10% more customers”.";
-  if (
-    rival &&
-    /\b(?:opens?|opening|opened|moves?|next door|doors? down|nearby|across|street|corner|close by|takes?|steals?)\b/.test(
-      t,
-    ) &&
-    !/\b(?:i|we) (?:open|buy|move)\b/.test(t)
-  ) {
-    return [
-      {
-        type: "visitors",
-        percent: -(Number.isFinite(pct) ? Math.abs(pct) : 15),
-        because: "rival",
-        ...(Number.isFinite(pct) ? {} : { guessed: true }),
-      },
-    ];
-  }
   if (
     /\b(?:rain\w*|pour(?:s|ing|ed)|wet weather|freezing|storm\w*|snow\w*|typhoons?|cold weather|heat ?waves?|(?:bad|grim|awful|terrible|horrible|miserable|rotten|foul|lousy|dreadful) weather|weather (?:\w+ ){0,2}(?:bad|grim|awful|terrible|horrible|miserable|rotten|foul|lousy|dreadful|worse))\b/.test(
       t,

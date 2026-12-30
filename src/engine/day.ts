@@ -7,6 +7,7 @@ import {
   type LeaveReason,
   type Offer,
   type Product,
+  type Visit,
   type Weekday,
 } from "./types";
 
@@ -64,8 +65,8 @@ export const EXPECTED: Assumptions = {
 };
 
 /** A fixed random number for one person and one question, the same in both versions of the shop. */
-const draw = (c: Customer, about: number) => hash(c.seed, about) / 4294967296;
-const ABOUT = { flexible: 61, sits: 62, staysWhenFull: 63, delivery: 64 } as const;
+export const draw = (c: Customer, about: number) => hash(c.seed, about) / 4294967296;
+export const ABOUT = { flexible: 61, sits: 62, staysWhenFull: 63, delivery: 64, taste: 65 } as const;
 
 const within = (arrival: number, h: { from: number; to: number } | null | undefined) =>
   h != null && arrival >= h.from * 3600 && arrival < h.to * 3600;
@@ -181,41 +182,78 @@ function favourite(
 
 const emptyLost = () => Object.fromEntries(LEAVE_REASONS.map((r) => [r, 0])) as Record<LeaveReason, number>;
 
+/** What it costs a customer when a shop cannot serve them, measured like a price that much higher. */
+export const CANNOT = 0.6;
+
+/** The people of one day, with the first choice of each. Both shops share it, so nobody is asked twice. */
+export interface Crowd {
+  people: Customer[];
+  first: Int16Array;
+}
+export const crowdOf = (people: Customer[]): Crowd => ({ people, first: new Int16Array(people.length).fill(-1) });
+
+/** A shop as one person sees it from the street. */
+export interface Sight {
+  /** Compared with today's price: 0.05 is 5% dearer. `CANNOT` when there is nothing for them here. */
+  price: number;
+  /** Minutes until somebody could serve them. */
+  wait: number;
+  /** Why there is nothing for them. */
+  shut: "price" | "queue" | "closed" | null;
+}
+
+/** One shop on one day, served customer by customer. */
+export interface OpenShop {
+  /** What somebody sees who looks in from the street right now, or null when they are not going out. The same object every time. */
+  look: (c: Customer, i: number, crowd: Crowd, guest?: boolean) => Sight | null;
+  /** Lets a customer in. `from` is set for people who came over from the other shop. */
+  enter: (c: Customer, i: number, crowd: Crowd, from?: Visit["from"], because?: Visit["because"]) => void;
+  /** Counts a customer who went to the other shop instead. */
+  lose: (c: Customer) => void;
+  /** Changes prices, offers and hours while the shop is open. */
+  turn: (next: Business) => void;
+  close: () => DayResult;
+}
+
 /**
- * Runs one shop day. `before` is the shop without the decision, used to tell whether a
+ * Opens a shop for one day. `before` is the shop without the decision, used to tell whether a
  * person's favourite was removed and whether they came because of the change.
  */
-export function runDay(
-  shop: Business,
+export function openShop(
+  start: Business,
   before: Business,
   day: Weekday,
-  customers: Customer[],
   a: Assumptions = EXPECTED,
   keepVisits = false,
-): DayResult {
+): OpenShop {
+  let shop = start;
   const sensitivity = shop.priceSensitivity * a.priceSensitivity;
   const all = [...shop.products, ...before.products.filter((p) => !shop.products.some((q) => q.id === p.id))];
   const keys = all.map((p) => hashText(p.id));
   const weightOf = (p: Product) => p.share * (p.isNew ? a.newShare : 1);
   const weights = Float64Array.from(all, weightOf);
   const menuWeights = weights.slice(0, shop.products.length);
-  const offered = new Map(shop.products.map((p) => [p.id, p]));
+  // With the same things on sale as before, everybody wants the same thing in both shops.
+  const sameMenu =
+    all.length === before.products.length && all.every((p, i) => !p.isNew && p.id === before.products[i]!.id);
+  let offered = new Map(shop.products.map((p) => [p.id, p]));
   const stock = new Map(shop.products.map((p) => [p.id, p.dailyStock ?? Infinity]));
-  const hours = shop.open[day] ?? null;
+  let hours = shop.open[day] ?? null;
   const usual = before.open[day] ?? null;
   const staff = staffOn(shop, day);
   const free = new Array<number>(staff).fill(0);
   const scores = new Float64Array(all.length);
-  const reaches = new Map(shop.products.map((p) => [p.id, reachAt(p.price / p.refPrice, sensitivity)]));
+  const reachesOf = () => new Map(shop.products.map((p) => [p.id, reachAt(p.price / p.refPrice, sensitivity)]));
+  let reaches = reachesOf();
   const visitors = visitorsOf(shop, a);
   const orders = deliveriesOf(shop, a);
-  const offers = shop.offers ?? [];
+  let offers = shop.offers ?? [];
   // A shop that takes its last seat away still has customers who expect one.
   const seats =
     shop.stayMinutes > 0 && (shop.seats > 0 || before.seats > 0) ? new Array<number>(shop.seats).fill(0) : null;
 
-  /** What this person pays for a product now, and how strongly that pulls them in. */
-  const terms = (p: Product, c: Customer): { price: number; reach: number; free: boolean } => {
+  /** What this person pays for a product now, how dear that feels, and how strongly it pulls them in. */
+  const terms = (p: Product, c: Customer): { price: number; feels: number; reach: number; free: boolean } => {
     let price = p.price,
       pull = 1,
       twoForOne = false;
@@ -226,12 +264,9 @@ export function runDay(
         pull *= 1 + o.percent / 100;
       } else price *= 1 + o.percent / 100;
     }
-    if (price === p.price && pull === 1) return { price, reach: reaches.get(p.id) ?? 1, free: false };
-    return {
-      price: Math.round(price * 100) / 100,
-      reach: reachAt((price * pull) / p.refPrice, sensitivity),
-      free: twoForOne,
-    };
+    const feels = (price * pull) / p.refPrice;
+    if (price === p.price && pull === 1) return { price, feels, reach: reaches.get(p.id) ?? 1, free: false };
+    return { price: Math.round(price * 100) / 100, feels, reach: reachAt(feels, sensitivity), free: twoForOne };
   };
 
   const out: DayResult = {
@@ -247,32 +282,74 @@ export function runDay(
     lost: emptyLost(),
     gained: 0,
     moved: 0,
+    won: 0,
     visits: [],
   };
   const used = new Map<string, number>();
   let fees = 0;
 
-  for (const c of customers) {
-    // People at the far end of the crowd only ever order for delivery.
-    const delivered = orders > 0 && c.threshold >= MAX_DEMAND - orders;
-    /** Where this person sits in the crowd, after anything outside the shop made it grow or shrink. */
-    const keen = delivered ? 0 : visitors > 0 ? c.threshold / visitors : Infinity;
-    const comesToday = c.threshold < 1;
+  /** The product somebody came for, by its place in `all`. */
+  const favouriteOf = (c: Customer, i: number, crowd: Crowd): number => {
+    if (!sameMenu) return favourite(c.seed, weights, keys, null);
+    const known = crowd.first[i]!;
+    return known >= 0 ? known : (crowd.first[i] = favourite(c.seed, weights, keys, null));
+  };
+  /** Nobody stops coming because something new is too expensive for them. They want what they always wanted. */
+  const wish = (c: Customer, i: number, crowd: Crowd, keen: number): number => {
+    const at = favouriteOf(c, i, crowd),
+      first = all[at];
+    if (!first?.isNew || keen < terms(first, c).reach * (1 + a.novelty)) return at;
+    const usually = favourite(c.seed, weights, keys, null, (k) => all[k]?.isNew === true);
+    return all[usually] ? usually : at;
+  };
+  // People at the far end of the crowd only ever order for delivery.
+  const courier = (c: Customer) => orders > 0 && c.threshold >= MAX_DEMAND - orders;
+  /** Where a person sits in the crowd, after anything outside the shop made it grow or shrink. */
+  const keenness = (c: Customer) => (visitors > 0 ? c.threshold / visitors : Infinity);
+
+  const sight: Sight = { price: 0, wait: 0, shut: null };
+  const seen = (price: number, wait: number, shut: Sight["shut"]) => {
+    sight.price = price;
+    sight.wait = wait;
+    sight.shut = shut;
+    return sight;
+  };
+  const look: OpenShop["look"] = (c, i, crowd, guest = false) => {
+    if (!guest && courier(c)) return null;
+    if (!within(c.arrival, hours)) {
+      const later = !guest && within(c.arrival, usual) && draw(c, ABOUT.flexible) < a.flexible;
+      return later ? null : seen(CANNOT, 0, "closed");
+    }
+    const keen = keenness(c),
+      first = all[wish(c, i, crowd, keen)],
+      wanted = first && offered.get(first.id);
+    if (!wanted) return seen(CANNOT, 0, "closed");
+    const t = terms(wanted, c),
+      pull = t.reach * (wanted.isNew ? 1 + a.novelty : 1);
+    // People kept in by the weather are not looking for another shop.
+    if (keen >= pull)
+      return !guest && c.threshold < Math.min(1, pull) ? null : seen(Math.max(CANNOT, t.feels - 1), 0, "price");
+    let next = Infinity;
+    for (const until of free) if (until < next) next = until;
+    const wait = Math.max(0, next - c.arrival);
+    return wait > c.patience ? seen(CANNOT, 0, "queue") : seen(t.feels - 1, wait / 60, null);
+  };
+
+  const enter: OpenShop["enter"] = (c, index, crowd, from, because) => {
+    const delivered = !from && courier(c);
+    const keen = delivered ? 0 : keenness(c);
+    // Whoever comes over from the other shop is extra. They are never missed here when they leave.
+    const comesToday = !from && c.threshold < 1;
     const isOpen = within(c.arrival, hours),
       wasOpen = within(c.arrival, usual);
-    const flexible = isOpen !== wasOpen && draw(c, ABOUT.flexible) < a.flexible;
+    const flexible = !from && isOpen !== wasOpen && draw(c, ABOUT.flexible) < a.flexible;
     // Someone who used to come at another time and now comes in the new hours is not an extra customer.
-    if (isOpen && !wasOpen && flexible && !delivered) continue;
+    if (isOpen && !wasOpen && flexible && !delivered) return;
     const elsewhen = !isOpen && wasOpen && flexible && comesToday;
 
-    let at = favourite(c.seed, weights, keys, scores);
-    let first = all[at];
-    if (!first) continue;
-    // Nobody stops coming because something new is too expensive for them. They want what they always wanted.
-    if (first.isNew && keen >= terms(first, c).reach * (1 + a.novelty)) {
-      at = favourite(c.seed, weights, keys, null, (i) => all[i]?.isNew === true);
-      first = all[at] ?? first;
-    }
+    const at = wish(c, index, crowd, keen);
+    const first = all[at];
+    if (!first) return;
     const noveltyReach = first.isNew ? 1 + a.novelty : 1;
 
     let choice: Product | undefined;
@@ -280,7 +357,7 @@ export function runDay(
     let isNew = false;
 
     if (!isOpen && !elsewhen) {
-      if (!comesToday) continue;
+      if (!comesToday) return;
       reason = "closed";
     } else {
       const wanted = offered.get(first.id);
@@ -292,9 +369,10 @@ export function runDay(
       else choice = wanted;
 
       // People who were never going to come are invisible, not lost.
-      if (!choice && !comesToday) continue;
+      if (!choice && !comesToday) return;
 
       if (!choice && reason !== "away" && c.switchDraw < shop.switchChance) {
+        favourite(c.seed, weights, keys, scores);
         const order = all
           .map((_, i) => i)
           .sort((x, y) => (scores[x] ?? 0) - (scores[y] ?? 0))
@@ -315,7 +393,7 @@ export function runDay(
     if (choice && sits && draw(c, ABOUT.staysWhenFull) < LEAVE_WHEN_FULL && seats.every((until) => until > c.arrival)) {
       choice = undefined;
       reason = "full";
-      if (!comesToday) continue;
+      if (!comesToday) return;
     }
 
     let serveStart = c.arrival;
@@ -337,7 +415,7 @@ export function runDay(
         serveStart = c.arrival + c.patience;
         serveEnd = serveStart;
         server = -1;
-        if (!comesToday) continue;
+        if (!comesToday) return;
       } else {
         const take = (p: Product) => {
           const t = terms(p, c);
@@ -388,7 +466,8 @@ export function runDay(
         out.revenue += spent;
         out.goodsCost += goods;
         out.waitSeconds += serveStart - c.arrival;
-        if (isNew) out.gained++;
+        if (from) out.won!++;
+        else if (isNew) out.gained++;
         if (elsewhen) out.moved++;
       }
     } else if (reason && comesToday) {
@@ -409,25 +488,57 @@ export function runDay(
         serveEnd,
         leave: bought ? leave : serveEnd,
         server,
+        ...(from ? { from, because } : {}),
       });
     }
-  }
+  };
 
-  if (hours) {
-    out.wages = (hours.to - hours.from) * staff * shop.staff.wagePerHour;
-    for (const p of shop.products) {
-      if (p.dailyStock === null) continue;
-      const sold = used.get(p.id) ?? 0,
-        left = Math.max(0, p.dailyStock - sold);
-      out.wasteCost += left * p.unitCost;
-      // Only some of it when little is left, because a full shop then runs out. Twice what is left over comes
-      // closest to what extra customers really add, across the kinds of shop that prepare goods.
-      if (sold > 0) out.prepaid += Math.min(sold, left * 2) * p.unitCost;
-    }
-  }
-  out.fixed = shop.fixedCostPerDay + fees;
-  out.profit = out.revenue - out.goodsCost - out.wasteCost - out.wages - out.fixed;
-  return out;
+  return {
+    look,
+    enter,
+    lose: (c) => {
+      if (c.threshold < 1) out.lost.rival++;
+    },
+    turn: (next) => {
+      shop = next;
+      offered = new Map(shop.products.map((p) => [p.id, p]));
+      reaches = reachesOf();
+      offers = shop.offers ?? [];
+      hours = shop.open[day] ?? null;
+    },
+    close: () => {
+      if (hours) {
+        out.wages = (hours.to - hours.from) * staff * shop.staff.wagePerHour;
+        for (const p of shop.products) {
+          if (p.dailyStock === null) continue;
+          const sold = used.get(p.id) ?? 0,
+            left = Math.max(0, p.dailyStock - sold);
+          out.wasteCost += left * p.unitCost;
+          // Only some of it when little is left, because a full shop then runs out. Twice what is left over comes
+          // closest to what extra customers really add, across the kinds of shop that prepare goods.
+          if (sold > 0) out.prepaid += Math.min(sold, left * 2) * p.unitCost;
+        }
+      }
+      out.fixed = shop.fixedCostPerDay + fees;
+      out.profit = out.revenue - out.goodsCost - out.wasteCost - out.wages - out.fixed;
+      return out;
+    },
+  };
+}
+
+/** Runs one shop day with nobody to compete with. */
+export function runDay(
+  shop: Business,
+  before: Business,
+  day: Weekday,
+  customers: Customer[],
+  a: Assumptions = EXPECTED,
+  keepVisits = false,
+  crowd: Crowd = crowdOf(customers),
+): DayResult {
+  const s = openShop(shop, before, day, a, keepVisits);
+  for (let i = 0; i < customers.length; i++) s.enter(customers[i]!, i, crowd);
+  return s.close();
 }
 
 /** One possible future: a draw for everything we are unsure about. */

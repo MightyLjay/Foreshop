@@ -1,9 +1,11 @@
-import type { Change, Weekday } from "@/engine";
+import type { Change, RivalNews, Weekday } from "@/engine";
 import blind from "./blind.json";
 import blind2 from "./blind2.json";
 import blind3 from "./blind3.json";
 import blind4 from "./blind4.json";
 import blind5 from "./blind5.json";
+import blind6 from "./blind6.json";
+import blind7 from "./blind7.json";
 
 /** Questions with the change each one should become. `null` means it should ask or decline, not guess. */
 export interface Case {
@@ -16,6 +18,7 @@ const all: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 const price = (product: string, percent: number): Change => ({ type: "price", product, percent });
 const to = (product: string, price: number): Change => ({ type: "priceTo", product, price });
 const staff = (count: number): Change => ({ type: "staff", count });
+const rival = (news: RivalNews, price: number, walk: number): Change => ({ type: "rival", news, price, walk });
 const stock = (product: string, percent: number): Change => ({ type: "stock", product, percent });
 
 export const CASES: Case[] = [
@@ -375,7 +378,7 @@ export const OWNERS: Case[] = [
   },
   { shop: "cafe", ask: "start doing delivery", want: [{ type: "delivery", orders: 10, fee: 30 }] },
   { shop: "cafe", ask: "join Uber Eats at 25% commission", want: [{ type: "delivery", orders: 10, fee: 25 }] },
-  { shop: "cafe", ask: "a competitor opens next door", want: [visitors(-15, "rival")] },
+  { shop: "cafe", ask: "a competitor opens next door", want: [rival("opens", 0, 0)] },
   {
     shop: "cafe",
     ask: "a Starbucks opens across the street and takes 25% of my customers",
@@ -415,7 +418,7 @@ export const OWNERS: Case[] = [
     want: [offer("all", -10, { group: "members", share: 0.3, days: [3] })],
   },
   { shop: "grocery", ask: "two extra cashiers at weekends", want: [{ type: "staffOn", days: weekend, count: 4 }] },
-  { shop: "grocery", ask: "a new supermarket opens nearby", want: [visitors(-15, "rival")] },
+  { shop: "grocery", ask: "a new supermarket opens nearby", want: [rival("opens", 0, 3)] },
   {
     shop: "salon",
     ask: "20% off haircuts on Tuesdays and Wednesdays",
@@ -461,7 +464,7 @@ export const REVIEWED: Case[] = [
   },
   { shop: "cafe", ask: "cut costs by 10%", want: null },
   { shop: "cafe", ask: "lower my costs 5%", want: null },
-  { shop: "cafe", ask: "my competitor raised prices 10%", want: null },
+  { shop: "cafe", ask: "my competitor raised prices 10%", want: [rival("prices", 10, 3)] },
   { shop: "cafe", ask: "prepare 20% more croissants on saturdays", want: null },
   { shop: "cafe", ask: "bake 10 more croissants on saturdays", want: null },
   {
@@ -509,9 +512,9 @@ export const REVIEWED: Case[] = [
   { shop: "cafe", ask: "spend 100 a week on ads or cut prices 5%", want: null },
 ];
 
-/** Written by someone who had not seen the rules. Only its first score is a fair one. */
+/** Written separately, without seeing the rules. Only its first score is a fair one. */
 export const BLIND = blind as Case[];
-/** A second set by another writer, made after the rules had learned from the first. */
+/** A second set, made after the rules had learned from the first. */
 export const BLIND2 = blind2 as Case[];
 /** Typed on a phone in a hurry: slang, abbreviations and slips. */
 export const BLIND3 = blind3 as Case[];
@@ -519,6 +522,10 @@ export const BLIND3 = blind3 as Case[];
 export const BLIND4 = blind4 as Case[];
 /** Twelve kinds of owner, from voice typing to memos, written after the rules had learned from the two sets above. */
 export const BLIND5 = blind5 as Case[];
+/** Questions about a rival, written before the rules for rivals had been tried on anything but a few examples. */
+export const BLIND6 = blind6 as Case[];
+/** More questions about a rival, written after the rules had learned from the set above. */
+export const BLIND7 = blind7 as Case[];
 
 const key = (c: Change) => {
   const x: Record<string, unknown> = { ...c };

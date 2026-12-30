@@ -30,15 +30,25 @@ export const THOUGHTS: Record<LeaveReason, string> = {
   missing: "They stopped selling it",
   full: "There's nowhere to sit",
   away: "I'll go somewhere else",
+  rival: "I'll go next door",
+};
+/** What somebody thinks on the way from one shop to the other. */
+export const CROSSING: Record<NonNullable<Visit["because"]>, string> = {
+  price: "It's cheaper over there",
+  queue: "The queue is shorter there",
+  closed: "They're still open",
+  taste: "I'll try the other one",
 };
 
-export function castActors(day: DayResult, plan: ShopPlan): Actor[] {
+/** `gone` are the people who end up in the other shop. They are drawn there, so nobody is in two places. */
+export function castActors(day: DayResult, plan: ShopPlan, gone?: ReadonlySet<number>): Actor[] {
   const freeAt = plan.seats.map(() => 0);
   const served = day.visits.filter((v) => v.serveEnd > v.serveStart).sort((a, b) => a.serveStart - b.serveStart);
   const nextAt = new Map(
     served.map((v, i) => [v, served.slice(i + 1).find((w) => w.server === v.server)?.serveStart ?? Infinity]),
   );
-  return day.visits.map((visit) => {
+  const here = gone?.size ? day.visits.filter((v) => !gone.has(v.customer.id)) : day.visits;
+  return here.map((visit) => {
     const key = visit.customer.seed;
     let seat: Spot | null = null;
     if (visit.bought && visit.leave - visit.serveEnd > 120 && plan.seats.length > 0) {
@@ -63,6 +73,9 @@ export function castActors(day: DayResult, plan: ShopPlan): Actor[] {
 
 /** Real seconds it takes to walk from the pavement to the line. */
 const WALK_IN = 3.2;
+/** Extra time for somebody who comes from the door of the shop next door. */
+const CROSS = 3;
+const crossing = (v: Visit) => (v.from ? CROSS : 0);
 const SLOT = 0.62;
 const DOOR_OUTSIDE = 0.9;
 
@@ -72,7 +85,7 @@ const DOOR_OUTSIDE = 0.9;
  */
 export function goalAt(a: Actor, t: number, rate: number, plan: ShopPlan, queuePlace: number): Goal {
   const v = a.visit;
-  const walkIn = WALK_IN * rate;
+  const walkIn = (WALK_IN + crossing(v)) * rate;
   const look = a.browse && v.reason !== "closed" ? 5 * rate : 0;
   const hesitate = 2.6 * rate;
   const outside: Spot = { at: [plan.width * 0.75 * a.side + plan.doorX * 0.2, 1.7], face: 0 };
@@ -113,6 +126,12 @@ export function goalAt(a: Actor, t: number, rate: number, plan: ShopPlan, queueP
   return { phase: "leaving", spot: outside };
 }
 
+/** Where somebody comes from: the end of the shop front, or the door of the other shop. */
+export const startOf = (a: Actor, plan: ShopPlan, other: number): Vec2 =>
+  a.visit.from
+    ? [other + plan.doorX, 1.1 + (a.visit.customer.id % 4) * 0.2]
+    : [plan.width * 0.75 * a.side + plan.doorX * 0.2, 1.4 + (a.visit.customer.id % 5) * 0.22];
+
 /** Walking route between two places, through the door and round the furniture. */
 export function route(from: Vec2, to: Spot, phase: Phase, plan: ShopPlan): Vec2[] {
   const door: Vec2 = [plan.doorX, -0.45];
@@ -137,7 +156,9 @@ export function route(from: Vec2, to: Spot, phase: Phase, plan: ShopPlan): Vec2[
 export function waiting(actors: Actor[], t: number, rate: number): Map<number, number> {
   const line = actors
     .filter(({ visit: v, browse }) =>
-      t < v.arrive ? !browse && v.reason !== "closed" && t >= v.arrive - WALK_IN * rate : t < v.serveStart,
+      t < v.arrive
+        ? !browse && v.reason !== "closed" && t >= v.arrive - (WALK_IN + crossing(v)) * rate
+        : t < v.serveStart,
     )
     .sort((a, b) => a.visit.arrive - b.visit.arrive);
   return new Map(line.map((a, i) => [a.visit.customer.id, i]));

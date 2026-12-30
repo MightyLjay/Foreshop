@@ -81,7 +81,7 @@
     "shop": "cafe",
     "ask": "One of the big coffee chains is about to open two doors down from us. If I answered by bringing the flat white down to $3.90, would we hold our ground?",
     "want": [
-      { "type": "visitors", "percent": -15, "because": "rival" },
+      { "type": "rival", "news": "opens", "price": 0, "walk": 0 },
       { "type": "priceTo", "product": "flat-white", "price": 3.9 }
     ]
   },

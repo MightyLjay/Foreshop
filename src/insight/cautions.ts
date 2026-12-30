@@ -94,6 +94,14 @@ export function cautions(b: Business, changes: Change[]): string[] {
           `${c.guessed ? `Orders worth ${c.orders}% of today's customers and a ${c.fee}% fee are our guesses. ` : ""}Some of those orders are assumed to come from people who would have walked in.`,
         );
         break;
+      case "rival":
+        notes.add(
+          "How customers split between two shops, and how a rival reacts, are assumptions. No sales record we have shows either, so use this to compare choices, not as a forecast.",
+        );
+        notes.add(
+          `The rival is a copy of your shop as it is today, with the same menu, size and costs${c.price || c.closes || c.staff ? ", apart from what you said about it" : ""}. A real one will differ.`,
+        );
+        break;
       case "staff":
       case "staffOn":
       case "stock":

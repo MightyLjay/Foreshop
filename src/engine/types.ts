@@ -105,7 +105,23 @@ export type Change =
   | { type: "unitCost"; product: string; percent: number }
   | { type: "seats"; count: number }
   | { type: "speed"; percent: number }
-  | { type: "delivery"; orders: number; fee: number; guessed?: boolean };
+  | { type: "delivery"; orders: number; fee: number; guessed?: boolean }
+  /**
+   * A rival shop, simulated like your own. Its prices are compared with yours today, in percent, and `walk` is the
+   * number of minutes between the two shops.
+   */
+  | {
+      type: "rival";
+      news: RivalNews;
+      price: number;
+      walk: number;
+      closes?: number;
+      staff?: number;
+      guessed?: boolean;
+    };
+/** What the question says about a rival: it opens, it moves its prices, or it has always been there. */
+export const RIVAL_NEWS = ["opens", "prices", "none"] as const;
+export type RivalNews = (typeof RIVAL_NEWS)[number];
 /** Why more or fewer people come. It only changes the wording, never the numbers. */
 export const VISITOR_CAUSES = ["rival", "weather", "ads", "event", "other"] as const;
 export type VisitorCause = (typeof VISITOR_CAUSES)[number];
@@ -130,8 +146,8 @@ export interface Customer {
   stay: number;
 }
 
-/** `full` means no free seat. `away` means they never set out, for example because of a new rival. */
-export const LEAVE_REASONS = ["price", "queue", "soldout", "closed", "missing", "full", "away"] as const;
+/** `full` means no free seat. `away` means they never set out. `rival` means they chose the shop next door instead. */
+export const LEAVE_REASONS = ["price", "queue", "soldout", "closed", "missing", "full", "away", "rival"] as const;
 export type LeaveReason = (typeof LEAVE_REASONS)[number];
 
 export interface Visit {
@@ -149,6 +165,10 @@ export interface Visit {
   serveEnd: number;
   leave: number;
   server: number;
+  /** Set for somebody who looked at the other shop first: "you" for your customers, "rival" for the rival's. */
+  from?: "you" | "rival";
+  /** What decided it. */
+  because?: "price" | "queue" | "closed" | "taste";
 }
 
 export interface DayTotals {
@@ -166,6 +186,8 @@ export interface DayTotals {
   gained: number;
   /** Customers who came at another time because the shop was closed when they first wanted to. */
   moved: number;
+  /** Customers who came over from a rival. Only there when a rival is part of the test. */
+  won?: number;
 }
 
 export interface DayResult extends DayTotals {

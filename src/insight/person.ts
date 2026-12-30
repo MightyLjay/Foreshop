@@ -1,4 +1,4 @@
-import { hash, timeLabel, type Business, type LeaveReason, type Visit } from "@/engine";
+import { hash, switchedShop, timeLabel, type Business, type LeaveReason, type Visit } from "@/engine";
 import { price } from "./money";
 
 const NAMES = [
@@ -44,6 +44,12 @@ export interface Persona {
 
 /** Why somebody came who does not come today. */
 export function newHere(v: Visit, b?: Business): string {
+  if (v.from)
+    return !switchedShop(v)
+      ? "here for the prices"
+      : v.from === "you"
+        ? "usually at your shop"
+        : "usually at the rival";
   if (b?.products.find((p) => p.id === v.wanted)?.isNew) return "here for something new";
   if (b?.delivery) return "collecting a delivery order";
   return (b?.visitors?.change ?? 0) > 0 ? "here for the first time" : "here for the lower price";
@@ -73,6 +79,14 @@ const minutes = (s: number) => {
   return m < 1 ? "no wait" : m === 1 ? "a 1 minute wait" : `a ${m} minute wait`;
 };
 
+/** Why somebody picked the other shop. */
+export const WENT: Record<NonNullable<Visit["because"]>, string> = {
+  price: ", because it is cheaper",
+  queue: ", because the queue is shorter",
+  closed: ", because it is open",
+  taste: ", because they like it better",
+};
+
 export function visitStory(v: Visit, b: Business): string {
   const wanted = b.products.find((p) => p.id === v.wanted)?.name ?? "something we no longer sell";
   if (v.bought)
@@ -85,6 +99,7 @@ export function visitStory(v: Visit, b: Business): string {
     missing: "came for something that is no longer sold",
     full: "wanted to sit down, but every seat was taken",
     away: "decided to go somewhere else",
+    rival: `went to the rival${v.because ? WENT[v.because] : ""}`,
   };
   return `Arrived at ${timeLabel(v.arrive)} and ${why[v.reason ?? "price"]}.`;
 }

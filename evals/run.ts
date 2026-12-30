@@ -12,6 +12,8 @@ import {
   BLIND3,
   BLIND4,
   BLIND5,
+  BLIND6,
+  BLIND7,
   CASES,
   FRESH,
   HELD_OUT,
@@ -75,6 +77,8 @@ const SETS: [name: string, cases: Case[]][] = [
   ["blind3", BLIND3],
   ["blind4", BLIND4],
   ["blind5", BLIND5],
+  ["blind6", BLIND6],
+  ["blind7", BLIND7],
   ["reviewed", REVIEWED],
 ];
 const out: Record<string, Score> = {};
@@ -98,7 +102,7 @@ fs.writeFileSync(
   JSON.stringify(
     {
       scores: out,
-      note: "The rules were improved using every set, so only the first run of each was on unseen questions. The tricky and reviewed sets were collected because the rules got them wrong. The five blind sets were written by people who had not seen the rules, and each first score was taken before the rules learned from it.",
+      note: "The rules were improved using every set, so only the first run of each was on unseen questions. The tricky and reviewed sets were collected because the rules got them wrong. The seven blind sets were written separately, without seeing the rules, and each first score was taken before the rules learned from it.",
       firstRun: before.firstRun,
     },
     null,

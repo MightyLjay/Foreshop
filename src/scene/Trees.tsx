@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { rng } from "@/engine/random";
 import { drawTexture, fuse, useRelease, type Piece } from "./materials";
+import { row } from "./views";
 import type { Spot } from "./layout";
 
 /** A crown of leafy cards around a dark core, so it stays full from far away. */
@@ -225,8 +226,10 @@ function Grove({ at, odd, yields }: { at: Spot[]; odd: number; yields: boolean }
   );
 }
 
-/** Corners of the space the two shops and their pavement take up. */
-const SHOPS = [-9.4, 9.4].flatMap((x) => [0, 7.4].flatMap((y) => [0, 3.6].map((z) => new THREE.Vector3(x, y, z))));
+/** Corners of the space the shops and their pavement take up. */
+const CORNERS = (["left", "right"] as const).flatMap((end) =>
+  [0, 7.4].flatMap((y) => [0, 3.6].map((z) => ({ end, y, z }))),
+);
 function useYield(at: Spot[] | null, shape: THREE.BufferGeometry) {
   const size = useThree((s) => s.size);
   const v = useMemo(() => new THREE.Vector3(), []);
@@ -237,8 +240,8 @@ function useYield(at: Spot[] | null, shape: THREE.BufferGeometry) {
       x1 = -9,
       y0 = 9,
       y1 = -9;
-    for (const p of SHOPS) {
-      v.copy(p).project(camera);
+    for (const { end, y, z } of CORNERS) {
+      v.set(row[end], y, z).project(camera);
       x0 = Math.min(x0, v.x);
       x1 = Math.max(x1, v.x);
       y0 = Math.min(y0, v.y);

@@ -23,11 +23,11 @@ export const askQuestion = async (text: string, b: Business): Promise<Reading> =
 
 /** A better-worded explanation, or null to keep the one already shown. */
 export async function explainBetter(b: Business, changes: Change[], o: Outcome): Promise<Explanation | null> {
-  const { before, after, profitChange, revenueChange, servedChange, chanceBetter, futures } = o;
+  const { before, after, profitChange, revenueChange, servedChange, chanceBetter, futures, rival } = o;
   const e = await post<Explanation>("/api/ai/explain", {
     business: b,
     changes,
-    outcome: { before, after, profitChange, revenueChange, servedChange, chanceBetter, futures },
+    outcome: { before, after, profitChange, revenueChange, servedChange, chanceBetter, futures, rival },
   });
   return e?.source === "model" ? e : null;
 }

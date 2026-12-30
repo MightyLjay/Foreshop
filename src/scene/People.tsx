@@ -24,13 +24,15 @@ interface Props {
   thoughts?: { current: Thought[] };
   pickedId?: number | null;
   found?: (at: Standing | null) => void;
+  /** The shop people cross over from or to. */
+  other?: Parameters<typeof makeCrowd>[4];
 }
 
 const MAX = 120;
 const TABLE = 0.735;
 
 const GEOMETRY = { current: null as ReturnType<typeof figureParts> | null };
-/** Both shops draw the same shapes, so they are made once. */
+/** Every shop draws the same shapes, so they are made once. */
 const shapes = () => (GEOMETRY.current ??= figureParts());
 
 const CLOTH = 0.88,
@@ -77,7 +79,7 @@ const turn = (m: THREE.Matrix4, x: number, y: number, z: number, rx: number, rz 
   tmp.setPosition(x, y, z);
   return m.multiply(tmp);
 };
-export function People({ day, plan, staffCount, open, uniform, onPick, thoughts, pickedId, found }: Props) {
+export function People({ day, plan, staffCount, open, uniform, onPick, thoughts, pickedId, found, other }: Props) {
   // A shop that closes takes its thought bubbles with it.
   useEffect(
     () => () => {
@@ -85,7 +87,7 @@ export function People({ day, plan, staffCount, open, uniform, onPick, thoughts,
     },
     [thoughts],
   );
-  const crowd = useMemo(() => makeCrowd(day, plan, staffCount, open), [day, plan, staffCount, open]);
+  const crowd = useMemo(() => makeCrowd(day, plan, staffCount, open, other), [day, plan, staffCount, open, other]);
   const meshes = useRef<Partial<Record<PartName, THREE.InstancedMesh>>>({});
   const order = useRef<(Body | null)[]>([]);
   const ring = useRef<THREE.Group>(null);

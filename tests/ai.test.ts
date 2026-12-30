@@ -14,6 +14,8 @@ import {
   BLIND3,
   BLIND4,
   BLIND5,
+  BLIND6,
+  BLIND7,
   CASES,
   FRESH,
   HELD_OUT,
@@ -24,7 +26,21 @@ import {
 } from "../evals/questions";
 
 const cafe = SAMPLES.cafe!;
-const EVERY = [CASES, HELD_OUT, MISREAD, FRESH, OWNERS, BLIND, BLIND2, BLIND3, BLIND4, BLIND5, REVIEWED].flat();
+const EVERY = [
+  CASES,
+  HELD_OUT,
+  MISREAD,
+  FRESH,
+  OWNERS,
+  BLIND,
+  BLIND2,
+  BLIND3,
+  BLIND4,
+  BLIND5,
+  BLIND6,
+  BLIND7,
+  REVIEWED,
+].flat();
 const raise: Change[] = [{ type: "price", product: "all", percent: 10 }];
 const outcome = simulate(cafe, { title: "", changes: raise }, { futures: 40 });
 let db: Db;

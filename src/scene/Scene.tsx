@@ -1,7 +1,8 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import type { RivalDay, Weekday } from "@/engine";
 import { clock } from "@/state/clock";
 import { goTo, useShop, type Focus } from "@/state/shop";
 import { needsOf } from "./Fetch";
@@ -11,7 +12,7 @@ import { Shutter } from "./Shutter";
 import { Stage } from "./Stage";
 import { Street } from "./Street";
 import { usePlans } from "./usePlans";
-import { GAP, paintLines, shopX, type Insets, type View } from "./views";
+import { paintLines, PAINT, row, rowFor, shopX, type Insets, type View } from "./views";
 
 /** Keeps page labels attached to points in the street. */
 function Pins({ width, height }: { width: number; height: number }) {
@@ -30,7 +31,7 @@ function Pins({ width, height }: { width: number; height: number }) {
       el.style.transform = `translate(${(wide ? Math.min(size.width - edge, Math.max(edge, left)) : left).toFixed(1)}px, ${(((1 - v.y) / 2) * size.height).toFixed(1)}px) translate(-50%, -100%)`;
   };
   useFrame(() => {
-    for (const side of ["today", "change"] as const) {
+    for (const side of ["today", "change", "rival"] as const) {
       const x = shopX(width, side);
       place(overlay.tags[side], x, height + 0.42, 0.3);
       for (let i = 0; i < BUBBLES; i++) {
@@ -59,7 +60,49 @@ const FOUND = {
   change: (at: Standing | null) => {
     chosen.change = at;
   },
+  rival: (at: Standing | null) => {
+    chosen.rival = at;
+  },
 };
+
+/** The rival's own shop. It rolls up its shutter when it is new, and changes its prices when it answers. */
+function Rival({
+  rival,
+  weekday,
+  still,
+  ...rest
+}: { rival: RivalDay; weekday: Weekday; still: boolean } & Pick<
+  React.ComponentProps<typeof Shop>,
+  "plan" | "onPick" | "pickedId" | "other"
+>) {
+  const { answer } = rival;
+  const answered = () => answer !== null && clock.time >= answer.at;
+  const [turned, setTurned] = useState(answered);
+  const [open, setOpen] = useState(rival.news !== "opens" || still);
+  useEffect(() => {
+    const id = setTimeout(() => setOpen(true), 900);
+    return () => clearTimeout(id);
+  }, []);
+  useFrame(() => {
+    if (answered() !== turned) setTurned(!turned);
+  });
+  return (
+    <>
+      <Shop
+        side="rival"
+        business={turned && answer ? answer.shop : rival.shop}
+        before={rival.shop}
+        day={rival.day}
+        weekday={weekday}
+        thoughts={thoughts.rival}
+        found={FOUND.rival}
+        {...rest}
+      />
+      <Shutter plan={rest.plan} open={open} lines={OPENING} still={still} color={PAINT.rival} />
+    </>
+  );
+}
+const OPENING = ["Opening today"];
 
 /** Takes the camera to a customer who was introduced at once, and again each time they stop somewhere else. */
 function Follow({ width }: { width: number }) {
@@ -116,19 +159,29 @@ interface Props {
 
 export function Scene({ inset, view, still, drive, shutter = "What would you change?", ...rest }: Props) {
   const lines = useMemo(() => paintLines(shutter), [shutter]);
-  const { shop, changed, story, weekday, plans, choose, pickedOn } = usePlans();
-  const needs = useMemo(() => needsOf(plans ? [plans.today, plans.change] : []), [plans]);
-  const x = shopX(plans?.today.width ?? 8, "today");
-  const places = useMemo(() => [x, -x], [x]);
+  const { shop, changed, story, weekday, plans, others, choose, pickedOn } = usePlans();
+  const needs = useMemo(() => needsOf(plans ? [plans.today, plans.change, plans.rival] : []), [plans]);
+  const width = plans?.today.width ?? 8,
+    rival = changed ? (story?.rival ?? null) : null,
+    third = rival !== null;
+  const places = useMemo(
+    () => [shopX(width, "today"), shopX(width, "change"), ...(third ? [shopX(width, "rival")] : [])],
+    [width, third],
+  );
+  useEffect(() => {
+    Object.assign(row, rowFor(width, third));
+  }, [width, third]);
   if (!shop || !plans) return null;
 
-  const span = plans.today.width * 2 + GAP * 2 + 0.1;
+  const edge = width / 2 + 0.05,
+    left = places[0]! - edge,
+    right = places.at(-1)! + edge;
   return (
-    <Stage view={view} span={span} needs={needs} inset={inset} still={still} drive={drive} {...rest}>
-      <Street height={plans.today.height} span={span} shops={places} still={still} />
+    <Stage view={view} left={left} right={right} needs={needs} inset={inset} still={still} drive={drive} {...rest}>
+      <Street height={plans.today.height} left={left} right={right} shops={places} still={still} />
       {/* Each shop waits for its own new models, so the rest of the street stays in view. */}
       <Suspense fallback={null}>
-        <group position={[x, 0, 0]}>
+        <group position={[places[0]!, 0, 0]}>
           <Shop
             side="today"
             business={shop.business}
@@ -144,7 +197,7 @@ export function Scene({ inset, view, still, drive, shutter = "What would you cha
         </group>
       </Suspense>
       <Suspense fallback={null}>
-        <group position={[-x, 0, 0]}>
+        <group position={[places[1]!, 0, 0]}>
           {changed ? (
             <Shop
               side="change"
@@ -157,6 +210,7 @@ export function Scene({ inset, view, still, drive, shutter = "What would you cha
               thoughts={thoughts.change}
               pickedId={pickedOn("change")}
               found={FOUND.change}
+              other={third ? others.change : undefined}
             />
           ) : (
             <Front plan={plans.change} side="change" name={shop.business.name} hours={null} />
@@ -164,8 +218,23 @@ export function Scene({ inset, view, still, drive, shutter = "What would you cha
           <Shutter plan={plans.change} open={changed !== null} lines={lines} still={still} />
         </group>
       </Suspense>
-      <Follow width={plans.today.width} />
-      <Pins width={plans.today.width} height={plans.today.height} />
+      {rival && (
+        <Suspense fallback={null}>
+          <group position={[places[2]!, 0, 0]}>
+            <Rival
+              rival={rival}
+              plan={plans.rival}
+              weekday={weekday}
+              still={still}
+              onPick={choose("rival")}
+              pickedId={pickedOn("rival")}
+              other={others.rival}
+            />
+          </group>
+        </Suspense>
+      )}
+      <Follow width={width} />
+      <Pins width={width} height={plans.today.height} />
     </Stage>
   );
 }

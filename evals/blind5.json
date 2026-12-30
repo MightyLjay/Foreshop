@@ -175,7 +175,7 @@
   {
     "shop": "cafe",
     "ask": "Hearing a national coffee chain just signed a lease two doors down. What's our exposure?",
-    "want": [{ "type": "visitors", "percent": -15, "because": "rival" }]
+    "want": [{ "type": "rival", "news": "opens", "price": 0, "walk": 0 }]
   },
   { "shop": "cafe", "ask": "Give me projected comp sales for Q2 versus last year.", "want": null },
 

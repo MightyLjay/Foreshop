@@ -34,7 +34,7 @@ export function daylight(hour: number) {
 
 const sunAt = (hour: number) => daylight(hour).position;
 
-function Daylight({ span }: { span: number }) {
+function Daylight({ left, right }: { left: number; right: number }) {
   const light = useRef<THREE.DirectionalLight>(null);
   const night = useRef<THREE.HemisphereLight>(null);
   const last = useRef(-1);
@@ -78,7 +78,7 @@ function Daylight({ span }: { span: number }) {
         shadow-normalBias={0.05}
         shadow-radius={3}
       >
-        <orthographicCamera attach="shadow-camera" args={[-span * 0.75, span * 0.75, 11, -9, 1, 70]} />
+        <orthographicCamera attach="shadow-camera" args={[left - 4.4, right + 4.4, 11, -9, 1, 70]} />
       </directionalLight>
     </>
   );
@@ -225,7 +225,8 @@ const NOTHING: Needs = { surfaces: [], models: [] };
 export function Stage({
   children,
   view,
-  span,
+  left,
+  right,
   needs = NOTHING,
   onReady,
   onTake,
@@ -240,7 +241,9 @@ export function Stage({
 }: {
   children: React.ReactNode;
   view: View;
-  span: number;
+  /** Where the row of shops starts and ends, which is where shadows are drawn sharply. */
+  left: number;
+  right: number;
   inset?: Insets;
   /** Files to download before anything is built. */
   needs?: Needs;
@@ -320,7 +323,7 @@ export function Stage({
         <Suspense fallback={null}>
           <Skylight />
           <Sky still={still} sun={sunAt} />
-          <Daylight span={span} />
+          <Daylight left={left} right={right} />
           {children}
           <Ticker />
           <EffectComposer multisampling={0}>

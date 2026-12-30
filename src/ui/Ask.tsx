@@ -77,10 +77,16 @@ export function Ask() {
           <div>
             <span className="note">Testing</span>
             <strong>
-              {changes
-                .map((c) => describeChange(b, c))
-                .join(", and ")
-                .replace(/, and (\w)/g, (_, x: string) => `, and ${x.toLowerCase()}`)}
+              {[
+                ...changes.filter((c) => c.type === "rival").map((c) => describeChange(b, c)),
+                changes
+                  .filter((c) => c.type !== "rival")
+                  .map((c) => describeChange(b, c))
+                  .join(", and ")
+                  .replace(/, and (\w)/g, (_, x: string) => `, and ${x.toLowerCase()}`),
+              ]
+                .filter(Boolean)
+                .join(". ")}
             </strong>
           </div>
           <button className="btn plain small" onClick={() => void clear()}>
@@ -225,7 +231,7 @@ function Levers({
   onClose: () => void;
 }) {
   const [levers, setLevers] = useState(() => leversAtRest(b));
-  const { product, percent, staff, to, stock, seats, rent, wage, goods, visitors } = levers;
+  const { product, percent, staff, to, stock, seats, rent, wage, goods, visitors, rival, rivalPrice } = levers;
   const set = (part: Partial<typeof levers>) => setLevers((now) => ({ ...now, ...part }));
   const latest = closesAt(b),
     rentNow = b.fixedCostPerDay * 7,
@@ -336,6 +342,38 @@ function Levers({
           </div>
         )}
         <details className="more">
+          <summary>A rival next door</summary>
+          <div className="levers">
+            <div className="lever">
+              <label htmlFor="lever-rival">Rival</label>
+              <select
+                id="lever-rival"
+                value={rival}
+                onChange={(e) => set({ rival: e.target.value as typeof rival })}
+                style={{ gridColumn: "2 / 4" }}
+              >
+                <option value="none">None</option>
+                <option value="opens">Opens next door</option>
+                <option value="there">Is already next door</option>
+              </select>
+            </div>
+            {rival !== "none" && (
+              <Percent
+                id="lever-rival-price"
+                label="Its prices"
+                value={rivalPrice}
+                most={30}
+                onChange={(rivalPrice) => set({ rivalPrice })}
+              />
+            )}
+            <p className="note">
+              {rival === "there" && !changes.length
+                ? "Set a change of your own too, so there is something for the rival to answer."
+                : "The rival is a copy of your shop. It sees what you change and picks the answer that pays it best."}
+            </p>
+          </div>
+        </details>
+        <details className="more">
           <summary>Costs, seats and customers</summary>
           <div className="levers">
             {sitting && (
@@ -391,7 +429,7 @@ function Levers({
               onChange={(visitors) => set({ visitors })}
             />
             <p className="note">
-              Visitors change when a rival opens, an ad works or it rains. You choose how many, because nobody can
+              Visitors change when an ad works, an event is on or it rains. You choose how many, because nobody can
               predict that.
             </p>
           </div>

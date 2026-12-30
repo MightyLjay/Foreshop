@@ -37,7 +37,7 @@
   {
     "shop": "cafe",
     "ask": "theres a new costa opening two doors down. how screwed am i",
-    "want": [{ "type": "visitors", "percent": -15, "because": "rival" }]
+    "want": [{ "type": "rival", "news": "opens", "price": 0, "walk": 0 }]
   },
   {
     "shop": "cafe",

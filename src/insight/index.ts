@@ -1,5 +1,6 @@
 export * from "./money";
 export * from "./describe";
+export * from "./rival";
 export * from "./cautions";
 export * from "./worth";
 export * from "./explain";

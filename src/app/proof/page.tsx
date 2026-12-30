@@ -201,11 +201,33 @@ export default function Proof() {
         more than quiet ones, so one noisy month barely moves it.
       </p>
 
+      <h2>When there is a rival</h2>
+      <p>
+        A rival runs in the same simulator as your shop, with its own prices, hours, staff and seats. Every customer
+        looks at both shops and picks one by price, waiting time, distance and habit. After your decision the rival
+        tries four answers and takes the one that earns it most.
+      </p>
+      <p>
+        This part is not proven. None of our sales records shows a rival, so how customers split and how a rival reacts
+        are assumptions. They are set so that a copy of your shop next door takes about a tenth of your customers. For
+        comparison, a supermarket{" "}
+        <a href="https://ideas.repec.org/a/inm/ormksc/v25y2006i5p457-476.html">lost 17% of its sales volume</a> when a
+        Wal-Mart opened nearby, and{" "}
+        <a href="https://inrix.com/blog/qsr-study-shake-shack/">
+          a traffic data company&apos;s study of burger restaurants
+        </a>{" "}
+        found 2% to 5% lost to a new one. Use it to compare choices, not as a forecast.
+      </p>
+      <p>
+        The rival starts as a copy of your shop, apart from what you say about it, and it answers once. A real rival
+        knows less than this one, may react out of pride or not at all, and can answer again.
+      </p>
+
       <h2>What it leaves out</h2>
       <ul className="plain">
         <li>
-          Whether a rival opens, it rains or an ad works. You can say how many customers that brings or costs, and
-          Foreshop shows what follows. It cannot predict the number.
+          Whether a rival opens, it rains or an ad works. You say that it happens. For weather and ads you also say how
+          many customers that brings or costs, because Foreshop cannot predict the number.
         </li>
         <li>New customers from further away who hear about a lower price. Only people already nearby are simulated.</li>
         <li>Slow changes in habits. It compares ordinary weeks, not the first days after a change.</li>
@@ -226,7 +248,7 @@ export default function Proof() {
 
       <h2>Does it understand the question?</h2>
       <p>
-        Without AI, built-in rules read what you type. Five sets of 60 questions were written by people who had not seen
+        Without AI, built-in rules read what you type. Five sets of 60 questions were written separately, without seeing
         those rules, and each set was scored once before the rules learned from it. In the order they were written, the
         rules got{" "}
         {blind
@@ -239,8 +261,14 @@ export default function Proof() {
       </p>
       <p>
         A wrong reading matters more than a missing one. When a word is not understood or a number had to be filled in,
-        Foreshop asks “Do you mean…?” before it tests anything. In the last three sets, that caught {late.caught} of the{" "}
-        {late.wrong} misreadings.
+        Foreshop asks “Do you mean…?” before it tests anything. In the third to fifth sets, that caught {late.caught} of
+        the {late.wrong} misreadings.
+      </p>
+      <p>
+        Two newer sets are only about rivals. The rules first got {first.blind6.right} of {first.blind6.total} right,
+        and then {first.blind7.right} of {first.blind7.total} on a harder set. Of the{" "}
+        {first.blind6.wrong + first.blind7.wrong} misreadings, {first.blind6.caught + first.blind7.caught} would have
+        been caught by “Do you mean…?”.
       </p>
       <p>
         A later review went looking for everyday questions that still went wrong. It found {first.reviewed.quiet} that

@@ -1,6 +1,7 @@
 import { applyChanges, MAX_STAFF, type Business, type Change, type Product, type Weekday } from "@/engine";
-import { lists, rephrase } from "./rephrase";
+import { lists, rephrase, spelledOut } from "./rephrase";
 import { checkChanges } from "./schema";
+import { readRival, type Street } from "./rival";
 import { conditions, leftOver } from "./sure";
 import {
   amountIn,
@@ -40,7 +41,7 @@ interface Already {
 const VERB =
   /\b(rais|increas|put up|bring(?=.*\b(?:up|down)\b)|bump|hik|cut|lower|reduc|drop|decreas|discount|slash|charge|sell|add|offer|introduc|hire|fire|lose|let go|remov|stop|open|clos|stay|bak|prepar|mak|stock|order|doubl|halv|halve|halving|run|have|work|employ|serve|get rid|discontinu|launch|start|lift|make|shut|need|use|skip|take|put|start|knock|giv|bringing|consider|paying|to ask)/;
 export const SCOPE =
-  "Foreshop can test prices and offers, opening hours, staff, products, stock, seats, costs, ads and delivery. Try “raise coffee prices by 10%” or “happy hour 20% off from 3 to 5”.";
+  "Foreshop can test prices and offers, opening hours, staff, products, stock, seats, costs, ads, delivery and a rival next door. Try “raise coffee prices by 10%” or “happy hour 20% off from 3 to 5”.";
 
 const NO = {
   always: "Foreshop can take a product off the menu, but not for single days or hours.",
@@ -635,11 +636,32 @@ const ONLY_TIME = new RegExp(
   String.raw`^(?:(?:from|between|after|before|until|till) )?${TIME}(?:\s*(?:to|until|till|and|-|–)\s*${TIME})?(?: (?:on|every) [a-z ]+)?$`,
 );
 
+/** The rival and the owner's own plan, read apart and put together again. */
+function withRival({ given, follow, rest, sure, note }: Street, b: Business): Reading {
+  // Next to a rival's prices, "cut my fruit and veg by 10%" is about a price and not about how much to prepare.
+  const plan =
+    given.type === "rival" && given.price && !/\b(?:pric|bak|mak|prepar|stock|order)\w*\b/.test(rest)
+      ? rest.replace(
+          /\b(cut|lower|reduce|raise|increase|drop) ((?:my |our |the )?[a-z][a-z &]*?) by (?=\d+(?:\.\d+)?\s*(?:%|percent))/,
+          "$1 the price of $2 by ",
+        )
+      : rest;
+  const own: Reading = plan ? parseQuestion(plan, b) : { ok: true, changes: [], sure: true };
+  if (!own.ok) return own.goal ? { ...own, goal: { ...own.goal, given: [given] } } : own;
+  const checked = checkChanges(b, [given, ...follow, ...own.changes]);
+  if ("problem" in checked) return { ok: false, message: checked.problem };
+  const notes = [note, own.note].filter(Boolean).join(" ");
+  return { ok: true, changes: checked.changes, sure: sure && own.sure, ...(notes ? { note: notes } : {}) };
+}
+
 export function parseQuestion(text: string, b: Business): Reading {
   const original = lists(text.trim()).replace(/\s+/g, " ");
   if (original.length < 3)
     return { ok: false, message: "Type the change you are thinking about, such as “raise all prices by 10%”." };
   const raw = original.toLowerCase().replace(/[’‘]/g, "'");
+  const street = readRival(spelledOut(raw), b);
+  if (typeof street === "string") return { ok: false, message: street };
+  if (street) return withRival(street, b);
   const t = plain(rephrase(raw, b))
     .replace(
       /^(what if|what happens if|what would happen if|should|could|can|how about|suppose|imagine|if)\s+(i|we|you)?\s*/,

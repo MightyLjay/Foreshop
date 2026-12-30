@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { WEEKDAY_NAMES, type Weekday } from "@/engine";
+import { namesOf } from "@/insight";
 import { clock, clockLabel, play } from "@/state/clock";
 import { dayBounds, useShop } from "@/state/shop";
-import { useClock } from "./hooks";
+import { useClock, useMedia } from "./hooks";
 import { spreadOut } from "./apart";
 import { Icon } from "./Icon";
 import { ViewSwitch } from "./StreetView";
@@ -22,7 +23,10 @@ export function Day() {
   const changed = useShop((s) => s.changed);
   const moment = useShop((s) => s.moment);
   const focus = useShop((s) => s.focus);
+  const changes = useShop((s) => s.changes);
   const { show, look, setWeekday, tour, take, meet } = useShop.getState();
+  const narrow = useMedia("(max-width: 900px)");
+  const names = namesOf(changes);
   const { time, playing, held: waiting } = useClock(8);
   const track = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -76,7 +80,9 @@ export function Day() {
         : changed
           ? story.before.served === story.after.served && story.before.revenue === story.after.revenue
             ? "Both shops have the same day. Nothing in this change reaches a customer"
-            : "The same customers visit both shops"
+            : story.rival
+              ? "One day as an example. Everybody picks the shop that suits them"
+              : "The same customers visit both shops"
           : "Your shop on an ordinary day";
   return (
     <section className="card day" aria-label="The simulated day">
@@ -154,7 +160,7 @@ export function Day() {
                 look("today");
               }}
             >
-              Today
+              {names.today.short}
             </button>
             <button
               aria-pressed={focus === "wide"}
@@ -163,7 +169,7 @@ export function Day() {
                 look("wide");
               }}
             >
-              Both
+              {story.rival && !narrow ? "All" : "Both"}
             </button>
             <button
               className="blue"
@@ -173,8 +179,20 @@ export function Day() {
                 look("change");
               }}
             >
-              With change
+              {names.change.short}
             </button>
+            {story.rival && (
+              <button
+                className="ochre"
+                aria-pressed={focus === "rival"}
+                onClick={() => {
+                  take();
+                  look("rival");
+                }}
+              >
+                Rival
+              </button>
+            )}
           </span>
         )}
         <label>

@@ -3,6 +3,7 @@
 :root {
   --today: #1d4a3c;
   --change: #1f3fae;
+  --rival: #8a4b0f;
   --sign: #f4ead2;
   --ink: #16201d;
   --soft: #55625d;
@@ -268,6 +269,9 @@ a {
 }
 .tag.change {
   background: var(--change);
+}
+.tag.rival {
+  background: var(--rival);
 }
 .tag b {
   display: block;
@@ -627,7 +631,8 @@ input[type="range"] {
   white-space: nowrap;
 }
 .caption.today-side::before,
-.caption.change-side::before {
+.caption.change-side::before,
+.caption.rival-side::before {
   content: "";
   width: 12px;
   height: 12px;
@@ -638,6 +643,9 @@ input[type="range"] {
 }
 .caption.change-side::before {
   background: var(--change);
+}
+.caption.rival-side::before {
+  background: var(--rival);
 }
 .track {
   position: relative;
@@ -704,6 +712,9 @@ input[type="range"] {
 .track .mark.change::before {
   background: var(--change);
 }
+.track .mark.rival::before {
+  background: var(--rival);
+}
 .track .mark:hover::before,
 .track .mark[aria-pressed="true"]::before {
   transform: scale(1.5);
@@ -757,6 +768,9 @@ input[type="range"] {
 }
 .seg .blue[aria-pressed="true"] {
   background: var(--change);
+}
+.seg .ochre[aria-pressed="true"] {
+  background: var(--rival);
 }
 
 /* Middle-sized windows: beside the result there is no room for two panels, so they stack and the suggestions make way. */
@@ -851,6 +865,36 @@ input[type="range"] {
 }
 .receipt thead th:nth-child(3) {
   color: var(--change);
+}
+.receipt thead th:nth-child(4) {
+  color: var(--rival);
+}
+/* Three weeks side by side need every pixel of the panel. */
+.receipt table.three {
+  font-size: 13.5px;
+}
+.receipt table.three th + th,
+.receipt table.three td {
+  padding-left: 8px;
+}
+.receipt td {
+  white-space: nowrap;
+}
+.receipt table.three .total > * {
+  font-size: 15px;
+}
+.receipt table.answers {
+  margin-top: 8px;
+}
+.receipt .answers thead th {
+  color: var(--soft);
+  font-size: 13px;
+}
+.receipt .answers .pick > * {
+  font-weight: 700;
+}
+.receipt .answers .pick th {
+  color: var(--rival);
 }
 .receipt td,
 .receipt tbody th {
@@ -1051,6 +1095,9 @@ input[type="range"] {
 }
 .person .story p.change {
   border-color: var(--change);
+}
+.person .story p.rival {
+  border-color: var(--rival);
 }
 .chat {
   display: grid;

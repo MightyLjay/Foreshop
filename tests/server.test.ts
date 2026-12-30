@@ -220,6 +220,17 @@ describe("decisions", () => {
     expect(saved.outcome.profitChange.likely).toBeCloseTo(again.profitChange.likely, 6);
     expect(saved.by).toBe("owner");
   });
+  it("keep what a rival answered, so a shared report shows the same", async () => {
+    const id = await saveDecision(d, owner, shop, "", [
+      { type: "rival", news: "none", price: 0, walk: 0 },
+      { type: "price", product: "all", percent: -10 },
+    ]);
+    const report = await readReport(d, await shareReport(d, owner, id));
+    const rival = report!.outcome.rival!;
+    expect(rival.choices.map((c) => c.kind)).toContain(rival.answer);
+    expect(rival.answer === "nothing").toBe(rival.first === undefined);
+    await stopSharing(d, owner, id);
+  });
   it("refuse changes the shop cannot make", async () => {
     await expect(
       saveDecision(d, owner, shop, "", [{ type: "price", product: "pizza", percent: 5 }]),

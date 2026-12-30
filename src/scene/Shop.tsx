@@ -2,7 +2,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { staffOn, type Business, type DayResult, type Side, type Weekday } from "@/engine";
+import { staffOn, type Business, type DayResult, type Place, type Weekday } from "@/engine";
 import { clock, dusk } from "@/state/clock";
 import { stockLeft, type Actor } from "./crowd";
 import {
@@ -26,7 +26,7 @@ import type { CounterBox, ShopPlan } from "./plan";
 import { DeliveryBike, PavementBoard, Prints, SignLamps } from "./Dressing";
 
 interface Props3D {
-  side: Side;
+  side: Place;
   business: Business;
   before: Business;
   plan: ShopPlan;
@@ -37,11 +37,24 @@ interface Props3D {
   pickedId?: number | null;
   /** Told every frame where the chosen person stands, or null when they are not here. */
   found?: (at: Standing | null) => void;
+  other?: React.ComponentProps<typeof People>["other"];
 }
 
 const font = (weight: number, size: number) => `${weight} ${size}px "Archivo Variable", Archivo, sans-serif`;
 
-export function Shop({ side, business, before, plan, day, weekday, onPick, thoughts, pickedId, found }: Props3D) {
+export function Shop({
+  side,
+  business,
+  before,
+  plan,
+  day,
+  weekday,
+  onPick,
+  thoughts,
+  pickedId,
+  found,
+  other,
+}: Props3D) {
   const { width: W, depth: D, height: H } = plan;
   const floor = useSurface(plan.style.floor, { indoor: true, roughness: 1.7 });
   const wall = useSurface("beige_wall_001", { tint: plan.style.wallTint, indoor: true, painted: true });
@@ -125,6 +138,7 @@ export function Shop({ side, business, before, plan, day, weekday, onPick, thoug
           thoughts={thoughts}
           pickedId={pickedId}
           found={found}
+          other={other}
         />
       )}
     </group>
@@ -139,7 +153,7 @@ export function Front({
   hours,
 }: {
   plan: ShopPlan;
-  side: Side;
+  side: Place;
   name: string;
   hours: { from: number; to: number } | null;
 }) {

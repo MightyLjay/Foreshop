@@ -22,7 +22,9 @@ const VIEWS = {
   introPhone: { target: [0, 5.6, -2], span: 21, lift: 0.05, turn: -0.12 } satisfies View,
   wide: { target: [0, 1.95, -2], span: 20.6, lift: 0.045, seconds: 2 } satisfies View,
 };
-function viewFor(focus: Focus, hasChange: boolean, narrow: boolean): View {
+/** Between the changed shop and the rival, which is what a phone has room for. */
+const FACING = (shopX(WIDTH, "change") + shopX(WIDTH, "rival")) / 2;
+function viewFor(focus: Focus, hasChange: boolean, hasRival: boolean, narrow: boolean): View {
   if (typeof focus === "object")
     return {
       target: focus.point,
@@ -32,6 +34,10 @@ function viewFor(focus: Focus, hasChange: boolean, narrow: boolean): View {
       seconds: 1.3,
     };
   // A phone cannot show both shops at a useful size, so the pair is shown small and either can be brought closer.
+  if (focus === "wide" && hasRival)
+    return narrow
+      ? { target: [FACING, 2.2, -2], span: 18, lift: 0.05, turn: 0 }
+      : { target: [shopX(WIDTH, "change"), 1.95, -2], span: 29.4, lift: 0.045, seconds: 2 };
   if (focus === "wide") return narrow ? { target: [0, 2.2, -2], span: 18, lift: 0.05, turn: 0 } : VIEWS.wide;
   const x = shopX(WIDTH, focus);
   return {
@@ -124,12 +130,13 @@ export function Experience({
   }, [touring, moment, show, look, tour]);
 
   const looks = useShop((s) => s.looks);
+  const rival = Boolean(story?.rival);
   const view = useMemo(
     () => ({
-      ...(welcome ? (narrow ? VIEWS.introPhone : VIEWS.intro) : viewFor(focus, changed !== null, narrow)),
+      ...(welcome ? (narrow ? VIEWS.introPhone : VIEWS.intro) : viewFor(focus, changed !== null, rival, narrow)),
       asked: looks,
     }),
-    [welcome, focus, changed, narrow, looks],
+    [welcome, focus, changed, rival, narrow, looks],
   );
   const hasResult = Boolean(finding || (outcome && explanation));
   const inset = useMemo(

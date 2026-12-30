@@ -1,7 +1,24 @@
 "use client";
 import Link from "next/link";
 import type { Business, Change, Outcome } from "@/engine";
-import { about, breakEven, breakEvenOf, isBet, money, onlyCosts, tiny, verdictOf, type Explanation } from "@/insight";
+import {
+  about,
+  breakEven,
+  breakEvenOf,
+  columnsOf,
+  COULD,
+  describeAll,
+  isBet,
+  isDecision,
+  money,
+  onlyCosts,
+  repliesTo,
+  RIVAL_NEXT_DOOR,
+  situationOf,
+  tiny,
+  verdictOf,
+  type Explanation,
+} from "@/insight";
 import { useShop } from "@/state/shop";
 
 /** A round number of futures is a property of the test, not of the world, so the ends are put in words. */
@@ -27,28 +44,31 @@ export function Receipt({
   actions?: React.ReactNode;
   explore?: boolean;
 }) {
-  const { find } = useShop.getState();
+  const { find, test } = useShop.getState();
   const c = business.currency;
-  const { before: a, after: b, profitChange: p } = outcome;
+  const { profitChange: p } = outcome;
+  const columns = columnsOf(outcome),
+    first = outcome.rival?.first;
   const has = (type: Change["type"]) => changes.some((x) => x.type === type);
-  const rows: [string, string, string][] = [
-    ["Customers served", Math.round(a.served).toLocaleString("en-US"), Math.round(b.served).toLocaleString("en-US")],
-    ["Sales", money(a.revenue, c), money(b.revenue, c)],
-    ["Goods", money(-a.goodsCost, c), money(-b.goodsCost, c)],
-    ["Unsold stock", money(-a.wasteCost, c), money(-b.wasteCost, c)],
-    ["Wages", money(-a.wages, c), money(-b.wages, c)],
-    [
-      has("delivery") && has("spend")
-        ? "Rent, bills, fees and extras"
-        : has("delivery")
-          ? "Rent, bills and fees"
-          : has("spend")
-            ? "Rent, bills and extras"
-            : "Rent and bills",
-      money(-a.fixed, c),
-      money(-b.fixed, c),
-    ],
+  const bills =
+    has("delivery") && has("spend")
+      ? "Rent, bills, fees and extras"
+      : has("delivery")
+        ? "Rent, bills and fees"
+        : has("spend")
+          ? "Rent, bills and extras"
+          : "Rent and bills";
+  type Week = Outcome["before"];
+  const rows: [string, (w: Week) => string][] = [
+    ["Customers served", (w) => Math.round(w.served).toLocaleString("en-US")],
+    ["Sales", (w) => money(w.revenue, c)],
+    ["Goods", (w) => money(-w.goodsCost, c)],
+    ["Unsold stock", (w) => money(-w.wasteCost, c)],
+    ["Wages", (w) => money(-w.wages, c)],
+    [bills, (w) => money(-w.fixed, c)],
   ];
+  const situation = situationOf(changes),
+    replies = repliesTo(business, changes);
   const flat = p.low === 0 && p.high === 0,
     small = !flat && tiny(outcome);
   return (
@@ -66,36 +86,48 @@ export function Receipt({
             "This comes out the same in every simulated future, because it does not depend on how many customers come."
           ) : (
             <>
+              {first && (
+                <>
+                  About <b>{money(about(first.profitChange.likely), c, true)}</b> a week until it answers, then{" "}
+                  <b>{money(about(p.likely), c, true)}</b>.{" "}
+                </>
+              )}
               Most likely between <b>{money(about(p.low), c, true)}</b> and <b>{money(about(p.high), c, true)}</b> a
               week. {odds(outcome)}
             </>
           )}
         </p>
       )}
-      <table className="num">
-        <caption className="sr">An average week in both shops</caption>
+      <table className={`num ${columns.length > 2 ? "three" : ""}`}>
+        <caption className="sr">An average week, side by side</caption>
         <thead>
           <tr>
             <th scope="col">Average week</th>
-            <th scope="col">Today</th>
-            <th scope="col">With change</th>
+            {columns.map((x) => (
+              <th scope="col" key={x.name}>
+                {x.name}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
-          {rows.map(([name, x, y]) => (
+          {rows.map(([name, show]) => (
             <tr key={name}>
               <th scope="row">{name}</th>
-              <td>{x}</td>
-              <td>{y}</td>
+              {columns.map((x) => (
+                <td key={x.name}>{show(x.week)}</td>
+              ))}
             </tr>
           ))}
           <tr className="total">
             <th scope="row">Profit</th>
-            <td>{money(a.profit, c)}</td>
-            <td>{money(b.profit, c)}</td>
+            {columns.map((x) => (
+              <td key={x.name}>{money(x.week.profit, c)}</td>
+            ))}
           </tr>
         </tbody>
       </table>
+      <Answers outcome={outcome} currency={c} />
       <Stakes outcome={outcome} changes={changes} currency={c} />
       {!flat && !small && (
         <section>
@@ -128,17 +160,54 @@ export function Receipt({
           ))}
         </section>
       )}
+      {explore && replies.length > 0 && (
+        <section>
+          <h3>What could you do about it?</h3>
+          <p>Test a reply, and see what the rival does next.</p>
+          <div className="actions">
+            {replies.map((r) => (
+              <button
+                key={r.label}
+                className="btn plain small"
+                onClick={() => void test(describeAll(business, r.changes), r.changes)}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {explore && !outcome.rival && isDecision(changes) && !isBet(changes) && (
+        <section>
+          <h3>What if a rival answers?</h3>
+          <p>Put a shop like yours next door, and let it react to this change.</p>
+          <div className="actions">
+            <button
+              className="btn plain small"
+              onClick={() => {
+                const list = [RIVAL_NEXT_DOOR, ...changes];
+                void test(describeAll(business, list), list);
+              }}
+            >
+              Add a rival
+            </button>
+          </div>
+        </section>
+      )}
       {explore && (
         <section>
           <h3>Look for a better choice</h3>
           <div className="actions">
-            <button className="btn plain small" onClick={() => void find({ find: "price", product: "all" })}>
+            <button
+              className="btn plain small"
+              onClick={() => void find({ find: "price", product: "all", given: situation })}
+            >
               Compare prices
             </button>
-            <button className="btn plain small" onClick={() => void find({ find: "staff" })}>
+            <button className="btn plain small" onClick={() => void find({ find: "staff", given: situation })}>
               Compare staff levels
             </button>
-            <button className="btn plain small" onClick={() => void find({ find: "hours" })}>
+            <button className="btn plain small" onClick={() => void find({ find: "hours", given: situation })}>
               Compare hours
             </button>
           </div>
@@ -146,6 +215,43 @@ export function Receipt({
       )}
       {actions && <section className="actions">{actions}</section>}
     </article>
+  );
+}
+
+/** Everything the rival could do about the change, what it would earn, and what is then left for the owner. */
+function Answers({ outcome, currency }: { outcome: Outcome; currency: string }) {
+  const r = outcome.rival;
+  if (!r?.decision || r.choices.length < 2) return null;
+  const often = Math.round(r.sure * 100);
+  return (
+    <section>
+      <h3>What the rival could do</h3>
+      <table className="num answers">
+        <thead>
+          <tr>
+            <th scope="col">Its choice</th>
+            <th scope="col">Earns it</th>
+            <th scope="col">Leaves you</th>
+          </tr>
+        </thead>
+        <tbody>
+          {r.choices.map((x) => (
+            <tr key={x.kind} className={x.kind === r.answer ? "pick" : undefined}>
+              <th scope="row">
+                {COULD[x.kind]}
+                {x.kind === r.answer && <span className="sr"> (what it chooses)</span>}
+              </th>
+              <td>{x.kind === "nothing" ? "0" : money(about(x.gain), currency, true)}</td>
+              <td>{money(about(x.yours), currency, true)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="source">
+        Profit a week. The rival takes the marked choice, because it pays best. It was the best or nearly the best in{" "}
+        {often}% of the futures it tried.
+      </p>
+    </section>
   );
 }
 

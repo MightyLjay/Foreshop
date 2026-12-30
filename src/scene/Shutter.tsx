@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { drawTexture, useRelease } from "./materials";
 import type { ShopPlan } from "./plan";
+import { PAINT } from "./views";
 
 /** Steel roller shutter over the empty unit. It rolls up when there is a decision to show. */
 export function Shutter({
@@ -11,11 +12,13 @@ export function Shutter({
   open,
   lines,
   still,
+  color = PAINT.change,
 }: {
   plan: ShopPlan;
   open: boolean;
   lines: string[];
   still: boolean;
+  color?: string;
 }) {
   const body = useRef<THREE.Group>(null);
   const [gone, setGone] = useState(open);
@@ -55,7 +58,7 @@ export function Shutter({
         drawTexture(1536, 640, (c) => {
           void ready;
           (c as CanvasRenderingContext2D & { fontStretch: string }).fontStretch = "expanded";
-          c.fillStyle = "#1f3fae";
+          c.fillStyle = color;
           c.textAlign = "center";
           c.textBaseline = "middle";
           let size = 168;
@@ -65,7 +68,7 @@ export function Shutter({
           } while (Math.max(...lines.map((l) => c.measureText(l).width)) > 1440 && size > 40);
           lines.forEach((l, i) => c.fillText(l, 768, 320 + (i - (lines.length - 1) / 2) * size * 1.14));
         }),
-      [lines, ready],
+      [lines, ready, color],
     ),
   );
   const steel = useRelease(

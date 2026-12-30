@@ -1,4 +1,4 @@
-import type { Side } from "@/engine";
+import type { Place } from "@/engine";
 
 /** A camera view, described by what it must fit in the part of the screen that panels leave free. */
 export interface View {
@@ -22,12 +22,21 @@ export interface Insets {
   bottom: number;
 }
 
-/** Green is the shop as it is today, blue is the one with the change. */
-export const PAINT: Record<Side, string> = { today: "#1d4a3c", change: "#1f3fae" };
+/** Green is the shop as it is today, blue is the one with the change, and ochre is the rival. */
+export const PAINT: Record<Place, string> = { today: "#1d4a3c", change: "#1f3fae", rival: "#8a4b0f" };
 
 /** Metres between each shop and the middle of the street. */
 export const GAP = 0.35;
-export const shopX = (width: number, side: Side) => (side === "today" ? -1 : 1) * (width / 2 + GAP);
+/** The rival stands on the far side of the changed shop, because it is what the change has to deal with. */
+export const shopX = (width: number, side: Place) =>
+  side === "today" ? -(width / 2 + GAP) : side === "change" ? width / 2 + GAP : width * 1.5 + GAP * 3;
+
+/** How far the row of shops reaches along the street. Trees and cars step aside when they would hide any of it. */
+export const row = { left: -9.4, right: 9.4 };
+export const rowFor = (width: number, rival: boolean) => ({
+  left: -(width + GAP + 0.65),
+  right: rival ? width * 2 + GAP * 3 + 0.65 : width + GAP + 0.65,
+});
 
 /** Splits a question into at most three lines of similar length, so it can be painted large. */
 export function paintLines(text: string): string[] {

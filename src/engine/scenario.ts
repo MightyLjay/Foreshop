@@ -112,6 +112,9 @@ export function applyChanges(business: Business, changes: Change[]): Business {
       case "delivery":
         next.delivery = { orders: c.orders / 100, fee: c.fee / 100, guessed: Boolean(c.guessed) };
         break;
+      case "rival":
+        // The rival is a shop of its own. See rival.ts.
+        break;
     }
   }
   return next;

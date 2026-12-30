@@ -14,6 +14,9 @@ export interface Levers {
   wage: number;
   goods: number;
   visitors: number;
+  /** Whether there is a rival next door, and what it charges compared with the owner. */
+  rival: "none" | "there" | "opens";
+  rivalPrice: number;
 }
 
 export const closesAt = (b: Business) => Math.max(0, ...b.open.flatMap((h) => (h ? [h.to] : []))) || 17;
@@ -29,6 +32,8 @@ export const leversAtRest = (b: Business): Levers => ({
   wage: 0,
   goods: 0,
   visitors: 0,
+  rival: "none",
+  rivalPrice: 0,
 });
 
 /** The decision the sliders describe. */
@@ -58,5 +63,8 @@ export function leverChanges(b: Business, v: Levers): Change[] {
   if (v.wage) changes.push({ type: "wage", perHour: Math.round(b.staff.wagePerHour * (100 + v.wage)) / 100 });
   if (v.goods) changes.push({ type: "unitCost", product: "all", percent: v.goods });
   if (v.visitors) changes.push({ type: "visitors", percent: v.visitors, because: "other" });
+  // A rival that is already there only matters when there is something for it to answer.
+  if (v.rival === "opens" || (v.rival === "there" && changes.length))
+    changes.unshift({ type: "rival", news: v.rival === "opens" ? "opens" : "none", price: v.rivalPrice, walk: 0 });
   return changes;
 }
