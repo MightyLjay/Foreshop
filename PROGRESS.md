@@ -1,6 +1,6 @@
 # Progress
 
-Phases 0 to 13 are on `main`. Phase 14 is finished on the branch `feature/phase-14` and not merged yet. Details of each phase are in [docs/PHASES.md](docs/PHASES.md).
+Phases 0 to 14 are on `main`. Details of each phase are in [docs/PHASES.md](docs/PHASES.md).
 
 ## Doing
 

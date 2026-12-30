@@ -18,7 +18,7 @@ The log of what was built, what was checked and what is still weak. Each finishe
 | 11. The decisions owners really face | Done | `phase-11` |
 | 12. Any device, any visitor | Done | `phase-12` |
 | 13. Five improvements | Done | `phase-13` |
-| 14. The street answers back | Done, not merged yet | |
+| 14. The street answers back | Done | `phase-14` |
 
 ## Phase 0: checks
 
